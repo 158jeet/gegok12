@@ -17,7 +17,7 @@ async function inspectPage(page, role, index, findings) {
   const name = role + '-' + String(index).padStart(4, '0') + '-' + slug(pathname);
   const body = await page.locator('body').innerText().catch(() => '');
   if (!body.trim()) findings.push({ role, pathname, type: 'empty-page' });
-  if (/server error|whoops|internal server error/i.test(body)) findings.push({ role, pathname, type: 'server-error-visible' });
+  if (/server error|whoops|internal server error|(?:unhandled|uncaught) exception|exception (?:thrown|occurred)|stack trace/i.test(body)) findings.push({ role, pathname, type: 'server-error-visible' });
   const geometry = await page.evaluate(() => ({
     viewportWidth: innerWidth,
     documentWidth: document.documentElement.scrollWidth,
