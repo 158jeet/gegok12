@@ -99,9 +99,10 @@ test.describe('Full page-by-page interaction inventory (disposable CI data)', ()
         // API endpoints are authenticated routes too, but Chromium may treat a JSON
         // document navigation as a download. Verify the API contract directly instead.
         if (path.startsWith('/tagore/api/')) {
-          const apiResponse = await page.request.get(path, { timeout: 20000 }).catch(() => null);
+          let apiRequestError = null;
+          const apiResponse = await page.request.get(path, { timeout: 20000 }).catch(error => { apiRequestError = error.message; return null; });
           if (!apiResponse) {
-            findings.push({ role, path, type: 'api-request-failed' });
+            findings.push({ role, path, type: 'api-request-failed', error: apiRequestError });
             continue;
           }
           if ([401, 403].includes(apiResponse.status())) {
@@ -124,9 +125,10 @@ test.describe('Full page-by-page interaction inventory (disposable CI data)', ()
           continue;
         }
 
-        const response = await page.goto(path, { waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null);
+        let navigationError = null;
+        const response = await page.goto(path, { waitUntil: 'domcontentloaded', timeout: 20000 }).catch(error => { navigationError = error.message; return null; });
         if (!response) {
-          findings.push({ role, path, type: 'navigation-failed' });
+          findings.push({ role, path, type: 'navigation-failed', error: navigationError });
           continue;
         }
         if ([401, 403].includes(response.status())) {
