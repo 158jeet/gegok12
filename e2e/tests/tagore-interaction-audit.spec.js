@@ -95,6 +95,35 @@ test.describe('Full page-by-page interaction inventory (disposable CI data)', ()
         if (['/tagore/olympiad/question-template', '/tagore/cashier/export'].includes(path)) continue;
         if (visited.has(path)) continue;
         visited.add(path);
+
+        // API endpoints are authenticated routes too, but Chromium may treat a JSON
+        // document navigation as a download. Verify the API contract directly instead.
+        if (path.startsWith('/tagore/api/')) {
+          const apiResponse = await page.request.get(path, { timeout: 20000 }).catch(() => null);
+          if (!apiResponse) {
+            findings.push({ role, path, type: 'api-request-failed' });
+            continue;
+          }
+          if ([401, 403].includes(apiResponse.status())) {
+            expectedAccessDenials.push({ path, status: apiResponse.status() });
+            continue;
+          }
+          if (apiResponse.status() >= 400) {
+            findings.push({ role, path, type: 'api-http-failed', status: apiResponse.status() });
+            continue;
+          }
+          const apiType = apiResponse.headers()['content-type'] || '';
+          if (!apiType.includes('application/json')) {
+            findings.push({ role, path, type: 'api-content-type-invalid', contentType: apiType });
+            continue;
+          }
+          const payload = await apiResponse.json().catch(() => null);
+          if (!payload || payload.success !== true || !payload.data) {
+            findings.push({ role, path, type: 'api-payload-invalid' });
+          }
+          continue;
+        }
+
         const response = await page.goto(path, { waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null);
         if (!response) {
           findings.push({ role, path, type: 'navigation-failed' });
