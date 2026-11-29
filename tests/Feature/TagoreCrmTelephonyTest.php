@@ -148,6 +148,12 @@ class TagoreCrmTelephonyTest extends TestCase
             'From' => '+919876543210',
         ])->assertOk();
         $this->assertSame(1, DB::table('tagore_crm_tasks')->where('call_id', $missedCallId)->count());
+
+        $this->actingAs($owner)
+            ->get(route('tagore.crm.telephony.index'))
+            ->assertOk()
+            ->assertSee('Cloud Call Acceptance Lead')
+            ->assertSee('QA-CALL-');
     }
 
     public function test_staff_cannot_click_to_call_without_a_registered_agent_number(): void
