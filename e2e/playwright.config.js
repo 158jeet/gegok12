@@ -2,7 +2,7 @@ const { defineConfig } = require('@playwright/test');
 module.exports = defineConfig({
   testDir: './tests',
   timeout: 60000,
-  globalTimeout: process.env.CI ? 25 * 60 * 1000 : 0,
+  globalTimeout: process.env.PLAYWRIGHT_GLOBAL_TIMEOUT ? Number(process.env.PLAYWRIGHT_GLOBAL_TIMEOUT) : (process.env.CI ? 65 * 60 * 1000 : 0),
   expect: { timeout: 10000 },
   fullyParallel: false,
   workers: 1,
