@@ -21,4 +21,19 @@ class TagoreCrmCall extends Model
         'ended_at' => 'datetime',
         'provider_payload' => 'array',
     ];
+
+    public function lead()
+    {
+        return $this->belongsTo(TagoreAdmissionLead::class, 'lead_id');
+    }
+
+    public function account()
+    {
+        return $this->belongsTo(TagoreCrmTelephonyAccount::class, 'telephony_account_id');
+    }
+
+    public function initiator()
+    {
+        return $this->belongsTo(User::class, 'initiated_by');
+    }
 }
