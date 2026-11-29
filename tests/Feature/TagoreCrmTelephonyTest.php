@@ -48,6 +48,20 @@ class TagoreCrmTelephonyTest extends TestCase
         $this->assertSame(hash('sha256', $account->credentials['webhook_token']), $account->webhook_token_hash);
     }
 
+    public function test_owner_can_open_cloud_calling_workspace(): void
+    {
+        $owner = $this->owner();
+
+        $this->actingAs($owner)
+            ->get(route('tagore.crm.telephony.index'))
+            ->assertOk()
+            ->assertViewIs('tagore.crm.telephony')
+            ->assertSee('CRM · Cloud calling')
+            ->assertSee('Connect Exotel')
+            ->assertSee('Assign calling agents')
+            ->assertSee('Recent calls');
+    }
+
     public function test_staff_can_click_to_call_and_webhook_updates_the_lead_timeline(): void
     {
         $owner = $this->owner();
