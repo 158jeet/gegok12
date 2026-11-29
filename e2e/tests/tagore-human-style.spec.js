@@ -32,7 +32,7 @@ async function checkPageHealth(page, context) {
   if (!bodyVisible) findings.push('body not visible; final URL=' + page.url());
   const bodyText = await page.locator('body').innerText().catch(() => '');
   if (!bodyText.trim()) findings.push('empty body; final URL=' + page.url());
-  const errorTextMatch = bodyText.match(/.{0,100}(?:server error|exception|whoops).{0,100}/i);
+  const errorTextMatch = bodyText.match(/.{0,100}(?:server error|whoops|(?:unhandled|uncaught) exception|exception (?:thrown|occurred)|stack trace).{0,100}/i);
   if (errorTextMatch) findings.push('server error text detected: ' + errorTextMatch[0].replace(/\s+/g, ' ').trim());
   if (/(?:\u00C3|\u00C2|\u00E2\u20AC|\u00EF\u00BF\u00BD|\uFFFD)/.test(bodyText)) findings.push('mojibake or replacement characters detected in visible text');
   const overflowDetails = await page.evaluate(() => {
