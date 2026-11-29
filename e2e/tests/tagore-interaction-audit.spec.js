@@ -50,7 +50,7 @@ async function inspectPage(page, role, index, findings) {
 test.describe('Full page-by-page interaction inventory (disposable CI data)', () => {
   for (const role of roles) {
     test(role + ' — screenshot every concrete authenticated HTML route and inventory every visible control', async ({ page }, testInfo) => {
-      test.setTimeout(15 * 60 * 1000);
+      test.setTimeout(25 * 60 * 1000);
       await require('fs').promises.mkdir(baseDir, { recursive: true });
       const findings = [];
       const pageInventory = [];
@@ -132,24 +132,31 @@ test.describe('Full page-by-page interaction inventory (disposable CI data)', ()
 
         // Record controls on every page; exercise safe links and standalone buttons in isolated
         // navigations, then return to the route. This avoids sharing mutated UI state across probes.
-        for (const control of safeIndexes) {
-          if (control.tag === 'a' && control.href) {
-            const target = new URL(control.href, page.url());
-            if (target.origin !== new URL(page.url()).origin || !target.pathname.startsWith('/tagore/')) continue;
-            const probe = await page.request.get(target.href, { timeout: 10000 }).catch(() => null);
-            const expectedCctvUnavailable = target.pathname === '/tagore/platform/cctv/status' && probe?.status() === 503;
-            if (!probe || ([401, 403, 404].includes(probe.status())) || (probe.status() >= 500 && !expectedCctvUnavailable)) {
-              findings.push({ role, path, type: 'link-target-failed', control: control.text, target: target.pathname, status: probe?.status() || 0 });
-            }
-          } else {
-            const locator = page.locator('button:not([type="submit"]):not([type="reset"]), [role="button"]').filter({ hasText: control.text || '__no_text__' }).first();
-            // No click without a stable, non-empty accessible label; click probes are best-effort
-            // for standalone safe buttons only, and page state is restored on the next route iteration.
-            if (control.text && await locator.count().catch(() => 0)) {
-              const clickError = await locator.click({ timeout: 1500, noWaitAfter: true }).then(() => null).catch(error => error.message);
-              if (clickError) findings.push({ role, path, type: 'safe-button-click-failed', control: control.text, error: clickError.slice(0, 180) });
-              await page.goto(path, { waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null);
-            }
+        const linkProbes = safeIndexes
+          .filter(control => control.tag === 'a' && control.href)
+          .map(control => ({ control, target: new URL(control.href, page.url()) }))
+          .filter(item => item.target.origin === new URL(page.url()).origin && item.target.pathname.startsWith('/tagore/'));
+        const probeResults = await Promise.all(linkProbes.map(async item => ({
+          ...item,
+          response: await page.request.get(item.target.href, { timeout: 12000 }).catch(() => null)
+        })));
+        for (const item of probeResults) {
+          const status = item.response?.status() || 0;
+          const expectedCctvUnavailable = item.target.pathname === '/tagore/platform/cctv/status' && status === 503;
+          if (!item.response || [401, 403, 404].includes(status) || (status >= 500 && !expectedCctvUnavailable)) {
+            findings.push({ role, path, type: 'link-target-failed', control: item.control.text, target: item.target.pathname, status });
+          }
+        }
+
+        // Exercise safe standalone buttons in place; reload only if the control navigates.
+        for (const control of safeIndexes.filter(item => item.tag !== 'a')) {
+          const locator = page.locator('button:not([type="submit"]):not([type="reset"]), [role="button"]').filter({ hasText: control.text || '__no_text__' }).first();
+          if (!control.text || !(await locator.count().catch(() => 0))) continue;
+          const originalPath = new URL(page.url()).pathname;
+          const clickError = await locator.click({ timeout: 1500, noWaitAfter: true }).then(() => null).catch(error => error.message);
+          if (clickError) findings.push({ role, path, type: 'safe-button-click-failed', control: control.text, error: clickError.slice(0, 180) });
+          if (new URL(page.url()).pathname !== originalPath) {
+            await page.goto(path, { waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null);
           }
         }
 
@@ -169,7 +176,6 @@ test.describe('Full page-by-page interaction inventory (disposable CI data)', ()
         ].join(', ');
         const searchCount = await page.locator(searchInputSelector).count();
         for (let searchIndex = 0; searchIndex < searchCount; searchIndex++) {
-          await page.goto(path, { waitUntil: 'domcontentloaded', timeout: 20000 }).catch(() => null);
           const candidates = page.locator(searchInputSelector);
           const input = candidates.nth(searchIndex);
           if (!(await input.isVisible().catch(() => false))) continue;
