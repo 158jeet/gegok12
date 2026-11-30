@@ -23,7 +23,9 @@ class TagoreOperationsIndexAcceptanceTest extends TestCase
             ->assertDontSee('vendor/livewire-alert/livewire-alert.js', false)
             ->assertDontSee('/js/vendor.js', false)
             ->assertDontSee('/js/app.js', false)
-            ->assertDontSee('/js/custom.js', false);
+            ->assertDontSee('/js/custom.js', false)
+            ->assertDontSee('new MutationObserver', false)
+            ->assertSee("document.addEventListener('input'", false);
     }
 
     public function test_principal_can_open_institution_scoped_inventory_workspace(): void
@@ -40,7 +42,9 @@ class TagoreOperationsIndexAcceptanceTest extends TestCase
             ->assertDontSee('vendor/livewire-alert/livewire-alert.js', false)
             ->assertDontSee('/js/vendor.js', false)
             ->assertDontSee('/js/app.js', false)
-            ->assertDontSee('/js/custom.js', false);
+            ->assertDontSee('/js/custom.js', false)
+            ->assertDontSee('new MutationObserver', false)
+            ->assertSee("document.addEventListener('input'", false);
     }
 
     public function test_standard_order_expression_is_supported_by_sqlite(): void
