@@ -85,10 +85,12 @@
 
         <!-- Scripts -->
 
+        @if(!request()->is('tagore/*') || request()->is('tagore/cbt*') || request()->is('tagore/fieldwork*'))
         <script src="{{ mix('js/manifest.js') }}"></script>
         <script src="{{ mix('js/vendor.js') }}"></script>
         <script src="{{ mix('js/app.js') }}"></script>
         <script src="{{ asset('js/custom.js') }}" ></script>
+        @endif
         @stack('scripts')
 
         @if(!request()->is('tagore/*'))
