@@ -55,6 +55,10 @@ test.describe('Full page-by-page interaction inventory (disposable CI data)', ()
       const findings = [];
       const pageInventory = [];
       const visited = new Set();
+      // Shared sidebar and breadcrumb links repeat on nearly every route. Probe each
+      // distinct destination once per role/viewport instead of re-requesting the same
+      // endpoints for every page in the route sweep.
+      const probedTargets = new Set();
       const consoleErrors = [];
       const failedResponses = [];
       const expectedAccessDenials = [];
@@ -166,7 +170,13 @@ test.describe('Full page-by-page interaction inventory (disposable CI data)', ()
         const linkProbes = safeIndexes
           .filter(control => control.tag === 'a' && control.href)
           .map(control => ({ control, target: new URL(control.href, page.url()) }))
-          .filter(item => item.target.origin === new URL(page.url()).origin && item.target.pathname.startsWith('/tagore/'));
+          .filter(item => item.target.origin === new URL(page.url()).origin && item.target.pathname.startsWith('/tagore/'))
+          .filter(item => {
+            const target = item.target.pathname + item.target.search;
+            if (probedTargets.has(target)) return false;
+            probedTargets.add(target);
+            return true;
+          });
         // Keep the disposable PHP server responsive while still probing every safe link.
         // An unbounded Promise.all across hundreds of links starves browser navigations and
         // unrelated API checks, creating false navigation timeouts in the acceptance suite.
