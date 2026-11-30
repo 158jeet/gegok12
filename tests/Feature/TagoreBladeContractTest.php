@@ -29,6 +29,14 @@ class TagoreBladeContractTest extends TestCase
         $this->assertStringContainsString('{{ $message->message }}', $details);
     }
 
+    public function test_tagore_layout_does_not_block_navigation_on_third_party_assets(): void
+    {
+        $layout = File::get(resource_path('views/layouts/app.blade.php'));
+        $this->assertStringContainsString('media="print" onload="this.media=', $layout);
+        $this->assertStringContainsString("this.media='all'", $layout);
+        $this->assertStringContainsString("@if(!request()->is('tagore/*'))", $layout);
+        $this->assertStringContainsString('async src="https://unpkg.com/sweetalert/dist/sweetalert.min.js"', $layout);
+    }
     public function test_tagore_blade_views_have_safe_form_and_route_contracts(): void
     {
         $files = File::allFiles(resource_path('views/tagore'));

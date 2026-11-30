@@ -17,7 +17,8 @@ class TagoreOperationsIndexAcceptanceTest extends TestCase
             ->get(route('tagore.operations.index', ['module' => 'inventory']))
             ->assertOk()
             ->assertSee('Inventory & Assets')
-            ->assertSee('Institution-scoped records');
+            ->assertSee('Institution-scoped records')
+            ->assertDontSee('https://unpkg.com/sweetalert/dist/sweetalert.min.js', false);
     }
 
     public function test_principal_can_open_institution_scoped_inventory_workspace(): void
@@ -28,7 +29,8 @@ class TagoreOperationsIndexAcceptanceTest extends TestCase
             ->get(route('tagore.operations.index', ['module' => 'inventory']))
             ->assertOk()
             ->assertSee('Inventory & Assets')
-            ->assertSee('Institution-scoped records');
+            ->assertSee('Institution-scoped records')
+            ->assertDontSee('https://unpkg.com/sweetalert/dist/sweetalert.min.js', false);
     }
 
     public function test_standard_order_expression_is_supported_by_sqlite(): void
