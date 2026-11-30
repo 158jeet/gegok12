@@ -35,45 +35,49 @@ class OTPController extends Controller
      */
     public function store(OTPRequest $request)
     {
-        //
-        \DB::beginTransaction();
-        try
-        {
-            $authentication = Authentication::where([
-                ['user_id',Auth::id()],
-                ['status',0],
-                ['type','register'],
-            ])->orderBy('id','DESC')->get();
+        $verified = \DB::transaction(function () use ($request): bool {
+            $authentication = Authentication::query()
+                ->where('user_id', Auth::id())
+                ->where('status', 0)
+                ->where('type', 'register')
+                ->orderByDesc('id')
+                ->lockForUpdate()
+                ->first();
 
-            if($authentication[0]['token'] == $request->otp)
-            {
-                $authentication_update = Authentication::where('id',$authentication[0]['id'])->first();
-
-                $authentication_update->status = 1;
-
-                $authentication_update->save();
-
-                $user = User::where('id',Auth::id())->first();
-
-                $user->mobile_verification_code = $authentication_update['token'];
-                $user->mobile_verified          = 1;
-                $user->mobile_verified_at       = date('Y-m-d H:i:s');
-                
-                $user->save();
-
-                \DB::commit();
-                return redirect('/admin/dashboard')->with('successmessage',trans('messages.mobile_verify_success_msg'));
+            if (!$authentication
+                || !hash_equals((string) $authentication->token, (string) $request->input('otp'))
+                || !$authentication->ip_address
+                || !hash_equals((string) $authentication->ip_address, (string) $request->ip())
+                || !$authentication->expires_on
+                || \Carbon\Carbon::parse($authentication->expires_on)->isPast()) {
+                return false;
             }
-            else
-            {
-                return redirect()->back()->with('failmessage',trans('messages.otp_failure_msg'));
+
+            $consumed = Authentication::query()
+                ->whereKey($authentication->id)
+                ->where('status', 0)
+                ->update(['status' => 1, 'updated_at' => now()]);
+
+            if ($consumed !== 1) {
+                return false;
             }
+
+            $user = User::query()->whereKey(Auth::id())->lockForUpdate()->first();
+            if (!$user) {
+                throw new \RuntimeException('OTP user no longer exists.');
+            }
+
+            $user->mobile_verification_code = $authentication->token;
+            $user->mobile_verified = 1;
+            $user->mobile_verified_at = now();
+            $user->save();
+
+            return true;
+        });
+
+        if (!$verified) {
+            return redirect()->back()->with('failmessage', trans('messages.otp_failure_msg'));
         }
-        catch(Exception $e)
-        {
-            \DB::rollBack();
-            Log::info($e->getMessage());
-            //dd($e->getMessage());
-        }
-    }
-}
+
+        return redirect('/admin/dashboard')->with('successmessage', trans('messages.mobile_verify_success_msg'));
+    }}
