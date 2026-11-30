@@ -37,7 +37,10 @@ class TagoreOperationsIndexAcceptanceTest extends TestCase
             ->assertSee('Institution-scoped records')
             ->assertDontSee('https://unpkg.com/sweetalert/dist/sweetalert.min.js', false)
             ->assertDontSee('/livewire/livewire.js', false)
-            ->assertDontSee('vendor/livewire-alert/livewire-alert.js', false);
+            ->assertDontSee('vendor/livewire-alert/livewire-alert.js', false)
+            ->assertDontSee('/js/vendor.js', false)
+            ->assertDontSee('/js/app.js', false)
+            ->assertDontSee('/js/custom.js', false);
     }
 
     public function test_standard_order_expression_is_supported_by_sqlite(): void
