@@ -63,7 +63,9 @@
     </script>
     <!-- end -->
 
- <livewire:styles>
+        @if(!request()->is('tagore/*'))
+        <livewire:styles>
+        @endif
 
     </head>
     <body class="font-primary antialiased min-h-screen overflow-x-hidden {{ (request()->is('tagore/*') || request()->is('admin/attendance*') || request()->is('teacher/attendance*') || request()->is('admin/feedback*')) ? 'tagore-ui' : '' }} {{ request()->is('tagore/dashboard') ? 'tagore-dashboard' : ((request()->is('tagore/*') || request()->is('admin/attendance*') || request()->is('teacher/attendance*') || request()->is('admin/feedback*')) ? 'tagore-inner' : '') }}">
@@ -89,12 +91,11 @@
         <script src="{{ asset('js/custom.js') }}" ></script>
         @stack('scripts')
 
+        @if(!request()->is('tagore/*'))
         <livewire:scripts>
-            <!-- <script src="//cdn.jsdelivr.net/npm/sweetalert2@11"></script> -->
-            @if(!request()->is('tagore/*'))
-            <script async src="https://unpkg.com/sweetalert/dist/sweetalert.min.js"></script>
-            @endif
-        <script src="{{ asset('vendor/livewire-alert/livewire-alert.js') }}"></script> 
+        <script async src="https://unpkg.com/sweetalert/dist/sweetalert.min.js"></script>
+        <script src="{{ asset('vendor/livewire-alert/livewire-alert.js') }}"></script>
+        @endif
 
         <script>
    window.addEventListener('alert', event => {

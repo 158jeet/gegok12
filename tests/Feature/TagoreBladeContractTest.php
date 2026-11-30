@@ -34,6 +34,12 @@ class TagoreBladeContractTest extends TestCase
         $layout = File::get(resource_path('views/layouts/app.blade.php'));
         $this->assertStringContainsString('media="print" onload="this.media=', $layout);
         $this->assertStringContainsString("this.media='all'", $layout);
+        $this->assertStringContainsString("@if(!request()->is('tagore/*'))
+        <livewire:styles>
+        @endif", $layout);
+        $this->assertStringContainsString("@if(!request()->is('tagore/*'))
+        <livewire:scripts>", $layout);
+        $this->assertStringContainsString('livewire-alert.js', $layout);
         $this->assertStringContainsString("@if(!request()->is('tagore/*'))", $layout);
         $this->assertStringContainsString('async src="https://unpkg.com/sweetalert/dist/sweetalert.min.js"', $layout);
     }
