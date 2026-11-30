@@ -2,87 +2,64 @@
 
 namespace App\Http\Requests;
 
-use Illuminate\Foundation\Http\FormRequest;
-use Illuminate\Support\Facades\Validator;
-use Illuminate\Support\Facades\Auth;
 use App\Models\Authentication;
 use Carbon\Carbon;
+use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Support\Facades\Auth;
 
 class OTPRequest extends FormRequest
 {
-    /**
-     * Determine if the user is authorized to make this request.
-     *
-     * @return bool
-     */
-    public function authorize()
+    public function authorize(): bool
     {
-        return true;
+        return Auth::check();
     }
 
-    /**
-     * Get the validation rules that apply to the request.
-     *
-     * @return array
-     */
-    public function rules()
+    public function rules(): array
     {
-        Validator::extend('checkotp', function ($attribute, $value, $parameters, $validator) 
-        {
-            $otp = Authentication::where([
-                ['user_id',Auth::id()],
-                ['status',0],
-                ['type','register'],
-            ])->orderBy('id','DESC')->get();
-
-            if($otp[0]['token'] != request('otp'))
-            {
-                return FALSE;
-            }
-            return TRUE;            
-        });
-
-        Validator::extend('checkotp_ip', function ($attribute, $value, $parameters, $validator) 
-        {
-            $otp = Authentication::where([
-                ['user_id',Auth::id()],
-                ['status',0],
-                ['type','register'],
-            ])->orderBy('id','DESC')->get(); 
-
-            if($otp[0]['ip_address'] != $_SERVER['REMOTE_ADDR'])
-            {
-                return FALSE;
-            }
-            return TRUE;            
-        });
-
-        Validator::extend('checkotp_expiry', function ($attribute, $value, $parameters, $validator) 
-        {
-            $otp = Authentication::where([
-                ['user_id',Auth::id()],
-                ['status',0],
-                ['type','register'],
-            ])->orderBy('id','DESC')->get();
-            
-            if($otp[0]['expires_on'] < Carbon::now())
-            {
-                return FALSE;
-            }
-            return TRUE;            
-        });
-
         return [
-            'otp' => 'required|checkotp|checkotp_ip|checkotp_expiry',
+            'otp' => [
+                'required',
+                'string',
+                'max:12',
+                function (string $attribute, mixed $value, \Closure $fail): void {
+                    $authentication = Authentication::query()
+                        ->where('user_id', Auth::id())
+                        ->where('status', 0)
+                        ->where('type', 'register')
+                        ->orderByDesc('id')
+                        ->first();
+
+                    if (!$authentication) {
+                        $fail('No active verification code was found. Request a new code.');
+                        return;
+                    }
+
+                    if (!hash_equals((string) $authentication->token, (string) $value)) {
+                        $fail('Invalid OTP.');
+                        return;
+                    }
+
+                    if (!$authentication->ip_address
+                        || !hash_equals((string) $authentication->ip_address, (string) $this->ip())) {
+                        $fail('The verification code is not valid for this connection.');
+                        return;
+                    }
+
+                    if (!$authentication->expires_on
+                        || Carbon::parse($authentication->expires_on)->isPast()) {
+                        $fail('OTP Expired.');
+                    }
+                },
+            ],
         ];
     }
 
-    public function messages()
+    public function messages(): array
     {
         return [
-            'otp.checkotp'          => 'Invalid OTP',
-            'otp.checkotp_ip'       => 'Invalid IPAddress',
-            'otp.checkotp_expiry'   => 'OTP Expired',
+            'otp.required' => 'Enter the verification code.',
+            'otp.string' => 'Invalid OTP.',
+            'otp.max' => 'Invalid OTP.',
         ];
     }
 }
