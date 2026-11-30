@@ -89,6 +89,8 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::post('/admin/institution', [AdministrationController::class, 'storeInstitution'])->name('tagore.admin.institution');
     Route::post('/admin/academic-year', [AdministrationController::class, 'storeAcademicYear'])->name('tagore.admin.academic-year');
     Route::post('/admin/role', [AdministrationController::class, 'assignRole'])->name('tagore.admin.role');
+    Route::post('/admin/roles', [AdministrationController::class, 'storeRole'])->name('tagore.admin.roles.store');
+    Route::patch('/admin/roles/{roleId}/permissions', [AdministrationController::class, 'updateRolePermissions'])->whereNumber('roleId')->name('tagore.admin.roles.permissions');
     Route::post('/admin/department', [AdministrationController::class, 'storeDepartment'])->name('tagore.admin.department');
     Route::post('/admin/department/assign', [AdministrationController::class, 'assignDepartment'])->name('tagore.admin.department.assign');
     Route::get('/admin/academic-structure', [AcademicStructureController::class, 'index'])->name('tagore.academic.structure');
