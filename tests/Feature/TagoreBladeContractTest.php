@@ -42,6 +42,7 @@ class TagoreBladeContractTest extends TestCase
         $this->assertStringContainsString('livewire-alert.js', $layout);
         $this->assertStringContainsString("@if(!request()->is('tagore/*'))", $layout);
         $this->assertStringContainsString('async src="https://unpkg.com/sweetalert/dist/sweetalert.min.js"', $layout);
+        $this->assertStringContainsString("@if(!request()->is('tagore/*') || request()->is('tagore/cbt*') || request()->is('tagore/fieldwork*'))", $layout);
     }
     public function test_tagore_blade_views_have_safe_form_and_route_contracts(): void
     {
