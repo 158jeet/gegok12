@@ -12,8 +12,29 @@ class TagorePerformance
     public function handle(Request $request, Closure $next): Response
     {
         $startedAt = hrtime(true);
+        $traceRequest = app()->environment('testing')
+            && ($request->is('tagore/operations*') || $request->is('tagore/api/dashboard*'));
+
+        if ($traceRequest) {
+            Log::info('Tagore request started', [
+                'method' => $request->method(),
+                'path' => $request->path(),
+                'pid' => getmypid(),
+            ]);
+        }
+
         $response = $next($request);
         $elapsedMs = (hrtime(true) - $startedAt) / 1_000_000;
+
+        if ($traceRequest) {
+            Log::info('Tagore request completed', [
+                'method' => $request->method(),
+                'path' => $request->path(),
+                'status' => $response->getStatusCode(),
+                'elapsed_ms' => round($elapsedMs, 2),
+                'pid' => getmypid(),
+            ]);
+        }
         $thresholdMs = (int) config('tagore.performance.slow_request_ms', 1500);
 
         // Keep production logging opt-in, but always record slow requests in the
