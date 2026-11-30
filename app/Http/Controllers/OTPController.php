@@ -9,10 +9,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Support\Facades\Auth;
 use App\Http\Requests\OTPRequest;
 use App\Models\Authentication;
-use Illuminate\Http\Request;
 use App\Models\User;
-use Exception;
-use Log;
 
 class OTPController extends Controller
 {
@@ -80,4 +77,5 @@ class OTPController extends Controller
         }
 
         return redirect('/admin/dashboard')->with('successmessage', trans('messages.mobile_verify_success_msg'));
-    }}
+    }
+}
