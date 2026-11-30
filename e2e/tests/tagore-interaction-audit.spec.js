@@ -167,10 +167,19 @@ test.describe('Full page-by-page interaction inventory (disposable CI data)', ()
           .filter(control => control.tag === 'a' && control.href)
           .map(control => ({ control, target: new URL(control.href, page.url()) }))
           .filter(item => item.target.origin === new URL(page.url()).origin && item.target.pathname.startsWith('/tagore/'));
-        const probeResults = await Promise.all(linkProbes.map(async item => ({
-          ...item,
-          response: await page.request.get(item.target.href, { timeout: 12000 }).catch(() => null)
-        })));
+        // Keep the disposable PHP server responsive while still probing every safe link.
+        // An unbounded Promise.all across hundreds of links starves browser navigations and
+        // unrelated API checks, creating false navigation timeouts in the acceptance suite.
+        const probeResults = [];
+        const probeConcurrency = 4;
+        for (let probeIndex = 0; probeIndex < linkProbes.length; probeIndex += probeConcurrency) {
+          const batch = linkProbes.slice(probeIndex, probeIndex + probeConcurrency);
+          const batchResults = await Promise.all(batch.map(async item => ({
+            ...item,
+            response: await page.request.get(item.target.href, { timeout: 12000 }).catch(() => null)
+          })));
+          probeResults.push(...batchResults);
+        }
         for (const item of probeResults) {
           const status = item.response?.status() || 0;
           const expectedCctvUnavailable = item.target.pathname === '/tagore/platform/cctv/status' && status === 503;
