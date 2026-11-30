@@ -2,7 +2,9 @@
 
 namespace Tests\Feature;
 
+use App\Helpers\SiteHelper;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 class TagoreOperationsIndexAcceptanceTest extends TestCase
@@ -27,6 +29,16 @@ class TagoreOperationsIndexAcceptanceTest extends TestCase
             ->assertOk()
             ->assertSee('Inventory & Assets')
             ->assertSee('Institution-scoped records');
+    }
+
+    public function test_standard_order_expression_is_supported_by_sqlite(): void
+    {
+        $standardIds = DB::table(DB::raw('(SELECT 1 AS standard_id UNION ALL SELECT 2 AS standard_id) AS standards'))
+            ->orderByRaw(SiteHelper::standardOrderSql([2, 1]))
+            ->pluck('standard_id')
+            ->all();
+
+        $this->assertSame([2, 1], array_map('intval', $standardIds));
     }
 
     public function test_owner_dashboard_api_returns_authenticated_json(): void
