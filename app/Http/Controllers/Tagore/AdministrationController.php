@@ -29,11 +29,12 @@ class AdministrationController extends Controller
             ->orderBy('s.name')
             ->get(['s.id', 's.name']);
 
-        $institutions = DB::table('tagore_institutions as i')
+        $institutionRegistry = DB::table('tagore_institutions as i')
             ->join('schools as s', 's.id', '=', 'i.school_id')
-            ->where('i.status', 'active')
+            ->whereNull('i.deleted_at')
             ->orderBy('i.display_name')
             ->get(['i.id', 'i.code', 'i.display_name', 'i.type', 'i.status', 's.id as school_id', 's.name as school_name']);
+        $institutions = $institutionRegistry->where('status', 'active')->values();
 
         $years = DB::table('academic_years as ay')
             ->join('schools as s', 's.id', '=', 'ay.school_id')
@@ -58,7 +59,7 @@ class AdministrationController extends Controller
             ->limit(250)
             ->get(['ur.id', 'ur.status as status', 'u.id as user_id', 'u.name', 'u.email', 'r.name as role_name', 'r.code as role_code', 'i.display_name as institution']);
 
-        return view('tagore.administration', compact('group', 'institutions', 'availableSchools', 'years', 'rolesList', 'permissionsByModule', 'rolePermissionIds', 'assignments', 'departments', 'staff'));
+        return view('tagore.administration', compact('group', 'institutions', 'institutionRegistry', 'availableSchools', 'years', 'rolesList', 'permissionsByModule', 'rolePermissionIds', 'assignments', 'departments', 'staff'));
     }
 
     public function storeUser(Request $request)
@@ -195,6 +196,87 @@ class AdministrationController extends Controller
             'updated_at' => now(),
         ]);
         return back()->with('success', 'Institution added.');
+    }
+
+    public function updateGroup(Request $request, AuditService $audit)
+    {
+        $this->owner($request);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'legal_name' => ['nullable', 'string', 'max:190'],
+            'email' => ['nullable', 'email', 'max:190'],
+            'phone' => ['nullable', 'string', 'max:50'],
+            'address' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $group = DB::table('tagore_groups')->where('code', 'TAGORE')->first();
+        abort_unless($group, 404);
+
+        $old = [
+            'name' => $group->name,
+            'legal_name' => $group->legal_name,
+            'email' => $group->email,
+            'phone' => $group->phone,
+            'address' => $group->address,
+        ];
+        $new = [
+            'name' => trim($data['name']),
+            'legal_name' => $data['legal_name'] ?? null,
+            'email' => $data['email'] ?? null,
+            'phone' => $data['phone'] ?? null,
+            'address' => $data['address'] ?? null,
+        ];
+
+        DB::transaction(function () use ($request, $audit, $group, $old, $new): void {
+            DB::table('tagore_groups')->where('id', $group->id)->update($new + ['updated_at' => now()]);
+            $audit->record($request, 'group.settings.updated', 'TagoreGroup', (int) $group->id, null, $old, $new);
+        });
+
+        return back()->with('success', 'Group profile and contact settings updated.');
+    }
+
+    public function updateInstitution(Request $request, int $institutionId, AuditService $audit)
+    {
+        $this->owner($request);
+        $data = $request->validate([
+            'display_name' => ['required', 'string', 'max:150'],
+            'type' => ['nullable', 'string', 'max:50'],
+            'status' => ['required', 'in:active,inactive'],
+        ]);
+
+        DB::transaction(function () use ($request, $audit, $institutionId, $data): void {
+            $institution = DB::table('tagore_institutions')
+                ->where('id', $institutionId)
+                ->whereNull('deleted_at')
+                ->lockForUpdate()
+                ->first(['id', 'status', 'display_name', 'type']);
+            abort_unless($institution, 404);
+
+            if ($data['status'] === 'inactive' && $institution->status === 'active') {
+                $activeCount = DB::table('tagore_institutions')
+                    ->where('status', 'active')
+                    ->whereNull('deleted_at')
+                    ->lockForUpdate()
+                    ->count();
+                abort_if($activeCount <= 1, 422, 'At least one active institution must remain in the Tagore Group.');
+            }
+
+            $old = [
+                'display_name' => $institution->display_name,
+                'type' => $institution->type,
+                'status' => $institution->status,
+            ];
+            $new = [
+                'display_name' => trim($data['display_name']),
+                'type' => $data['type'] ?? null,
+                'status' => $data['status'],
+            ];
+
+            DB::table('tagore_institutions')->where('id', $institutionId)->update($new + ['updated_at' => now()]);
+            $audit->record($request, 'institution.settings.updated', 'TagoreInstitution', $institutionId, $institutionId, $old, $new);
+        });
+
+        return back()->with('success', 'Institution settings updated. Existing student and finance records were preserved.');
     }
 
     public function storeAcademicYear(Request $request)

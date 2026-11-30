@@ -87,6 +87,8 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::get('/staff/leave', [\App\Http\Controllers\Tagore\StaffController::class, 'leave'])->name('tagore.staff.leave');
     Route::post('/staff/leave/{leaveId}/decide', [\App\Http\Controllers\Tagore\StaffController::class, 'decideLeave'])->whereNumber('leaveId')->name('tagore.staff.leave.decide');
     Route::post('/admin/institution', [AdministrationController::class, 'storeInstitution'])->name('tagore.admin.institution');
+    Route::patch('/admin/group', [AdministrationController::class, 'updateGroup'])->name('tagore.admin.group.update');
+    Route::patch('/admin/institutions/{institutionId}', [AdministrationController::class, 'updateInstitution'])->whereNumber('institutionId')->name('tagore.admin.institutions.update');
     Route::post('/admin/academic-year', [AdministrationController::class, 'storeAcademicYear'])->name('tagore.admin.academic-year');
     Route::post('/admin/role', [AdministrationController::class, 'assignRole'])->name('tagore.admin.role');
     Route::post('/admin/roles', [AdministrationController::class, 'storeRole'])->name('tagore.admin.roles.store');
