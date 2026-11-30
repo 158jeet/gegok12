@@ -9,6 +9,21 @@ use Tests\TestCase;
 
 class RegistrationOtpVerificationTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        DB::beginTransaction();
+    }
+
+    protected function tearDown(): void
+    {
+        if (DB::transactionLevel() > 0) {
+            DB::rollBack();
+        }
+
+        parent::tearDown();
+    }
+
     public function test_missing_registration_otp_is_rejected_without_an_undefined_offset(): void
     {
         $user = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
