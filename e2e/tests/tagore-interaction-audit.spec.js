@@ -161,7 +161,10 @@ test.describe('Full page-by-page interaction inventory (disposable CI data)', ()
           const isLink = control.tag === 'a' && !!control.href;
           const isNonSubmitButton = ['button', '[role="button"]'].includes(control.tag) &&
             control.type !== 'submit' && control.type !== 'reset' && !control.form;
-          const destructive = /delete|remove|destroy|pay|payment|fee|reconcile|submit|save|create|update|approve|reject|admit|promote|attendance|logout|sign out/i.test(text);
+          // Starting/resuming a timed CBT exam consumes a real attempt and mutates candidate state.
+          // Those controls are covered by dedicated fixture-backed CBT acceptance tests, never by
+          // the generic read-only interaction inventory.
+          const destructive = /delete|remove|destroy|pay|payment|fee|reconcile|submit|save|create|update|approve|reject|admit|promote|attendance|logout|sign out|start|resume|begin|attempt|launch|continue exam|open exam|mark for review/i.test(text);
           return !control.disabled && !destructive && (isLink || isNonSubmitButton);
         });
 
