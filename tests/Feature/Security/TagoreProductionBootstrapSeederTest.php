@@ -14,6 +14,7 @@ class TagoreProductionBootstrapSeederTest extends TestCase
         $targetSchoolId = DB::table('schools')->insertGetId([
             'name' => 'Tagore Production Allowlist QA '.$suffix,
             'email' => 'allowlist-target-'.$suffix.'@tagore-demo.local',
+            'phone' => '9000000002',
             'status' => 1,
             'slug' => 'allowlist-target-'.$suffix,
             'created_at' => now(),
@@ -22,6 +23,7 @@ class TagoreProductionBootstrapSeederTest extends TestCase
         $unlistedSchoolId = DB::table('schools')->insertGetId([
             'name' => 'Unlisted Production QA '.$suffix,
             'email' => 'allowlist-unlisted-'.$suffix.'@tagore-demo.local',
+            'phone' => '9000000003',
             'status' => 1,
             'slug' => 'allowlist-unlisted-'.$suffix,
             'created_at' => now(),
