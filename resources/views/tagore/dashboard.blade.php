@@ -75,6 +75,9 @@
   @if($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','COORDINATOR','ACCOUNTS'])->isNotEmpty())
     <a class="tg-side-link" href="{{ route('tagore.reports.index') }}"><span class="tg-side-icon">▥</span>Reports</a>
   @endif
+  @if($roles->intersect(['OWNER','ACCOUNTS'])->isNotEmpty())
+    <a class="tg-side-link" href="{{ route('tagore.reports.usage') }}"><span class="tg-side-icon">◷</span>Usage analytics</a>
+  @endif
   @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','ACCOUNTS','HR','TEACHER','CASHIER','TRANSPORT','TRANSPORT_INCHARGE','HOSTEL','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE'])->isNotEmpty())
     <a class="tg-side-link" href="{{ route('tagore.support.index') }}"><span class="tg-side-icon">?</span>Support desk</a>
   @endif
@@ -140,6 +143,7 @@
       <div class="tg-actions">
         <a class="tg-btn primary" href="{{ route('tagore.admin') }}">Institutions & access</a>
         <a class="tg-btn" href="{{ route('tagore.reports.index') }}">Group reports</a>
+        <a class="tg-btn" href="{{ route('tagore.reports.usage') }}">Usage analytics</a>
       </div>
     </div>
     <div class="tg-grid" aria-label="Group finance and portfolio summary">
@@ -151,7 +155,7 @@
     <div class="tg-card" style="padding:18px;margin-top:14px" aria-label="Group data freshness">
       <div class="tg-section-head"><div><h3>Data source freshness</h3><p>Latest persisted update per source. Missing rows are shown as unavailable, not healthy.</p></div><span class="tg-list-meta">Checked {{ now()->format('d M Y, H:i') }}</span></div>
       <div class="tg-list">
-        @foreach(['institutions' => 'Institution registry', 'students' => 'Student records', 'staff' => 'Staff assignments', 'fees' => 'Fee obligations', 'admissions' => 'Admissions leads', 'tasks' => 'Operational tasks', 'audits' => 'Audit instances', 'alerts' => 'Operational alerts', 'communications' => 'Communication deliveries'] as $source => $label)
+        @foreach(['institutions' => 'Institution registry', 'students' => 'Student records', 'staff' => 'Staff assignments', 'fees' => 'Fee obligations', 'admissions' => 'Admissions leads', 'tasks' => 'Operational tasks', 'audits' => 'Audit instances', 'alerts' => 'Operational alerts', 'communications' => 'Communication deliveries', 'login_events' => 'User sign-in events'] as $source => $label)
           <div class="tg-list-item"><div><div class="tg-list-title">{{ $label }}</div><div class="tg-list-meta">Latest persisted update</div></div><span class="tg-list-meta">{{ $ownerConsole['freshness'][$source] ? \Carbon\Carbon::parse($ownerConsole['freshness'][$source])->format('d M Y, H:i') : 'No source data' }}</span></div>
         @endforeach
       </div>

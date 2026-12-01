@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Cache;
@@ -60,6 +62,50 @@ class AppServiceProvider extends ServiceProvider {
             $request = request();
             if ($request->hasSession()) {
                 $request->session()->put('tagore_auth_version', (int) ($event->user->auth_version ?? 1));
+
+                try {
+                    if (Schema::hasTable('tagore_login_events')) {
+                        $institutionIds = Schema::hasTable('tagore_user_roles')
+                            ? DB::table('tagore_user_roles')->where('user_id', $event->user->id)->where('status', 'active')
+                                ->whereNotNull('institution_id')->distinct()->pluck('institution_id')
+                            : collect();
+                        $fingerprint = hash('sha256', $request->session()->getId());
+                        DB::table('tagore_login_events')->insert([
+                            'user_id' => $event->user->id,
+                            'institution_id' => $institutionIds->count() === 1 ? (int) $institutionIds->first() : null,
+                            'session_fingerprint' => $fingerprint,
+                            'ip_address' => $request->ip(),
+                            'user_agent' => substr((string) $request->userAgent(), 0, 512),
+                            'login_at' => now(),
+                            'created_at' => now(),
+                            'updated_at' => now(),
+                        ]);
+                        $request->session()->put('tagore_login_event_fingerprint', $fingerprint);
+                    }
+                } catch (\Throwable $exception) {
+                    report($exception);
+                }
+            }
+        });
+
+        Event::listen(Logout::class, function (Logout $event): void {
+            $request = request();
+            if (!$event->user || !$request->hasSession()) {
+                return;
+            }
+
+            try {
+                $fingerprint = $request->session()->get('tagore_login_event_fingerprint');
+                if ($fingerprint && Schema::hasTable('tagore_login_events')) {
+                    DB::table('tagore_login_events')
+                        ->where('user_id', $event->user->id)
+                        ->where('session_fingerprint', $fingerprint)
+                        ->whereNull('logout_at')
+                        ->update(['logout_at' => now(), 'updated_at' => now()]);
+                }
+                $request->session()->forget('tagore_login_event_fingerprint');
+            } catch (\Throwable $exception) {
+                report($exception);
             }
         });
 

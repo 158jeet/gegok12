@@ -183,6 +183,7 @@ class DashboardController extends Controller
                 'audits' => DB::table('tagore_operational_audit_instances')->whereIn('institution_id', $ownerInstitutionIds)->max('updated_at'),
                 'alerts' => DB::table('tagore_operational_alerts')->whereIn('institution_id', $ownerInstitutionIds)->max('updated_at'),
                 'communications' => DB::table('tagore_message_deliveries as d')->join('tagore_message_campaigns as c', 'c.id', '=', 'd.campaign_id')->whereIn('c.institution_id', $ownerInstitutionIds)->max('d.updated_at'),
+                'login_events' => DB::table('tagore_login_events')->where(function ($query) use ($ownerInstitutionIds) { $query->whereIn('institution_id', $ownerInstitutionIds)->orWhereNull('institution_id'); })->max('login_at'),
             ];
             $platformHealth = app(\App\Services\Tagore\PlatformHealthService::class)->snapshot();
             $monthlyCommunicationSpend = DB::table('tagore_communication_cost_ledger')

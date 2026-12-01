@@ -26,6 +26,7 @@ use App\Http\Controllers\Tagore\CommunicationController;
 use App\Http\Controllers\Tagore\CbtAttemptController;
 use App\Http\Controllers\Tagore\CbtManagementController;
 use App\Http\Controllers\Tagore\ReportController;
+use App\Http\Controllers\Tagore\UsageAnalyticsController;
 use App\Http\Controllers\Tagore\SecurityController;
 use App\Http\Controllers\Tagore\LearningController;
 use App\Http\Controllers\Tagore\ExaminationController;
@@ -190,6 +191,7 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::get('/transport', [TransportController::class, 'index'])->name('tagore.transport.index');
     Route::get('/communication', [CommunicationController::class, 'index'])->name('tagore.communication.index');
     Route::get('/reports', [ReportController::class, 'index'])->name('tagore.reports.index');
+    Route::get('/reports/usage', [UsageAnalyticsController::class, 'index'])->name('tagore.reports.usage');
     Route::get('/security', [SecurityController::class, 'index'])->name('tagore.security.index');
     Route::get('/support', [SupportTicketController::class, 'index'])->name('tagore.support.index');
     Route::post('/support', [SupportTicketController::class, 'store'])->name('tagore.support.store');
