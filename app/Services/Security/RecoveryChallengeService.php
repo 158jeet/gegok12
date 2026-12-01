@@ -119,7 +119,7 @@ class RecoveryChallengeService
      * Consume an already-verified challenge. Call inside the same database
      * transaction as the protected password/session update.
      */
-    public function consumeVerified(User $user, string $purpose, string $code): bool
+    public function consumeVerified(User $user, string $purpose, string $code, ?string $ipAddress = null): bool
     {
         $this->assertPurpose($purpose);
 
@@ -130,6 +130,7 @@ class RecoveryChallengeService
             $challenge->consumed_at ||
             !$challenge->verified_at ||
             $challenge->expires_at->isPast() ||
+            ($challenge->ip_address !== null && $challenge->ip_address !== $ipAddress) ||
             !Hash::check($code, $challenge->code_hash)
         ) {
             return false;
