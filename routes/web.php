@@ -11,7 +11,8 @@ Route::get('/', function () {
 });
 
 
-Auth::routes();
+// Tagore ERP is an invitation-managed group installation; public school-admin sign-up is disabled.
+Auth::routes(['register' => false]);
 
 
 
