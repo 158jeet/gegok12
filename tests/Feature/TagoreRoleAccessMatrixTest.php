@@ -41,10 +41,7 @@ class TagoreRoleAccessMatrixTest extends TestCase
                 'has' => ['dashboard.view', 'fee.manage', 'payment.reconcile', 'report.export'],
                 'lacks' => ['fee.edit', 'user.manage'],
             ],
-            'CASHIER' => [
-                'has' => ['dashboard.view', 'student.view', 'fee.view', 'payment.view'],
-                'lacks' => ['fee.manage', 'fee.edit', 'payment.reconcile', 'payment.refund', 'user.manage', 'scope.manage'],
-            ],
+
             'HR' => [
                 'has' => ['dashboard.view', 'attendance.view', 'attendance.manage', 'report.view', 'task.view', 'task.manage'],
                 'lacks' => ['fee.manage', 'fee.edit', 'payment.reconcile', 'payment.refund', 'user.manage', 'scope.manage'],
@@ -54,7 +51,7 @@ class TagoreRoleAccessMatrixTest extends TestCase
                 'lacks' => ['fee.manage', 'payment.reconcile', 'user.manage'],
             ],
             'CASHIER' => [
-                'has' => ['dashboard.view', 'fee.view', 'fee.collect', 'payment.view', 'admission.manage'],
+                'has' => ['dashboard.view', 'student.view', 'fee.view', 'fee.collect', 'payment.view', 'admission.manage'],
                 'lacks' => ['fee.manage', 'fee.edit', 'payment.reconcile', 'payment.refund', 'user.manage', 'scope.manage'],
             ],
         ];
@@ -244,7 +241,7 @@ class TagoreRoleAccessMatrixTest extends TestCase
         $schoolId = DB::table('schools')->insertGetId([
             'name' => 'Finance Scope QA School '.$suffix,
             'email' => 'finance-scope-'.$suffix.'@tagore-demo.local',
-            'status' => 1,
+            'status' => 'active',
             'slug' => 'finance-scope-'.$suffix,
             'created_at' => now(),
             'updated_at' => now(),
