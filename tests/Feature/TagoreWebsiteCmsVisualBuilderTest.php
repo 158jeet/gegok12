@@ -20,6 +20,8 @@ class TagoreWebsiteCmsVisualBuilderTest extends TestCase
         );
         $site = DB::table('tagore_website_sites')->where('institution_id', $institution->id)->firstOrFail();
 
+        $this->actingAs($owner)->get(route('tagore.dashboard'))
+            ->assertOk()->assertSee('Website CMS')->assertSee('CRM & calling')->assertSee('Communications');
         $this->actingAs($owner)->get(route('tagore.website.index'))
             ->assertOk()->assertSee('Visual section builder')->assertSee('Admissions landing page');
 

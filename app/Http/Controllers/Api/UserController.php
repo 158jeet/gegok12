@@ -231,6 +231,7 @@ class UserController extends Controller
                 $user->platform_token = null;
                 $user->device_id = null;
                 $user->is_reset = 0;
+                $user->auth_version = (int) ($user->auth_version ?? 1) + 1;
                 $user->save();
 
                 // Revoke only after successful proof, inside the same transaction.
@@ -245,6 +246,8 @@ class UserController extends Controller
                     'message' => 'Change Password Failed',
                 ], 422);
             }
+
+            app(\App\Services\Security\AccountSessionRevoker::class)->revoke((int) $user->id);
 
             try {
                 if ($user->email) {

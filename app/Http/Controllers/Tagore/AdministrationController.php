@@ -94,6 +94,7 @@ class AdministrationController extends Controller
                 'email' => strtolower(trim($data['email'])),
                 'mobile_no' => $data['mobile_no'] ?? null,
                 'password' => Hash::make($password),
+                'auth_version' => 1,
                 'email_verified' => 1,
                 'email_verified_at' => now(),
                 'status' => 'active',
@@ -135,6 +136,7 @@ class AdministrationController extends Controller
             $target->tokens()->delete();
             DB::table('users')->where('id', $userId)->update([
                 'password' => Hash::make($password),
+                'auth_version' => DB::raw('auth_version + 1'),
                 'remember_token' => null,
                 'updated_at' => now(),
             ]);
@@ -146,6 +148,7 @@ class AdministrationController extends Controller
                 'created_at' => now(),
             ]);
         });
+        app(\App\Services\Security\AccountSessionRevoker::class)->revoke($userId);
         return back()->with('issued_credentials', [
             'name' => $user->name,
             'email' => $user->email,
@@ -160,14 +163,24 @@ class AdministrationController extends Controller
         $data=$request->validate(['status'=>['required','in:active,disabled']]);
         abort_if((int)$userId===(int)$request->user()->id,422,'You cannot disable your own account.');
         abort_unless(DB::table('users')->where('id',$userId)->whereNull('deleted_at')->exists(),404);
-        DB::transaction(function () use ($request, $userId, $data) {
+        $changed = DB::transaction(function () use ($request, $userId, $data) {
             $target = User::query()->whereKey($userId)->whereNull('deleted_at')->lockForUpdate()->firstOrFail();
-            if ($data['status'] === 'disabled') {
-                $target->tokens()->delete();
+            $nextStatus = $data['status'] === 'disabled' ? 'inactive' : 'active';
+            $updates = ['status' => $nextStatus, 'updated_at' => now()];
+            if ($target->status !== $nextStatus) {
+                $updates['remember_token'] = null;
+                $updates['auth_version'] = DB::raw('auth_version + 1');
+                if ($nextStatus === 'inactive') {
+                    $target->tokens()->delete();
+                }
             }
-            DB::table('users')->where('id',$userId)->update(['status'=>$data['status']==='disabled'?'inactive':'active','remember_token'=>null,'updated_at'=>now()]);
+            DB::table('users')->where('id', $userId)->update($updates);
             DB::table('tagore_user_admin_audits')->insert(['actor_id'=>$request->user()->id,'target_user_id'=>$userId,'action'=>$data['status']==='active'?'enabled':'disabled','metadata'=>null,'created_at'=>now()]);
+            return $target->status !== $nextStatus;
         });
+        if ($changed) {
+            app(\App\Services\Security\AccountSessionRevoker::class)->revoke($userId);
+            }
         return back()->with('success','User account status updated.');
     }
 

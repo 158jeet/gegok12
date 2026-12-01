@@ -2,6 +2,8 @@
 
 namespace App\Providers;
 
+use Illuminate\Auth\Events\Login;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
@@ -52,6 +54,14 @@ class AppServiceProvider extends ServiceProvider {
     */
 
     public function boot() {
+
+        // Bind each web login to the user's current security version.
+        Event::listen(Login::class, function (Login $event): void {
+            $request = request();
+            if ($request->hasSession()) {
+                $request->session()->put('tagore_auth_version', (int) ($event->user->auth_version ?? 1));
+            }
+        });
 
         // Keep the public Olympiad form and submission limits in separate buckets.
         // Laravel's legacy throttle:N,1 middleware keys by client IP alone, so
