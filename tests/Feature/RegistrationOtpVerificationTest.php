@@ -70,6 +70,33 @@ class RegistrationOtpVerificationTest extends TestCase
             ->assertSessionHasErrors('otp');
     }
 
+    public function test_valid_registration_otp_is_not_bound_to_the_request_ip(): void
+    {
+        $user = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
+        $now = Carbon::now();
+
+        $authenticationId = DB::table('authentications')->insertGetId([
+            'user_id' => $user->id,
+            'type' => 'register',
+            'token' => '778899',
+            'ip_address' => '127.0.0.1',
+            'expires_on' => $now->copy()->addMinutes(5),
+            'status' => 0,
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.20'])
+            ->actingAs($user)
+            ->post('/verifyotp', ['otp' => '778899'])
+            ->assertRedirect('/admin/dashboard');
+
+        $this->assertDatabaseHas('authentications', [
+            'id' => $authenticationId,
+            'status' => 1,
+        ]);
+    }
+
     public function test_expired_registration_otp_cannot_be_consumed(): void
     {
         $user = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
