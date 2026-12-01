@@ -32,18 +32,19 @@ class TagoreProductionBootstrapSeederTest extends TestCase
 
         $fallbackStudentCount = DB::table('users')->where('email', 'tagore-demo-student@example.com')->count();
         $previousEnvironment = config('app.env');
-        $schoolIds = (string) $targetSchoolId;
-        putenv('TAGORE_SCHOOL_IDS='.$schoolIds);
-        $_ENV['TAGORE_SCHOOL_IDS'] = $schoolIds;
-        $_SERVER['TAGORE_SCHOOL_IDS'] = $schoolIds;
-        config(['app.env' => 'production']);
+        $previousSchoolIds = config('tagore.school_ids');
+        config([
+            'app.env' => 'production',
+            'tagore.school_ids' => (string) $targetSchoolId,
+        ]);
 
         try {
             app(TagorePrototypeSeeder::class)->run();
         } finally {
-            config(['app.env' => $previousEnvironment]);
-            putenv('TAGORE_SCHOOL_IDS');
-            unset($_ENV['TAGORE_SCHOOL_IDS'], $_SERVER['TAGORE_SCHOOL_IDS']);
+            config([
+                'app.env' => $previousEnvironment,
+                'tagore.school_ids' => $previousSchoolIds,
+            ]);
         }
 
         $this->assertDatabaseHas('tagore_institutions', ['school_id' => $targetSchoolId, 'status' => 'active']);
