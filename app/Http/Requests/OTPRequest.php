@@ -39,12 +39,6 @@ class OTPRequest extends FormRequest
                         return;
                     }
 
-                    if (!$authentication->ip_address
-                        || !hash_equals((string) $authentication->ip_address, (string) $this->ip())) {
-                        $fail('The verification code is not valid for this connection.');
-                        return;
-                    }
-
                     if (!$authentication->expires_on
                         || Carbon::parse($authentication->expires_on)->isPast()) {
                         $fail('OTP Expired.');
