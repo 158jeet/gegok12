@@ -20,7 +20,7 @@ Auth::routes(['register' => false]);
 Route::post('/teacher/{id}/impersonate', 'Auth\ImpersonateController@impersonate')->middleware('auth', 'schooladmin');
 Route::post('/library/{id}/impersonate', 'Auth\ImpersonateController@librarianimpersonate')->middleware('auth', 'schooladmin');
 Route::post('/student/{id}/impersonate', 'Auth\ImpersonateController@studentimpersonate')->middleware('auth', 'schooladmin');
-Route::post('/teacher/impersonate/stop', 'Auth\ImpersonateController@stopImpersonate')->middleware('auth');
+Route::post('/teacher/impersonate/stop', 'Auth\ImpersonateController@stopImpersonate')->middleware('auth')->name('impersonate.stop');
 
 Route::post('/schooladmin/{id}/impersonate', 'Auth\ImpersonateController@schoolAdminimpersonate')->middleware('auth', 'superadmin');
 

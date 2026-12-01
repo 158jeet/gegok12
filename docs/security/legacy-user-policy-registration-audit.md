@@ -162,4 +162,16 @@ This is a confirmed route/controller authorization and HTTP-method design concer
 5. Ensure stop-impersonation restores the original actor and cannot be invoked to alter another user's session.
 6. Run the complete exact-head CI and browser acceptance workflows.
 
-**Current decision:** no impersonation code or route was changed in this audit-only step. Do not infer that the three legacy middleware groups provide target-record authorization. This finding is added to the outstanding legacy authorization remediation queue; implementation must follow the call-site and compatibility inventory above.
+**Historical decision at the 2026-11-16 audit point:** no impersonation code or route was changed in that audit-only step. The 2026-12-01 source inspection and follow-up below supersede the route/controller observations above.
+
+## Follow-up: impersonation boundary and stop action — 2026-12-01
+
+The current release-candidate branch has already converted all four impersonation-start endpoints to POST. ImpersonateController::resolveImpersonationTarget now requires an active target and permits only a same-school target or a Tagore Owner actor; the Tagore Owner account itself is never impersonated. The school-admin impersonation path also requires the target to be a school-admin account and applies the same Owner/same-school boundary.
+
+The stop action is POST-only at the single named route impersonate.stop. It restores the original actor from the preserved session identity, clears the impersonation state and writes an audit log. Navigation layouts for teacher, student, library, accountant, reception, stock and administration now submit a CSRF-protected POST form to that named route; no GET stop links remain.
+
+Regression coverage in AuthorizationGateRegressionTest verifies cross-school denial before session mutation, Owner-target denial, POST-only start/stop behavior, and restoration to the original Owner dashboard. This is verified coverage for the four inspected impersonation actions, not proof that every legacy account or data endpoint has complete record-level authorization.
+
+## Follow-up: legacy event detail API route — 2026-12-01
+
+The legacy GET /api/events/show/details/{id} route previously referenced a non-existent showdetails action outside authentication middleware. It now targets the existing school-scoped EventsController@show action, requires auth:sanctum, and constrains the ID to a numeric value. A regression test asserts unauthenticated access returns 401 and the route resolves to the scoped controller action.

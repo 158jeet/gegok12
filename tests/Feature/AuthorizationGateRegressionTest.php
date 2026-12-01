@@ -180,6 +180,9 @@ class AuthorizationGateRegressionTest extends TestCase
         $this->actingAs($actor)
             ->get('/teacher/'.$target->id.'/impersonate')
             ->assertStatus(405);
+        $this->actingAs($actor)
+            ->get('/teacher/impersonate/stop')
+            ->assertStatus(405);
 
         $this->actingAs($actor)
             ->post('/teacher/'.$target->id.'/impersonate')
