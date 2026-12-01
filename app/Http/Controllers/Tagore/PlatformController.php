@@ -64,8 +64,33 @@ class PlatformController extends Controller
             elseif ($roles->contains('PARENT')) abort_unless(DB::table('tagore_parent_students')->where('parent_user_id',$request->user()->id)->where('student_id',$student->id)->where('status','active')->exists(),403);
             else abort(403);
         }
-        $institutionSchool=DB::table('tagore_institutions')->where('id',$plan->institution_id)->value('school_id');
-        abort_unless((int)$institutionSchool===(int)$student->school_id,403);
+
+        // A matching student/school pair is not sufficient authorization: staff
+        // must also hold an active role in the institution that owns this plan.
+        // This closes cross-institution access for principals and accounts users.
+        if (!$roles->contains('OWNER')) {
+            $hasInstitutionScope = DB::table('tagore_user_roles as ur')
+                ->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+                ->join('tagore_institutions as i', 'i.id', '=', 'ur.institution_id')
+                ->where('ur.user_id', $request->user()->id)
+                ->where('ur.institution_id', $plan->institution_id)
+                ->where('ur.status', 'active')
+                ->where('r.status', 'active')
+                ->where('i.status', 'active')
+                ->whereNull('i.deleted_at')
+                ->where(function ($query) {
+                    $query->whereNull('ur.start_date')->orWhereDate('ur.start_date', '<=', today());
+                })
+                ->where(function ($query) {
+                    $query->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', today());
+                })
+                ->exists();
+
+            abort_unless($hasInstitutionScope, 403);
+        }
+
+        $institutionSchool=DB::table('tagore_institutions')->where('id',$plan->institution_id)->where('status','active')->whereNull('deleted_at')->value('school_id');
+        abort_unless($institutionSchool && (int)$institutionSchool===(int)$student->school_id,403);
         $r=$plan->interest_rate/100/12; $n=(int)$plan->tenure_months; $p=(float)$plan->amount;
         $emi=$r>0 ? $p*$r*pow(1+$r,$n)/(pow(1+$r,$n)-1) : $p/$n;
         $id=DB::table('tagore_fee_finance_applications')->insertGetId(['plan_id'=>$plan->id,'student_id'=>$student->id,'principal'=>$p,'emi'=>round($emi,2),'status'=>'pending','created_at'=>now(),'updated_at'=>now()]);
