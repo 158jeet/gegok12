@@ -103,7 +103,6 @@ class BootstrapTagoreOwner extends Command
                 'email' => $email,
                 'password' => Hash::make($password),
                 'status' => 'active',
-                'is_activated' => true,
                 'email_verified' => true,
                 'email_verified_at' => $now,
                 'created_at' => $now,
