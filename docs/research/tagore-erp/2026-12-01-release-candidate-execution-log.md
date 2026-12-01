@@ -31,3 +31,26 @@ Candidate branch: `feature/website-cms-foundation-20261128`
 - Synthetic data only for acceptance.
 - No production database, production containers, live data, merge or deployment was changed by this work.
 - Deploy only the exact fully accepted SHA after Owner sign-off.
+
+## Additional work completed — daily assurance and safe production bootstrap
+
+- Added default daily audit templates for Owner, Principal, Coordinator, Teacher, Cashier, Accounts, HR, Hostel Superintendent, Warden, Mess Incharge and Transport Incharge.
+- Added an idempotent `tagore:audits:generate` command, scheduled daily at 00:05, and `tagore:audits:escalate`, scheduled hourly. Overdue and failed audits create Owner-visible alerts; verified audits resolve those alerts.
+- Audit submission now rejects incomplete checklists; required controls cannot be silently omitted.
+- Production institution seeding now requires an explicit `TAGORE_SCHOOL_IDS` allowlist on first bootstrap (or reuses already-registered Tagore institutions) and does not create synthetic fallback students or parents.
+- Added `tagore:owner:bootstrap`: it creates exactly one group-wide Owner, enforces a strong one-time password, refuses duplicate/disabled Owner assignments, and never prints or logs the password.
+- Rebuilt `Server-Setup.ps1` from the clean deployment baseline. It runs only the production-safe Tagore seeders and Owner bootstrap, clears the one-time password from `.env.school`, and installs the existing Windows scheduler/certificate tasks when setup is approved.
+
+## Verification update
+
+- PHP syntax checks passed for all new commands, seeders, services and regression tests.
+- PowerShell parser validation passed for `Server-Setup.ps1`.
+- A local disposable MySQL test database did not complete its first-time InnoDB initialization within the bounded attempt; the test container and network were stopped and removed. No production database or service was used. Exact-head GitHub backend and Windows acceptance remain required.
+- The Laravel scheduler task is not installed on the live server; it is installed by the deployment script only after the release is accepted and deployment is approved.
+
+## Remaining MultiSchoolERP/platform parity gates
+
+- Real container/worker/scheduler health telemetry, disk/storage/TLS monitoring, backup freshness and a verified disposable restore.
+- Full payment/collection reports and reconciliation, support-ticket workflow, API documentation and system-update controls.
+- Website CMS visual builder, safe media library, navigation editor, custom-domain verification, SEO/social metadata, public enquiry-to-CRM flow, scheduled publishing, rollback and analytics.
+- Full cross-role, cross-institution and cross-module acceptance remains release-blocking. Hardware/provider integrations remain gated on verified device models and Owner configuration.
