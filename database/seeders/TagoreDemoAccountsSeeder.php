@@ -33,9 +33,9 @@ class TagoreDemoAccountsSeeder extends Seeder
         }
 
         $existingOwner = DB::table('users')
-            ->whereNull('deleted_at')
             ->where('email', 'owner@tagore-demo.local')
-            ->first(['id', 'school_id']);
+            ->orderBy('id')
+            ->first(['id', 'school_id', 'deleted_at']);
         $schoolQuery = DB::table('schools')->whereNull('deleted_at');
         if ($existingOwner && $existingOwner->school_id) {
             $schoolQuery->where('id', $existingOwner->school_id);
@@ -82,7 +82,7 @@ class TagoreDemoAccountsSeeder extends Seeder
         $ids = [];
         foreach ($accounts as [$email,$name,$group,$role]) {
             // Preserve existing accounts and credentials; only create missing local demo fixtures.
-            $existing = DB::table('users')->whereNull('deleted_at')->where('email', $email)->first(['id']);
+            $existing = DB::table('users')->where('email', $email)->orderBy('id')->first(['id', 'deleted_at']);
             if ($existing) {
                 $id = $existing->id;
                 if (app()->environment('testing')) {
@@ -90,6 +90,7 @@ class TagoreDemoAccountsSeeder extends Seeder
                         'school_id' => $school->id,
                         'usergroup_id' => $group,
                         'status' => 'active',
+                        'deleted_at' => null,
                         'updated_at' => $now,
                     ]);
                 }
@@ -113,6 +114,12 @@ class TagoreDemoAccountsSeeder extends Seeder
                 // OWNER is the single group-wide administrator, never an institution-scoped account.
                 $roleInstitutionId = $role === 'OWNER' ? null : $institutionId;
                 if ($role === 'OWNER') {
+                    if (app()->environment('testing')) {
+                        DB::table('tagore_user_roles')
+                            ->where('role_id', $roleId)
+                            ->where('user_id', '!=', $id)
+                            ->update(['status' => 'inactive', 'updated_at' => $now]);
+                    }
                     // The demo Owner is a single group-wide identity. Retire any
                     // legacy institution-scoped Owner rows before establishing the
                     // nullable institution assignment explicitly (SQLite treats
