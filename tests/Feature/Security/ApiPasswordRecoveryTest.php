@@ -57,10 +57,11 @@ class ApiPasswordRecoveryTest extends TestCase
         $code = null;
         $this->fakeRecoveryDelivery($code);
 
-        $this->postJson('/api/password/reset', [
-            'mobile_no' => $user->mobile_no,
-            'usergroup' => User::PARENT_USERGROUP_ID,
-        ])->assertOk()->assertJson(['success' => true]);
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.25'])
+            ->postJson('/api/password/reset', [
+                'mobile_no' => $user->mobile_no,
+                'usergroup' => User::PARENT_USERGROUP_ID,
+            ])->assertOk()->assertJson(['success' => true]);
 
         $this->assertNotNull($code);
         $this->assertSame(1, $user->fresh()->tokens()->count(), 'Tokens must not be revoked before OTP proof.');
