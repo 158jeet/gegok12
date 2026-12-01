@@ -28,7 +28,7 @@ This is a parity register, not a claim that the Tagore ERP is complete. MultiSch
 ## Current implementation evidence
 
 - The Tagore route group contains the operational modules for admissions, CRM/calling, finance, cashier, reports, communication, transport, inventory, payroll, CBT/examinations, learning, website CMS, platform integrations, security and documents.
-- Operational assurance has versioned audit templates, idempotent daily instance generation, evidence classes, independent verification, alert escalation and a scheduled command. The generator currently supports institution-scoped schedules; non-institution scope generation remains a gap.
+- Operational assurance has versioned audit templates, idempotent daily instance generation, evidence classes, independent verification, alert escalation and a scheduled command. Daily generation now supports institution, department, hostel, room, class, section, transport-route and vehicle scopes with institution-bound scope validation; seeded hostel and transport roles receive their relevant scoped checks.
 - Account password resets and status transitions advance an account security version, revoke matching file/database sessions, and reject stale or inactive web sessions; Sanctum tokens are revoked as part of reset/disable flows.
 - Backup and restore remain operator-controlled scripts. The application reports health; it does not execute destructive restore actions from a browser session.
 - Production was inspected read-only. Its worktree is on a different older branch; no candidate code or database changes were deployed during this audit.
@@ -36,3 +36,5 @@ This is a parity register, not a claim that the Tagore ERP is complete. MultiSch
 ## Release discipline
 
 The candidate must pass backend, frontend, Docker smoke, browser E2E and full authenticated acceptance on the same commit. A green CI run does not itself authorise a production migration or deployment. Any production rollout must first reconcile the old production branch with the Git candidate and verify backup/restore readiness.
+- The integrated Owner dashboard adds a group control centre with active-institution portfolio cards, student/staff counts, pending admissions leads, active tasks, fee collections, outstanding fees and a derived collection rate.
+- The group control centre is Owner-only; Website CMS, CRM/calling and Communications shortcuts are separately role-gated so Teacher and Accounts dashboards do not expose inaccessible Owner links.

@@ -58,7 +58,7 @@ class TagoreOperationalAuditFoundationTest extends TestCase
             ['key' => 'timetable_coverage', 'evidence_class' => 'B'],
         ]);
         $instanceId = app(OperationalAuditService::class)->generateInstance(
-            $templateId, $institutionId, $teacher->id, 'TEACHER', 'CLASS', 1,
+            $templateId, $institutionId, $teacher->id, 'TEACHER', 'INSTITUTION', $institutionId,
             now()->startOfDay(), now()->endOfDay(), ['title' => 'Teacher daily control', 'controls' => [['key' => 'attendance']]]
         );
 
@@ -211,7 +211,7 @@ class TagoreOperationalAuditFoundationTest extends TestCase
             ['key' => 'timetable_coverage', 'evidence_class' => 'B'],
         ]);
         $instanceId = app(OperationalAuditService::class)->generateInstance(
-            $templateId, $institutionId, $teacher->id, 'TEACHER', 'CLASS', 1,
+            $templateId, $institutionId, $teacher->id, 'TEACHER', 'INSTITUTION', $institutionId,
             now()->startOfDay(), now()->endOfDay(), ['title' => 'Revoked assignment test']
         );
         $teacherRoleId = (int) DB::table('tagore_roles')->where('code', 'TEACHER')->value('id');
@@ -256,4 +256,21 @@ class TagoreOperationalAuditFoundationTest extends TestCase
         ]);
     }
 
+
+    public function test_audit_scope_must_match_the_versioned_template_scope(): void
+    {
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
+        $institutionId = (int) DB::table('tagore_institutions')->where('school_id', $owner->school_id)->value('id');
+        $templateId = $this->activeTemplate($institutionId, $owner->id, 'OWNER');
+
+        try {
+            app(OperationalAuditService::class)->generateInstance(
+                $templateId, $institutionId, $owner->id, 'OWNER', 'ROOM', $institutionId,
+                now()->startOfDay(), now()->endOfDay(), ['title' => 'Mismatched scope test']
+            );
+            $this->fail('An instance cannot change the scope type defined by its template version.');
+        } catch (\InvalidArgumentException $exception) {
+            $this->assertStringContainsString('match the versioned template scope', $exception->getMessage());
+        }
+    }
 }

@@ -26,15 +26,31 @@ class TagoreOperationalAuditTemplateSeeder extends Seeder
             ['WARDEN_DAILY', 'WARDEN', 'Warden — daily resident safety assurance', ['night_roll_call'=>'Confirm night roll call and late returns', 'student_safety_check'=>'Record student safety and wellbeing checks', 'room_inspection'=>'Record room and facility inspection exceptions', 'complaint_followup'=>'Close or escalate resident complaints']],
             ['MESS_INCHARGE_DAILY', 'MESS_INCHARGE', 'Mess Incharge — daily mess assurance', ['meal_menu_compliance'=>'Confirm meals served against the approved menu', 'food_stock_reconciliation'=>'Reconcile food stock and consumption', 'food_quality_hygiene'=>'Record food quality and kitchen hygiene checks', 'wastage_review'=>'Record food wastage and corrective action', 'mess_material_review'=>'Review pending mess material and purchase requirements']],
             ['TRANSPORT_INCHARGE_DAILY', 'TRANSPORT_INCHARGE', 'Transport Incharge — daily transport assurance', ['vehicle_pre_trip_inspection'=>'Confirm pre-trip vehicle safety checks', 'driver_document_review'=>'Review driver licence and document validity', 'route_gps_review'=>'Review route adherence and GPS exceptions', 'boarding_reconciliation'=>'Reconcile student boarding and deboarding', 'maintenance_followup'=>'Review vehicle maintenance and breakdown follow-up']],
+            ['TRANSPORT_VEHICLE_DAILY', 'TRANSPORT_INCHARGE', 'Transport Incharge — vehicle safety assurance', ['vehicle_pre_trip_inspection'=>'Confirm vehicle pre-trip safety inspection', 'registration_fitness_insurance'=>'Verify registration, fitness and insurance validity', 'driver_licence_check'=>'Verify assigned driver licence validity', 'maintenance_followup'=>'Review vehicle maintenance and breakdown follow-up']],
+        ];
+        $scopeTypes = [
+            'HOSTEL_SUPERINTENDENT_DAILY' => 'HOSTEL',
+            'WARDEN_DAILY' => 'ROOM',
+            'MESS_INCHARGE_DAILY' => 'HOSTEL',
+            'TRANSPORT_INCHARGE_DAILY' => 'TRANSPORT',
+            'TRANSPORT_VEHICLE_DAILY' => 'VEHICLE',
         ];
 
         foreach ($definitions as [$code, $roleCode, $title, $controls]) {
-            $exists = DB::table('tagore_operational_audit_templates')
+            $scopeType = $scopeTypes[$code] ?? 'INSTITUTION';
+            $existing = DB::table('tagore_operational_audit_templates')
                 ->whereNull('institution_id')
                 ->where('template_code', $code)
                 ->where('version', 1)
-                ->exists();
-            if ($exists) {
+                ->first();
+
+            if ($existing) {
+                if ($existing->created_by === null && (string) $existing->scope_type === 'INSTITUTION') {
+                    DB::table('tagore_operational_audit_templates')->where('id', $existing->id)->update([
+                        'scope_type' => $scopeType,
+                        'updated_at' => $now,
+                    ]);
+                }
                 continue;
             }
 
@@ -54,7 +70,7 @@ class TagoreOperationalAuditTemplateSeeder extends Seeder
                 'version' => 1,
                 'title' => $title,
                 'role_code' => $roleCode,
-                'scope_type' => 'INSTITUTION',
+                'scope_type' => $scopeType,
                 'cadence' => 'daily',
                 'schedule_json' => json_encode(['due_time' => '17:00'], JSON_THROW_ON_ERROR),
                 'controls_json' => json_encode($controlDefinitions, JSON_THROW_ON_ERROR),

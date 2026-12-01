@@ -109,4 +109,79 @@ class TagoreOperationalAuditSchedulingTest extends TestCase
             'actor_user_id' => $owner->id,
         ]);
     }
+
+    public function test_daily_generator_creates_idempotent_department_hostel_room_transport_and_vehicle_scoped_audits(): void
+    {
+        $this->assertDatabaseHas('tagore_operational_audit_templates', ['template_code' => 'HOSTEL_SUPERINTENDENT_DAILY', 'scope_type' => 'HOSTEL']);
+        $this->assertDatabaseHas('tagore_operational_audit_templates', ['template_code' => 'WARDEN_DAILY', 'scope_type' => 'ROOM']);
+        $this->assertDatabaseHas('tagore_operational_audit_templates', ['template_code' => 'MESS_INCHARGE_DAILY', 'scope_type' => 'HOSTEL']);
+        $this->assertDatabaseHas('tagore_operational_audit_templates', ['template_code' => 'TRANSPORT_INCHARGE_DAILY', 'scope_type' => 'TRANSPORT']);
+        $this->assertDatabaseHas('tagore_operational_audit_templates', ['template_code' => 'TRANSPORT_VEHICLE_DAILY', 'scope_type' => 'VEHICLE']);
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
+        $institutionId = (int) DB::table('tagore_institutions')->where('school_id', $owner->school_id)->value('id');
+        $suffix = bin2hex(random_bytes(4));
+        $now = now();
+
+        $roomId = (int) DB::table('tagore_hostel_rooms')->insertGetId([
+            'institution_id' => $institutionId, 'hostel_name' => 'QA Hostel '.$suffix, 'room_no' => 'QA-'.$suffix,
+            'beds' => 2, 'fee' => 0, 'status' => 'active', 'created_at' => $now, 'updated_at' => $now,
+        ]);
+        $departmentId = (int) DB::table('tagore_departments')->insertGetId([
+            'institution_id' => $institutionId, 'name' => 'QA Department '.$suffix, 'code' => 'QA-'.$suffix,
+            'status' => 'active', 'created_at' => $now, 'updated_at' => $now,
+        ]);
+        $routeId = (int) DB::table('tagore_transport_routes')->insertGetId([
+            'institution_id' => $institutionId, 'academic_year_id' => null, 'route_code' => 'QA-'.$suffix,
+            'route_name' => 'QA Route '.$suffix, 'annual_amount' => 0, 'status' => 'active',
+            'created_at' => $now, 'updated_at' => $now,
+        ]);
+        $vehicleId = (int) DB::table('tagore_transport_vehicles')->insertGetId([
+            'institution_id' => $institutionId, 'registration_no' => 'QA-'.$suffix, 'vehicle_type' => 'bus',
+            'capacity' => 40, 'status' => 'active', 'created_at' => $now, 'updated_at' => $now,
+        ]);
+
+        $scopes = [
+            ['DEPARTMENT', $departmentId],
+            ['HOSTEL', $institutionId],
+            ['ROOM', $roomId],
+            ['TRANSPORT', $routeId],
+            ['VEHICLE', $vehicleId],
+        ];
+
+        foreach ($scopes as [$scopeType, $scopeId]) {
+            $templateCode = 'QA_SCOPE_'.$scopeType.'_'.$suffix;
+            DB::table('tagore_operational_audit_templates')->insert([
+                'institution_id' => $institutionId,
+                'template_code' => $templateCode,
+                'version' => 1,
+                'title' => 'QA '.$scopeType.' scope audit',
+                'role_code' => 'OWNER',
+                'scope_type' => $scopeType,
+                'cadence' => 'daily',
+                'schedule_json' => json_encode(['due_time' => '17:00'], JSON_THROW_ON_ERROR),
+                'controls_json' => json_encode([['key' => 'scope_check', 'label' => 'Confirm scope controls', 'evidence_class' => 'C', 'required' => true]], JSON_THROW_ON_ERROR),
+                'status' => 'active',
+                'effective_from' => $now->toDateString(),
+                'created_by' => $owner->id,
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+
+            $this->artisan('tagore:audits:generate', ['--date' => $now->toDateString(), '--template' => $templateCode])->assertExitCode(0);
+            $this->assertDatabaseHas('tagore_operational_audit_instances', [
+                'template_code' => $templateCode,
+                'institution_id' => $institutionId,
+                'scope_type' => $scopeType,
+                'scope_id' => $scopeId,
+                'assignee_user_id' => $owner->id,
+            ]);
+
+            $this->artisan('tagore:audits:generate', ['--date' => $now->toDateString(), '--template' => $templateCode])->assertExitCode(0);
+            $this->assertSame(1, DB::table('tagore_operational_audit_instances')
+                ->where('template_code', $templateCode)
+                ->where('scope_type', $scopeType)
+                ->where('scope_id', $scopeId)
+                ->count());
+        }
+    }
 }
