@@ -77,16 +77,40 @@ class TagoreDemoAccountsSeeder extends Seeder
                 // OWNER is the single group-wide administrator, never an institution-scoped account.
                 $roleInstitutionId = $role === 'OWNER' ? null : $institutionId;
                 if ($role === 'OWNER') {
+                    // The demo Owner is a single group-wide identity. Retire any
+                    // legacy institution-scoped Owner rows before establishing the
+                    // nullable institution assignment explicitly (SQLite treats
+                    // nullable composite keys differently from ordinary keys).
                     DB::table('tagore_user_roles')
                         ->where('user_id', $id)
                         ->where('role_id', $roleId)
                         ->whereNotNull('institution_id')
                         ->update(['status' => 'inactive', 'updated_at' => $now]);
+
+                    $globalOwner = DB::table('tagore_user_roles')
+                        ->where('user_id', $id)
+                        ->where('role_id', $roleId)
+                        ->whereNull('institution_id')
+                        ->first(['id']);
+                    if ($globalOwner) {
+                        DB::table('tagore_user_roles')->where('id', $globalOwner->id)
+                            ->update(['status' => 'active', 'updated_at' => $now]);
+                    } else {
+                        DB::table('tagore_user_roles')->insert([
+                            'user_id' => $id,
+                            'role_id' => $roleId,
+                            'institution_id' => null,
+                            'status' => 'active',
+                            'created_at' => $now,
+                            'updated_at' => $now,
+                        ]);
+                    }
+                } else {
+                    DB::table('tagore_user_roles')->updateOrInsert(
+                        ['user_id' => $id, 'role_id' => $roleId, 'institution_id' => $roleInstitutionId],
+                        ['status' => 'active', 'updated_at' => $now, 'created_at' => $now]
+                    );
                 }
-                DB::table('tagore_user_roles')->updateOrInsert(
-                    ['user_id' => $id, 'role_id' => $roleId, 'institution_id' => $roleInstitutionId],
-                    ['status' => 'active', 'updated_at' => $now, 'created_at' => $now]
-                );
             }
         }
 
