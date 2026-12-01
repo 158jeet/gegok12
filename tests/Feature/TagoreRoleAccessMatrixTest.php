@@ -10,6 +10,20 @@ use Tests\TestCase;
 #[Group('e2e')]
 class TagoreRoleAccessMatrixTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        DB::beginTransaction();
+    }
+
+    protected function tearDown(): void
+    {
+        if (DB::transactionLevel() > 0) {
+            DB::rollBack();
+        }
+        parent::tearDown();
+    }
+
     public function test_role_permission_matrix_covers_all_tagore_user_levels(): void
     {
         $expected = [
