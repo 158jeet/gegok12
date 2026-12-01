@@ -75,6 +75,9 @@
   @if($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','COORDINATOR','ACCOUNTS'])->isNotEmpty())
     <a class="tg-side-link" href="{{ route('tagore.reports.index') }}"><span class="tg-side-icon">▥</span>Reports</a>
   @endif
+  @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','ACCOUNTS','HR','TEACHER','CASHIER','TRANSPORT','TRANSPORT_INCHARGE','HOSTEL','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE'])->isNotEmpty())
+    <a class="tg-side-link" href="{{ route('tagore.support.index') }}"><span class="tg-side-icon">?</span>Support desk</a>
+  @endif
   @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','ACCOUNTS','HR','TRANSPORT','TRANSPORT_INCHARGE','HOSTEL','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE','TEACHER'])->isNotEmpty())
     <a class="tg-side-link" href="{{ route('tagore.operations.index') }}"><span class="tg-side-icon">⋮</span>All operations</a>
   @endif
@@ -191,6 +194,7 @@
           <a class="tg-module" href="{{ route('tagore.website.index') }}"><b>Website CMS</b><span>Build institution pages, preview drafts and publish approved content</span></a>
           <a class="tg-module" href="{{ route('tagore.crm.index') }}"><b>CRM and calling</b><span>Manage admissions pipeline, follow-ups and telephony workflows</span></a>
           <a class="tg-module" href="{{ route('tagore.communication.index') }}"><b>Communications</b><span>Coordinate parent, student and staff messaging</span></a>
+          <a class="tg-module" href="{{ route('tagore.support.index') }}"><b>Support desk</b><span>Track tickets, ownership, SLA targets and internal notes</span></a>
           <a class="tg-module" href="{{ route('tagore.operations.index') }}"><b>Operations hub</b><span>Inventory, transport, hostel, documents and group workflows</span></a>
           <a class="tg-module" href="{{ route('tagore.performance') }}"><b>Performance monitor</b><span>Inspect application request and runtime performance</span></a>
           <a class="tg-module" href="{{ route('tagore.biometric.index') }}"><b>Device registry</b><span>Manage institution-scoped biometric device mappings</span></a>

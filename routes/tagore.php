@@ -35,6 +35,7 @@ use App\Http\Controllers\Tagore\FeeWalletController;
 use App\Http\Controllers\Tagore\FieldworkFormController;
 use App\Http\Controllers\Tagore\CashierController;
 use App\Http\Controllers\Tagore\PerformanceController;
+use App\Http\Controllers\Tagore\SupportTicketController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/tagore/payments/webhook/{gateway}', [OnlinePaymentController::class, 'webhook'])->where('gateway', 'razorpay')->withoutMiddleware([\App\Http\Middleware\VerifyCsrfToken::class]);
@@ -190,6 +191,10 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::get('/communication', [CommunicationController::class, 'index'])->name('tagore.communication.index');
     Route::get('/reports', [ReportController::class, 'index'])->name('tagore.reports.index');
     Route::get('/security', [SecurityController::class, 'index'])->name('tagore.security.index');
+    Route::get('/support', [SupportTicketController::class, 'index'])->name('tagore.support.index');
+    Route::post('/support', [SupportTicketController::class, 'store'])->name('tagore.support.store');
+    Route::patch('/support/{ticketId}', [SupportTicketController::class, 'update'])->whereNumber('ticketId')->name('tagore.support.update');
+    Route::post('/support/{ticketId}/replies', [SupportTicketController::class, 'reply'])->whereNumber('ticketId')->name('tagore.support.reply');
     Route::get('/cbt', [CbtAttemptController::class, 'index'])->name('tagore.cbt.index');
     Route::get('/cbt/manage', [CbtManagementController::class, 'index'])->name('tagore.cbt.manage');
     Route::post('/cbt/banks', [CbtManagementController::class, 'storeBank'])->name('tagore.cbt.banks.store');
