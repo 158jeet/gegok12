@@ -67,5 +67,6 @@ class DatabaseSeeder extends Seeder
         // Seed the Tagore ERP prototype roles, permissions, institution memberships, departments and demo ERP fixtures.
         $this->call(TagorePrototypeSeeder::class);
         $this->call(TagoreDemoAccountsSeeder::class);
+        $this->call(TagoreOperationalAuditTemplateSeeder::class);
     }
 }
