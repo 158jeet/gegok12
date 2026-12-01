@@ -29,6 +29,19 @@ class TagoreOnlinePaymentConcurrencyTest extends TestCase
         $this->institutionId = (int) DB::table('tagore_institutions')
             ->where('school_id', $this->student->school_id)->where('status', 'active')->value('id');
 
+        // The shared demo student has a separate seeded balance. Isolate this
+        // concurrency fixture so the second checkout cannot consume that unrelated
+        // obligation and make the reservation test pass for the wrong reason.
+        DB::table('tagore_fee_obligations')
+            ->where('student_id', $this->student->id)
+            ->where('institution_id', $this->institutionId)
+            ->update([
+                'paid_amount' => DB::raw('net_amount'),
+                'outstanding_amount' => 0,
+                'status' => 'paid',
+                'updated_at' => now(),
+            ]);
+
         config([
             'tagore.payment_gateway' => 'razorpay',
             'services.razorpay.key' => 'rzp_test_tagore',
