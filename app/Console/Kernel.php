@@ -95,7 +95,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('tagore:archive-closed-fees')->dailyAt('02:15')->withoutOverlapping();
         $schedule->command('tagore:send-campaigns')->everyMinute()->withoutOverlapping();
         $schedule->command('tagore:communication:reconcile-costs')->hourlyAt(15)->withoutOverlapping();
-        $schedule->command('tagore:login-events:prune --days=180')->dailyAt('02:45')->withoutOverlapping();
+        $schedule->command('tagore:login-events:prune --days=180 --failed-days=90')->dailyAt('02:45')->withoutOverlapping();
         $schedule->command('tagore:run-automations')->everyMinute()->withoutOverlapping();
         $schedule->command('tagore:audits:generate')->dailyAt('00:05')->withoutOverlapping();
         $schedule->command('tagore:audits:escalate')->hourly()->withoutOverlapping();

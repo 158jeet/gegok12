@@ -8,24 +8,29 @@ use Illuminate\Support\Facades\Schema;
 
 class PruneTagoreLoginEvents extends Command
 {
-    protected $signature = 'tagore:login-events:prune {--days=180}';
+    protected $signature = 'tagore:login-events:prune {--days=180} {--failed-days=90}';
 
-    protected $description = 'Delete login analytics events beyond the approved retention window.';
+    protected $description = 'Delete successful and failed login analytics beyond their approved retention windows.';
 
     public function handle(): int
     {
-        if (!Schema::hasTable('tagore_login_events')) {
-            $this->info('Login analytics table is not installed; nothing to prune.');
+        $days = max(90, min(365, (int) $this->option('days')));
+        $failedDays = max(30, min(180, (int) $this->option('failed-days')));
+        $deletedLogins = 0;
+        $deletedAttempts = 0;
 
-            return self::SUCCESS;
+        if (Schema::hasTable('tagore_login_events')) {
+            $deletedLogins = DB::table('tagore_login_events')
+                ->where('login_at', '<', now()->subDays($days))
+                ->delete();
+        }
+        if (Schema::hasTable('tagore_login_attempts')) {
+            $deletedAttempts = DB::table('tagore_login_attempts')
+                ->where('attempted_at', '<', now()->subDays($failedDays))
+                ->delete();
         }
 
-        $days = max(90, min(365, (int) $this->option('days')));
-        $deleted = DB::table('tagore_login_events')
-            ->where('login_at', '<', now()->subDays($days))
-            ->delete();
-
-        $this->info("Pruned {$deleted} login event(s) older than {$days} days.");
+        $this->info("Pruned {$deletedLogins} successful login event(s) older than {$days} days and {$deletedAttempts} failed/lockout attempt(s) older than {$failedDays} days.");
 
         return self::SUCCESS;
     }

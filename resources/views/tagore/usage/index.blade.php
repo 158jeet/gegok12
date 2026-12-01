@@ -13,7 +13,7 @@
         <a class="btn btn-outline-secondary" href="{{ route('tagore.reports.index') }}">Custom reports</a>
     </div>
 
-    <div class="alert alert-info">Login history begins when this release is deployed; historical logins are not backfilled. Session identifiers are stored only as one-way hashes, never as raw IDs. IP and browser metadata are retained for 180 days and then automatically pruned. Group-wide activity is visible only to Owner/Accounts; Principals and Coordinators see only their assigned institutions.</div>
+    <div class="alert alert-info">Login history begins when this release is deployed; historical logins are not backfilled. Session identifiers are stored only as one-way hashes, never as raw IDs. Successful-session IP/browser metadata is retained for 180 days. Failed/lockout metadata is retained for 90 days, and login identifiers are stored only as one-way hashes. Group-wide activity is visible only to Owner/Accounts; Principals and Coordinators see only their assigned institutions.</div>
 
     <form method="GET" action="{{ route('tagore.reports.usage') }}" class="card shadow-sm mb-4">
         <div class="card-body row g-3 align-items-end">
@@ -29,6 +29,8 @@
             ['Successful logins', (int) ($totals->logins ?? 0)],
             ['Unique users', (int) ($totals->active_users ?? 0)],
             ['Unique sessions', (int) ($totals->sessions ?? 0)],
+            ['Failed sign-ins', (int) ($attemptTotals->failed ?? 0)],
+            ['Lockouts', (int) ($attemptTotals->lockouts ?? 0)],
             ['Message attempts', (int) ($deliveryTotals->attempts ?? 0)],
             ['Messages sent', (int) ($deliveryTotals->sent ?? 0)],
             ['Messages failed', (int) ($deliveryTotals->failed ?? 0)],
@@ -72,6 +74,14 @@
                 <div class="card-header bg-white"><h2 class="h5 mb-0">Recent sign-ins</h2></div>
                 <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>User</th><th>Institution</th><th>Signed in</th><th>Signed out</th></tr></thead><tbody>
                     @forelse($recent as $event)<tr><td><strong>{{ $event->name ?: 'Former user' }}</strong><div class="small text-muted">{{ $event->email }}</div></td><td>{{ $event->institution_name ?: 'Group-wide' }}</td><td>{{ \Illuminate\Support\Carbon::parse($event->login_at)->format('d M, h:i A') }}</td><td>{{ $event->logout_at ? \Illuminate\Support\Carbon::parse($event->logout_at)->format('d M, h:i A') : 'Session active / not closed' }}</td></tr>@empty<tr><td colspan="4" class="text-center text-muted py-4">No sign-ins recorded yet.</td></tr>@endforelse
+                </tbody></table></div>
+            </div>
+        </div>
+        <div class="col-xl-6">
+            <div class="card shadow-sm h-100">
+                <div class="card-header bg-white"><h2 class="h5 mb-0">Recent failed sign-ins and lockouts</h2></div>
+                <div class="table-responsive"><table class="table table-sm align-middle mb-0"><thead><tr><th>Account</th><th>Institution</th><th>Event</th><th>Time</th></tr></thead><tbody>
+                    @forelse($recentAttempts as $attempt)<tr><td><strong>{{ $attempt->name ?: 'Unknown account' }}</strong>@if($attempt->email)<div class="small text-muted">{{ $attempt->email }}</div>@endif</td><td>{{ $attempt->institution_name ?: 'Unattributed / group-wide' }}</td><td>{{ strtoupper($attempt->event_type) }}</td><td>{{ \Illuminate\Support\Carbon::parse($attempt->attempted_at)->format('d M, h:i A') }}</td></tr>@empty<tr><td colspan="4" class="text-center text-muted py-4">No failed sign-ins or lockouts recorded.</td></tr>@endforelse
                 </tbody></table></div>
             </div>
         </div>

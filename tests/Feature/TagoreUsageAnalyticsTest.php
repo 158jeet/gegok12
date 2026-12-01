@@ -3,9 +3,12 @@
 namespace Tests\Feature;
 
 use App\Models\User;
+use Illuminate\Auth\Events\Failed;
 use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Lockout;
 use Illuminate\Auth\Events\Logout;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
 use Tests\TestCase;
@@ -104,5 +107,89 @@ class TagoreUsageAnalyticsTest extends TestCase
             ->assertOk()
             ->assertSee($principal->email)
             ->assertDontSee($owner->email);
+    }
+
+    public function test_failed_login_and_lockout_events_are_hashed_and_reported(): void
+    {
+        $teacher = User::query()->where('email', 'teacher@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
+
+        Route::middleware('web')->get('/__tests/tagore-failed-login-events', function () use ($teacher) {
+            event(new Failed('web', $teacher, ['email' => $teacher->email]));
+            event(new Lockout(request()));
+
+            return response()->noContent();
+        });
+
+        $this->get('/__tests/tagore-failed-login-events?email='.urlencode($teacher->email))->assertNoContent();
+
+        $attempts = DB::table('tagore_login_attempts')->where('user_id', $teacher->id)->orderBy('id')->get();
+        $this->assertCount(2, $attempts);
+        $this->assertSame('failed', $attempts[0]->event_type);
+        $this->assertSame('lockout', $attempts[1]->event_type);
+        $this->assertSame(hash('sha256', strtolower($teacher->email)), $attempts[0]->identifier_hash);
+        $this->assertSame(hash('sha256', strtolower($teacher->email)), $attempts[1]->identifier_hash);
+        $this->assertSame(64, strlen($attempts[0]->identifier_hash));
+
+        $this->actingAs($owner)->get(route('tagore.reports.usage'))
+            ->assertOk()
+            ->assertSee('Recent failed sign-ins and lockouts')
+            ->assertSee($teacher->email);
+    }
+
+    public function test_login_analytics_retention_prunes_success_and_failed_events_on_separate_windows(): void
+    {
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
+        DB::table('tagore_login_events')->insert([
+            'user_id' => $owner->id,
+            'institution_id' => null,
+            'session_fingerprint' => hash('sha256', 'old-success-session'),
+            'ip_address' => '192.0.2.20',
+            'user_agent' => 'Retention test',
+            'login_at' => now()->subDays(200),
+            'created_at' => now()->subDays(200),
+            'updated_at' => now()->subDays(200),
+        ]);
+        DB::table('tagore_login_events')->insert([
+            'user_id' => $owner->id,
+            'institution_id' => null,
+            'session_fingerprint' => hash('sha256', 'recent-success-session'),
+            'ip_address' => '192.0.2.21',
+            'user_agent' => 'Retention test',
+            'login_at' => now()->subDays(100),
+            'created_at' => now()->subDays(100),
+            'updated_at' => now()->subDays(100),
+        ]);
+        DB::table('tagore_login_attempts')->insert([
+            'user_id' => $owner->id,
+            'institution_id' => null,
+            'identifier_hash' => hash('sha256', 'old-failed-identifier'),
+            'event_type' => 'failed',
+            'guard' => 'web',
+            'ip_address' => '192.0.2.22',
+            'user_agent' => 'Retention test',
+            'attempted_at' => now()->subDays(100),
+            'created_at' => now()->subDays(100),
+            'updated_at' => now()->subDays(100),
+        ]);
+        DB::table('tagore_login_attempts')->insert([
+            'user_id' => $owner->id,
+            'institution_id' => null,
+            'identifier_hash' => hash('sha256', 'recent-failed-identifier'),
+            'event_type' => 'failed',
+            'guard' => 'web',
+            'ip_address' => '192.0.2.23',
+            'user_agent' => 'Retention test',
+            'attempted_at' => now()->subDays(60),
+            'created_at' => now()->subDays(60),
+            'updated_at' => now()->subDays(60),
+        ]);
+
+        Artisan::call('tagore:login-events:prune');
+
+        $this->assertDatabaseMissing('tagore_login_events', ['session_fingerprint' => hash('sha256', 'old-success-session')]);
+        $this->assertDatabaseHas('tagore_login_events', ['session_fingerprint' => hash('sha256', 'recent-success-session')]);
+        $this->assertDatabaseMissing('tagore_login_attempts', ['identifier_hash' => hash('sha256', 'old-failed-identifier')]);
+        $this->assertDatabaseHas('tagore_login_attempts', ['identifier_hash' => hash('sha256', 'recent-failed-identifier')]);
     }
 }

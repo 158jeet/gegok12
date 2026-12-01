@@ -23,9 +23,10 @@ class UsageAnalyticsController extends Controller
             'institution_id' => 'nullable|integer',
         ]);
         $from = Carbon::parse($filters['from'] ?? now()->subDays(29)->toDateString())->startOfDay();
-        $to = Carbon::parse($filters['to'] ?? now()->toDateString())->endOfDay();
-        abort_if($to->lt($from), 422, 'The end date must be on or after the start date.');
-        abort_if($from->diffInDays($to) > 90, 422, 'Usage reports are limited to a 90-day window.');
+        $toDate = Carbon::parse($filters['to'] ?? now()->toDateString())->startOfDay();
+        abort_if($toDate->lt($from), 422, 'The end date must be on or after the start date.');
+        abort_if($from->diffInDays($toDate) > 90, 422, 'Usage reports are limited to a 90-day window.');
+        $to = $toDate->copy()->endOfDay();
 
         $institutionId = isset($filters['institution_id']) ? (int) $filters['institution_id'] : null;
         if ($institutionId !== null) {
@@ -90,6 +91,29 @@ class UsageAnalyticsController extends Controller
         } else {
             $deliveries->whereIn('c.institution_id', $ids);
         }
+        $attempts = DB::table('tagore_login_attempts as a')
+            ->leftJoin('users as u', 'u.id', '=', 'a.user_id')
+            ->leftJoin('tagore_institutions as i', 'i.id', '=', 'a.institution_id')
+            ->whereBetween('a.attempted_at', [$from, $to]);
+        if ($institutionId !== null) {
+            $attempts->where('a.institution_id', $institutionId);
+        } elseif ($isGroupWide) {
+            $attempts->where(function ($query) use ($ids) {
+                $query->whereIn('a.institution_id', $ids)->orWhereNull('a.institution_id');
+            });
+        } else {
+            $attempts->whereIn('a.institution_id', $ids);
+        }
+        $attemptTotals = (clone $attempts)
+            ->selectRaw("SUM(CASE WHEN a.event_type = 'failed' THEN 1 ELSE 0 END) as failed")
+            ->selectRaw("SUM(CASE WHEN a.event_type = 'lockout' THEN 1 ELSE 0 END) as lockouts")
+            ->first();
+        $recentAttempts = (clone $attempts)
+            ->select(['a.id', 'a.event_type', 'a.attempted_at', 'u.name', 'u.email', 'i.display_name as institution_name'])
+            ->orderByDesc('a.attempted_at')
+            ->limit(50)
+            ->get();
+
         $deliveryTotals = (clone $deliveries)
             ->selectRaw('COUNT(*) as attempts')
             ->selectRaw("SUM(CASE WHEN d.status = 'sent' THEN 1 ELSE 0 END) as sent")
@@ -111,6 +135,8 @@ class UsageAnalyticsController extends Controller
             'institutionUsage' => $institutionUsage,
             'topUsers' => $topUsers,
             'recent' => $recent,
+            'attemptTotals' => $attemptTotals,
+            'recentAttempts' => $recentAttempts,
             'totals' => $totals,
             'deliveryTotals' => $deliveryTotals,
             'communicationCost' => $communicationCost,
