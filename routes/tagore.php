@@ -266,6 +266,9 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::post('/communication/campaign', [CommunicationController::class, 'create'])->name('tagore.communication.create');
     Route::patch('/communication/campaign/{id}/send', [CommunicationController::class, 'send'])->whereNumber('id')->name('tagore.communication.send');
     Route::post('/communication/device', [CommunicationController::class, 'device'])->name('tagore.communication.device');
+Route::post('/communication/rate-card', [CommunicationController::class, 'saveRate'])->name('tagore.communication.rates.save');
+Route::patch('/communication/rate-card/{id}/deactivate', [CommunicationController::class, 'deactivateRate'])->whereNumber('id')->name('tagore.communication.rates.deactivate');
+Route::post('/communication/wallet', [CommunicationController::class, 'saveWallet'])->name('tagore.communication.wallets.save');
     Route::post('/transport/route', [TransportController::class, 'route'])->name('tagore.transport.route');
     Route::post('/transport/vehicle', [TransportController::class, 'vehicle'])->name('tagore.transport.vehicle');
     Route::post('/transport/driver', [TransportController::class, 'driver'])->name('tagore.transport.driver');

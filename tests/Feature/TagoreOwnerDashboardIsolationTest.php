@@ -46,7 +46,9 @@ class TagoreOwnerDashboardIsolationTest extends TestCase
                 ->assertDontSee('Website CMS')
                 ->assertDontSee('Data source freshness')
                 ->assertDontSee('Open fee ledger')
-                ->assertDontSee('Open group reports');
+                ->assertDontSee('Open group reports')
+                ->assertDontSee('Messaging budget alerts')
+                ->assertDontSee('Communication deliveries');
         }
 
         $owner = User::query()->where('email', 'owner@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
@@ -65,6 +67,8 @@ class TagoreOwnerDashboardIsolationTest extends TestCase
             ->assertSee('Open fee ledger')
             ->assertSee('Review dues')
             ->assertSee('Open group reports')
-            ->assertSee('Manage institutions');
+            ->assertSee('Manage institutions')
+            ->assertSee('Communication deliveries')
+            ->assertSee('Messaging budget alerts');
     }
 }

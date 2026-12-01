@@ -148,7 +148,7 @@
     <div class="tg-card" style="padding:18px;margin-top:14px" aria-label="Group data freshness">
       <div class="tg-section-head"><div><h3>Data source freshness</h3><p>Latest persisted update per source. Missing rows are shown as unavailable, not healthy.</p></div><span class="tg-list-meta">Checked {{ now()->format('d M Y, H:i') }}</span></div>
       <div class="tg-list">
-        @foreach(['institutions' => 'Institution registry', 'students' => 'Student records', 'staff' => 'Staff assignments', 'fees' => 'Fee obligations', 'admissions' => 'Admissions leads', 'tasks' => 'Operational tasks', 'audits' => 'Audit instances', 'alerts' => 'Operational alerts'] as $source => $label)
+        @foreach(['institutions' => 'Institution registry', 'students' => 'Student records', 'staff' => 'Staff assignments', 'fees' => 'Fee obligations', 'admissions' => 'Admissions leads', 'tasks' => 'Operational tasks', 'audits' => 'Audit instances', 'alerts' => 'Operational alerts', 'communications' => 'Communication deliveries'] as $source => $label)
           <div class="tg-list-item"><div><div class="tg-list-title">{{ $label }}</div><div class="tg-list-meta">Latest persisted update</div></div><span class="tg-list-meta">{{ $ownerConsole['freshness'][$source] ? \Carbon\Carbon::parse($ownerConsole['freshness'][$source])->format('d M Y, H:i') : 'No source data' }}</span></div>
         @endforeach
       </div>
@@ -225,7 +225,17 @@
         </div>
       </div>
     </div>
-    <div class="tg-card" style="padding:18px">
+        <div class="tg-card" style="padding:18px;margin-top:14px">
+      <div class="tg-section-head"><div><h3>Messaging budget alerts</h3><p>Institution monthly spend against configured low-balance thresholds</p></div><span class="tg-status {{ $ownerConsole['messaging_budget_alerts']->isNotEmpty() ? 'warning' : '' }}">{{ $ownerConsole['messaging_budget_alerts']->count() }} institutions</span></div>
+      <div class="tg-list">
+        @forelse($ownerConsole['messaging_budget_alerts'] as $budgetAlert)
+          @php $budgetRemaining = (float) $budgetAlert->monthly_budget - (float) $budgetAlert->month_spend; @endphp
+          <div class="tg-list-item"><div><div class="tg-list-title">{{ $budgetAlert->display_name }}</div><div class="tg-list-meta">Spend ₹{{ number_format((float) $budgetAlert->month_spend, 2) }} of ₹{{ number_format((float) $budgetAlert->monthly_budget, 2) }} · threshold ₹{{ number_format((float) $budgetAlert->low_balance_threshold, 2) }}</div></div><span class="tg-status warning">Remaining ₹{{ number_format($budgetRemaining, 2) }}</span></div>
+        @empty
+          <div class="tg-empty"><strong>No messaging budget thresholds breached</strong><span>Configured institution budgets are checked against this month's charged delivery costs.</span></div>
+        @endforelse
+      </div>
+    </div><div class="tg-card" style="padding:18px">
       <div class="tg-section-head"><div><h3>Recent operational activity</h3><p>Append-only audit events from scheduled assurance workflows</p></div></div>
       <div class="tg-list">
         @forelse($ownerConsole['recent_activity'] as $event)

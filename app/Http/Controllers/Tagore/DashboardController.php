@@ -182,11 +182,30 @@ class DashboardController extends Controller
                 'tasks' => DB::table('tagore_tasks')->whereIn('institution_id', $ownerInstitutionIds)->max('updated_at'),
                 'audits' => DB::table('tagore_operational_audit_instances')->whereIn('institution_id', $ownerInstitutionIds)->max('updated_at'),
                 'alerts' => DB::table('tagore_operational_alerts')->whereIn('institution_id', $ownerInstitutionIds)->max('updated_at'),
+                'communications' => DB::table('tagore_message_deliveries as d')->join('tagore_message_campaigns as c', 'c.id', '=', 'd.campaign_id')->whereIn('c.institution_id', $ownerInstitutionIds)->max('d.updated_at'),
             ];
             $platformHealth = app(\App\Services\Tagore\PlatformHealthService::class)->snapshot();
+            $monthlyCommunicationSpend = DB::table('tagore_communication_cost_ledger')
+                ->where('status', 'charged')
+                ->whereBetween('delivered_at', [now()->startOfMonth(), now()->endOfMonth()])
+                ->groupBy('institution_id')
+                ->select('institution_id')
+                ->selectRaw('SUM(amount) as spent');
+            $messagingBudgetAlerts = DB::table('tagore_communication_wallets as w')
+                ->join('tagore_institutions as i', 'i.id', '=', 'w.institution_id')
+                ->leftJoinSub($monthlyCommunicationSpend, 'month_spend', function ($join) {
+                    $join->on('month_spend.institution_id', '=', 'w.institution_id');
+                })
+                ->whereIn('w.institution_id', $ownerInstitutionIds)
+                ->where('w.status', 'active')
+                ->where('w.monthly_budget', '>', 0)
+                ->whereRaw('(w.monthly_budget - COALESCE(month_spend.spent, 0)) <= w.low_balance_threshold')
+                ->orderByRaw('(w.monthly_budget - COALESCE(month_spend.spent, 0)) ASC')
+                ->get(['i.display_name', 'w.monthly_budget', 'w.low_balance_threshold', DB::raw('COALESCE(month_spend.spent, 0) as month_spend')]);
             $ownerConsole = [
                 'institutions' => $portfolio,
                 'freshness' => $freshness,
+                'messaging_budget_alerts' => $messagingBudgetAlerts,
                 'audit_summary' => $auditSummary,
                 'open_alerts' => $openAlerts,
                 'critical_alerts' => $criticalAlerts,

@@ -38,4 +38,11 @@ This is a parity register, not a claim that the Tagore ERP is complete. MultiSch
 The candidate must pass backend, frontend, Docker smoke, browser E2E and full authenticated acceptance on the same commit. A green CI run does not itself authorise a production migration or deployment. Any production rollout must first reconcile the old production branch with the Git candidate and verify backup/restore readiness.
 - The integrated Owner dashboard adds a group control centre with active-institution portfolio cards, student/staff counts, pending admissions leads, active tasks, fee collections, outstanding fees and a derived collection rate.
 - The group control centre is Owner-only; Website CMS, CRM/calling and Communications shortcuts are separately role-gated so Teacher and Accounts dashboards do not expose inaccessible Owner links.
-- Owner KPI cards now drill into the relevant finance, reports and institution workspaces. A source-freshness panel shows the latest persisted update for the institution registry, students, staff assignments, fee obligations, admissions, tasks, audits and alerts; missing source records are labelled explicitly.
+- Owner KPI cards now drill into the relevant finance, reports and institution workspaces. A source-freshness panel shows the latest persisted update for the institution registry, students, staff assignments, fee obligations, admissions, tasks, audits, alerts and communication deliveries; missing source records are labelled explicitly.
+### Communication cost controls added in the release candidate
+
+- Owner-managed global and institution-specific rate cards for SMTP, Twilio SMS/WhatsApp and Firebase push, with non-overlapping effective periods and deactivation controls
+- Per-institution monthly messaging budgets and low-balance thresholds; Accounts can view group-wide spend analytics while only Owner can change provider rates and budgets
+- Per-successful-delivery cost ledger with provider references, SMS segment estimation, idempotent delivery charging and an hourly reconciliation command for missing or previously unrated entries
+- Campaign history now shows cost and unrated counts; empty audiences are blocked to prevent accidental all-user blasts
+- This is an internal budget and cost-attribution layer, not a prepaid wallet or a live provider invoice reconciliation. DLT template approvals, consent receipts and provider delivery receipts remain open items
