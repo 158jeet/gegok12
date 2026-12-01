@@ -195,6 +195,15 @@ class OperationalAuditService
                 ]);
             }
 
+            $requiredControls = $templateControls
+                ->filter(fn ($control) => ($control['required'] ?? true) !== false)
+                ->keys()
+                ->all();
+            $missingControls = array_values(array_diff($requiredControls, array_keys($seenControls)));
+            if ($missingControls !== []) {
+                throw new InvalidArgumentException('Every required audit control must be completed before submission.');
+            }
+
             DB::table('tagore_operational_audit_instances')->where('id', $instanceId)->update([
                 'status' => Carbon::parse($instance->due_at)->isBefore($now) ? 'submitted_late' : 'submitted',
                 'submitted_at' => $now,
