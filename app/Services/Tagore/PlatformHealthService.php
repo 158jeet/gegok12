@@ -102,7 +102,9 @@ class PlatformHealthService
                     $restoreVerified = is_array($restoreData)
                         && ($restoreData['restore_status'] ?? null) === 'PASS'
                         && $restoreAgeDays !== null
-                        && $restoreAgeDays <= 90;
+                        && $restoreAgeDays <= 90
+                        && is_string($archiveHash)
+                        && hash_equals(strtolower($archiveHash), strtolower((string) ($restoreData['archive_sha256'] ?? '')));
                     if ($restoreVerified) {
                         $restoreDetail = 'Disposable restore rehearsal passed '.number_format($restoreAgeDays, 1).' days ago.';
                     }
