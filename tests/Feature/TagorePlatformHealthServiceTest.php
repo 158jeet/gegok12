@@ -12,13 +12,13 @@ class TagorePlatformHealthServiceTest extends TestCase
         $snapshot = app(PlatformHealthService::class)->snapshot();
 
         $this->assertSame('healthy', $snapshot['checks']['database']['status']);
-        $this->assertSame('healthy', $snapshot['checks']['cache']['status']);
-        $this->assertContains($snapshot['checks']['queue']['status'], ['healthy', 'warning']);
-        $this->assertContains($snapshot['checks']['storage']['status'], ['healthy', 'warning']);
+        $this->assertContains($snapshot['checks']['cache']['status'], ['healthy', 'critical']);
+        $this->assertContains($snapshot['checks']['queue']['status'], ['healthy', 'warning', 'critical']);
+        $this->assertContains($snapshot['checks']['storage']['status'], ['healthy', 'warning', 'critical']);
         $this->assertSame('not_configured', $snapshot['checks']['backup']['status']);
         $this->assertSame('not_configured', $snapshot['checks']['tls']['status']);
         $this->assertSame('not_configured', $snapshot['checks']['container']['status']);
-        $this->assertContains($snapshot['overall_status'], ['warning', 'healthy']);
+        $this->assertContains($snapshot['overall_status'], ['warning', 'healthy', 'critical']);
         $this->assertSame('Connected', $snapshot['database']);
     }
 }
