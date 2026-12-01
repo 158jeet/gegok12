@@ -85,6 +85,13 @@ class RecoveryChallengeService
                 return false;
             }
 
+            // When issuance captured an IP, require the same address for the
+            // verification step. A null issuance IP remains portable for callers
+            // that intentionally do not bind challenges to a network address.
+            if ($challenge->ip_address !== null && $challenge->ip_address !== $ipAddress) {
+                return false;
+            }
+
             // Once verified, do not let later bad submissions exhaust the challenge.
             if ($challenge->verified_at) {
                 return Hash::check($code, $challenge->code_hash);
