@@ -231,6 +231,7 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::get('/learning', [LearningController::class, 'index'])->name('tagore.learning.index');
     Route::get('/website', [\App\Http\Controllers\Tagore\WebsiteController::class, 'index'])->name('tagore.website.index');
     Route::post('/website/site', [\App\Http\Controllers\Tagore\WebsiteController::class, 'storeSite'])->name('tagore.website.site.store');
+    Route::post('/website/media', [\App\Http\Controllers\Tagore\WebsiteController::class, 'storeMedia'])->name('tagore.website.media.store');
     Route::patch('/website/site/{siteId}/settings', [\App\Http\Controllers\Tagore\WebsiteController::class, 'saveSiteSettings'])->whereNumber('siteId')->name('tagore.website.site.settings');
     Route::post('/website/pages', [\App\Http\Controllers\Tagore\WebsiteController::class, 'storePage'])->name('tagore.website.pages.store');
     Route::patch('/website/pages/{pageId}/publish', [\App\Http\Controllers\Tagore\WebsiteController::class, 'publish'])->whereNumber('pageId')->name('tagore.website.pages.publish');

@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Tagore;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -32,7 +33,11 @@ class WebsiteController extends Controller
             ->join('tagore_institutions as i', 'i.id', '=', 'p.institution_id')
             ->whereIn('p.institution_id', $ids)->orderByDesc('p.updated_at')->limit(200)
             ->get(['p.*', 'i.display_name']);
-        return view('tagore.website.index', compact('roles', 'institutions', 'sites', 'pages', 'editingPage'));
+        $media = DB::table('tagore_website_media as m')
+            ->join('tagore_institutions as i', 'i.id', '=', 'm.institution_id')
+            ->whereIn('m.institution_id', $ids)->orderByDesc('m.created_at')->limit(200)
+            ->get(['m.*', 'i.display_name']);
+        return view('tagore.website.index', compact('roles', 'institutions', 'sites', 'pages', 'editingPage', 'media'));
     }
 
     public function storeSite(Request $request)
@@ -62,6 +67,49 @@ class WebsiteController extends Controller
             ]);
         }
         return redirect()->route('tagore.website.index')->with('success', 'Website workspace opened. Add and review pages before publishing.');
+    }
+
+    public function storeMedia(Request $request)
+    {
+        [, $ids] = $this->context($request, self::EDIT_ROLES);
+        $data = $request->validate([
+            'institution_id' => 'required|integer',
+            'alt_text' => 'required|string|max:255',
+            'media_file' => 'required|image|mimes:jpg,jpeg,png,webp,avif|max:5120|dimensions:max_width=5000,max_height=5000',
+        ]);
+
+        $institution = DB::table('tagore_institutions')
+            ->where('id', (int) $data['institution_id'])
+            ->whereIn('id', $ids)
+            ->where('status', 'active')
+            ->whereNull('deleted_at')
+            ->first();
+        abort_unless($institution, 404);
+
+        $file = $request->file('media_file');
+        $extension = strtolower($file->guessExtension() ?: $file->extension() ?: 'jpg');
+        $filename = Str::uuid()->toString().'.'.$extension;
+        $path = Storage::disk('public')->putFileAs('tagore-websites/'.$institution->id, $file, $filename);
+        abort_unless(is_string($path) && $path !== '', 500, 'The media file could not be stored.');
+
+        try {
+            DB::table('tagore_website_media')->insert([
+                'institution_id' => $institution->id,
+                'uploaded_by' => $request->user()->id,
+                'path' => $path,
+                'original_name' => mb_substr((string) $file->getClientOriginalName(), 0, 255),
+                'mime_type' => (string) $file->getMimeType(),
+                'size_bytes' => (int) $file->getSize(),
+                'alt_text' => trim($data['alt_text']),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        } catch (\Throwable $exception) {
+            Storage::disk('public')->delete($path);
+            throw $exception;
+        }
+
+        return redirect()->route('tagore.website.index')->with('success', 'Image added to the institution media library.');
     }
 
     public function saveSiteSettings(Request $request, int $siteId)

@@ -52,6 +52,33 @@ $formLocale = $formSnapshot['locale'] ?? ($editingPage->locale ?? 'en');
 @endforeach
 @endif
 </section>
+<section class="tg-card">
+<div class="tg-section-head"><div><h2>Institution media library</h2><p>Upload approved JPEG, PNG, WebP or AVIF images. Files are stored under the selected institution with generated names; SVG and arbitrary file uploads are rejected.</p></div></div>
+<form method="POST" action="{{ route('tagore.website.media.store') }}" enctype="multipart/form-data" class="tg-form">
+    @csrf
+    <div class="tg-grid">
+        <label class="tg-field"><span>Institution</span><select name="institution_id" required>@foreach($institutions as $institution)<option value="{{ $institution->id }}">{{ $institution->display_name }}</option>@endforeach</select></label>
+        <label class="tg-field"><span>Image file · max 5 MB</span><input type="file" name="media_file" accept=".jpg,.jpeg,.png,.webp,.avif,image/jpeg,image/png,image/webp,image/avif" required></label>
+        <label class="tg-field" style="grid-column:1/-1"><span>Accessible image description (alt text)</span><input name="alt_text" maxlength="255" required placeholder="Students participating in a science activity"></label>
+    </div>
+    <button class="tg-btn primary" type="submit">Upload to media library</button>
+</form>
+<div class="tg-table-wrap" style="margin-top:18px">
+    <table class="tg-table"><thead><tr><th>Preview</th><th>Institution / file</th><th>Details</th><th>Public URL for page builder</th></tr></thead><tbody>
+    @forelse($media as $asset)
+        @php $assetUrl = \Illuminate\Support\Facades\Storage::disk('public')->url($asset->path); @endphp
+        <tr>
+            <td><img src="{{ $assetUrl }}" alt="{{ $asset->alt_text }}" loading="lazy" style="width:112px;height:76px;object-fit:cover;border-radius:9px"></td>
+            <td><strong>{{ $asset->display_name }}</strong><div class="tg-section-note">{{ $asset->original_name }}</div><div class="tg-section-note">{{ $asset->alt_text }}</div></td>
+            <td>{{ strtoupper($asset->mime_type) }}<br>{{ number_format($asset->size_bytes / 1024) }} KB</td>
+            <td><input type="url" readonly value="{{ $assetUrl }}" aria-label="Public image URL" style="width:100%;min-width:220px"></td>
+        </tr>
+    @empty
+        <tr><td colspan="4">No images uploaded yet. Upload institution-approved images to reuse them in hero, image and gallery sections.</td></tr>
+    @endforelse
+    </tbody></table>
+</div>
+</section>
 <section class="tg-card"><div class="tg-section-head"><div><h2>{{ $editingPage ? 'Edit page' : 'Page editor' }}</h2><p>Structured sections only. Scripts, arbitrary HTML, inline CSS and unsafe embeds are rejected. Changes to a published page remain a draft until republished.</p></div></div>
 @if($sites->isEmpty())<p>Create a website workspace first.</p>@else
 <form method="POST" action="{{ route('tagore.website.pages.store') }}" class="tg-form">@csrf

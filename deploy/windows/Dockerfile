@@ -13,6 +13,7 @@ COPY . .
 RUN npm run build
 FROM php:8.4-fpm-bookworm AS app
 RUN apt-get update && apt-get install -y libzip-dev libpng-dev libjpeg62-turbo-dev libfreetype6-dev libonig-dev libxml2-dev libicu-dev unzip git && docker-php-ext-configure gd --with-freetype --with-jpeg && docker-php-ext-install pdo_mysql mbstring exif pcntl bcmath gd intl zip && rm -rf /var/lib/apt/lists/*
+COPY deploy/windows/php-upload.ini /usr/local/etc/php/conf.d/zz-tagore-uploads.ini
 RUN sed -ri \
     -e 's/^pm.max_children = .*/pm.max_children = 12/' \
     -e 's/^pm.start_servers = .*/pm.start_servers = 4/' \
