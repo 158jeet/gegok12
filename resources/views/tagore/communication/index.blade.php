@@ -112,27 +112,88 @@
     </section>
   @endif
 
+  @if($canManageTemplates)
+    <section class="tg-card" style="margin-top:18px">
+      <h2>Broadcast template registry · DLT / WhatsApp approvals</h2>
+      <p class="tg-section-note">Use @{{name}}, @{{first_name}} and @{{institution}} as supported variables. SMS approval requires the registered DLT entity, template and sender references. WhatsApp approval requires a Twilio Content SID. Carrier/Meta approval is completed with the provider; this registry records the approved references and blocks unregistered sends. For WhatsApp, the order of named variables must match the numbered placeholders in the Twilio Content template.</p>
+      <form class="tg-form" method="POST" action="{{ route('tagore.communication.templates.store') }}">@csrf
+        <label class="tg-field"><span>Template scope</span><select name="institution_id">@if($isOwner)<option value="">Group-wide template</option>@endif @foreach($institutions as $i)<option value="{{ $i->id }}">{{ $i->display_name }}</option>@endforeach</select></label>
+        <label class="tg-field"><span>Template name</span><input name="name" maxlength="120" required></label>
+        <label class="tg-field"><span>Channel</span><select name="channel"><option value="email">Email</option><option value="sms">SMS</option><option value="whatsapp">WhatsApp</option><option value="push">Push</option></select></label>
+        <label class="tg-field"><span>Provider</span><select name="provider"><option value="smtp">SMTP</option><option value="twilio">Twilio</option><option value="firebase">Firebase</option></select></label>
+        <label class="tg-field"><span>Language</span><input name="language" value="en" maxlength="12" required></label>
+        <label class="tg-field"><span>Email subject (optional)</span><input name="subject" maxlength="190"></label>
+        <label class="tg-field"><span>Twilio Content SID / provider template ID</span><input name="provider_template_id" maxlength="120"></label>
+        <label class="tg-field"><span>DLT Entity ID</span><input name="dlt_entity_id" maxlength="80"></label>
+        <label class="tg-field"><span>DLT Template ID</span><input name="dlt_template_id" maxlength="120"></label>
+        <label class="tg-field"><span>DLT Sender ID</span><input name="sender_id" maxlength="32"></label>
+        <label class="tg-field"><span>Approval status</span><select name="status"><option value="draft">Draft</option><option value="pending">Pending external approval</option><option value="approved">Approved / ready</option><option value="disabled">Disabled</option></select></label>
+        <label class="tg-field" style="grid-column:1/-1"><span>Template body</span><textarea name="body" rows="4" maxlength="10000" required placeholder="Dear @{{first_name}}, ..."></textarea></label>
+        <button class="tg-btn primary" type="submit">Save broadcast template</button>
+      </form>
+      <div class="tg-table-scroll" style="margin-top:18px"><table><thead><tr><th>Template</th><th>Scope</th><th>Channel / provider</th><th>Approval references</th><th>Status</th><th>Edit</th></tr></thead><tbody>
+        @forelse($templates as $template)
+          @php $templateScope = $template->institution_id ? optional($institutions->firstWhere('id', $template->institution_id))->display_name : 'Group-wide'; @endphp
+          <tr>
+            <td><strong>{{ $template->name }}</strong><div class="tg-section-note">{{ $template->language }} · {{ $template->subject }}</div></td>
+            <td>{{ $templateScope ?: 'Institution scope' }}</td>
+            <td>{{ strtoupper($template->channel) }} / {{ strtoupper($template->provider) }}</td>
+            <td><div class="tg-section-note">Provider: {{ $template->provider_template_id ?: '—' }}</div><div class="tg-section-note">DLT: {{ $template->dlt_template_id ?: '—' }}</div><div class="tg-section-note">Sender: {{ $template->sender_id ?: '—' }}</div></td>
+            <td><span class="tg-cost-status">{{ strtoupper($template->status) }}</span></td>
+            <td>
+              @if($isOwner || $template->institution_id !== null)
+                <details><summary class="tg-btn">Edit</summary>
+                  <form class="tg-cost-form" method="POST" action="{{ route('tagore.communication.templates.update', $template->id) }}">@csrf @method('PATCH')
+                    <label class="tg-field"><span>Scope</span><select name="institution_id">@if($isOwner)<option value="" @selected($template->institution_id === null)>Group-wide</option>@endif @foreach($institutions as $i)<option value="{{ $i->id }}" @selected((int) $template->institution_id === (int) $i->id)>{{ $i->display_name }}</option>@endforeach</select></label>
+                    <label class="tg-field"><span>Name</span><input name="name" value="{{ $template->name }}" maxlength="120" required></label>
+                    <label class="tg-field"><span>Channel</span><select name="channel">@foreach(['email','sms','whatsapp','push'] as $channel)<option value="{{ $channel }}" @selected($template->channel === $channel)>{{ strtoupper($channel) }}</option>@endforeach</select></label>
+                    <label class="tg-field"><span>Provider</span><select name="provider">@foreach(['smtp','twilio','firebase'] as $provider)<option value="{{ $provider }}" @selected($template->provider === $provider)>{{ strtoupper($provider) }}</option>@endforeach</select></label>
+                    <label class="tg-field"><span>Language</span><input name="language" value="{{ $template->language }}" maxlength="12" required></label>
+                    <label class="tg-field"><span>Subject</span><input name="subject" value="{{ $template->subject }}" maxlength="190"></label>
+                    <label class="tg-field"><span>Provider Content SID</span><input name="provider_template_id" value="{{ $template->provider_template_id }}" maxlength="120"></label>
+                    <label class="tg-field"><span>DLT Entity ID</span><input name="dlt_entity_id" value="{{ $template->dlt_entity_id }}" maxlength="80"></label>
+                    <label class="tg-field"><span>DLT Template ID</span><input name="dlt_template_id" value="{{ $template->dlt_template_id }}" maxlength="120"></label>
+                    <label class="tg-field"><span>Sender ID</span><input name="sender_id" value="{{ $template->sender_id }}" maxlength="32"></label>
+                    <label class="tg-field"><span>Status</span><select name="status">@foreach(['draft','pending','approved','disabled'] as $status)<option value="{{ $status }}" @selected($template->status === $status)>{{ ucfirst($status) }}</option>@endforeach</select></label>
+                    <label class="tg-field" style="grid-column:1/-1"><span>Body</span><textarea name="body" rows="4" maxlength="10000" required>{{ $template->body }}</textarea></label>
+                    <button class="tg-btn primary" type="submit" style="grid-column:1/-1">Update template</button>
+                  </form>
+                </details>
+              @else
+                —
+              @endif
+            </td>
+          </tr>
+        @empty
+          <tr><td colspan="6">No templates registered. Create an approved template before sending SMS or WhatsApp.</td></tr>
+        @endforelse
+      </tbody></table></div>
+    </section>
+  @endif
+
   <section class="tg-card" style="margin-top:18px">
     <h2>Create campaign</h2>
     <form class="tg-form" method="POST" action="{{ route('tagore.communication.create') }}">@csrf
       <label class="tg-field"><span>Institution</span><select name="institution_id" required>@foreach($institutions as $i)<option value="{{ $i->id }}">{{ $i->display_name }}</option>@endforeach</select></label>
       <label class="tg-field"><span>Title</span><input name="title" required></label>
       <label class="tg-field"><span>Channel</span><select name="channel"><option value="email">Email</option><option value="sms">SMS</option><option value="whatsapp">WhatsApp</option><option value="push">Push</option></select></label>
+      <label class="tg-field"><span>Approved template</span><select name="template_id"><option value="">No template (email / push only)</option>@foreach($templates->where('status', 'approved') as $template)<option value="{{ $template->id }}">{{ strtoupper($template->channel) }} · {{ $template->name }} · {{ $template->institution_id ? (optional($institutions->firstWhere('id', $template->institution_id))->display_name ?: 'Institution') : 'Group-wide' }}</option>@endforeach</select></label>
       <label class="tg-field"><span>Scheduled at</span><input type="datetime-local" name="scheduled_at"></label>
       <label class="tg-field" style="grid-column:1/-1"><span>Audience JSON</span><textarea name="audience_json" rows="4" required placeholder='{"user_ids":[101,102]}'></textarea></label>
-      <label class="tg-field" style="grid-column:1/-1"><span>Message</span><textarea name="message" rows="5" required></textarea></label>
+      <label class="tg-field" style="grid-column:1/-1"><span>Message · freeform email/push only when no template is selected</span><textarea name="message" rows="5"></textarea></label>
+      <p class="tg-section-note" style="grid-column:1/-1">SMS and WhatsApp campaigns must use an approved registered template. Template changes after scheduling invalidate the pending campaign and require a new one.</p>
       <button class="tg-btn primary" type="submit">Create / send campaign</button>
     </form>
   </section>
 
   <section class="tg-card" style="margin-top:18px">
     <h2>Campaign history</h2>
-    <div class="tg-table-scroll"><table><thead><tr><th>Title</th><th>Institution</th><th>Channel</th><th>Status</th><th>Sent</th><th>Failed</th><th>Cost (INR)</th><th>Unrated</th><th>Action</th></tr></thead><tbody>
+    <div class="tg-table-scroll"><table><thead><tr><th>Title</th><th>Institution</th><th>Channel</th><th>Template</th><th>Status</th><th>Sent</th><th>Failed</th><th>Cost (INR)</th><th>Unrated</th><th>Action</th></tr></thead><tbody>
       @forelse($campaigns as $campaign)
         @php $campaignCost = $campaignCosts->get($campaign->id); @endphp
-        <tr><td>{{ $campaign->title }}</td><td>{{ $campaign->institution_name }}</td><td>{{ strtoupper($campaign->channel) }}</td><td>{{ $campaign->status }}</td><td>{{ $campaign->sent_count }}</td><td>{{ $campaign->failed_count }}</td><td>₹{{ number_format((float) ($campaignCost->amount ?? 0), 2) }}</td><td>{{ (int) ($campaignCost->unrated ?? 0) }}</td><td>@if(in_array($campaign->status, ['queued', 'scheduled', 'partial', 'sending']))<form method="POST" action="{{ route('tagore.communication.send', $campaign->id) }}" style="display:inline">@csrf @method('PATCH')<button class="tg-btn">Send / retry</button></form>@else — @endif</td></tr>
+        <tr><td>{{ $campaign->title }}</td><td>{{ $campaign->institution_name }}</td><td>{{ strtoupper($campaign->channel) }}</td><td>{{ $campaign->template_name ?: 'Freeform' }}</td><td>{{ $campaign->status }}</td><td>{{ $campaign->sent_count }}</td><td>{{ $campaign->failed_count }}</td><td>₹{{ number_format((float) ($campaignCost->amount ?? 0), 2) }}</td><td>{{ (int) ($campaignCost->unrated ?? 0) }}</td><td>@if(in_array($campaign->status, ['queued', 'scheduled', 'partial', 'sending']))<form method="POST" action="{{ route('tagore.communication.send', $campaign->id) }}" style="display:inline">@csrf @method('PATCH')<button class="tg-btn">Send / retry</button></form>@else — @endif</td></tr>
       @empty
-        <tr><td colspan="9">No campaigns yet.</td></tr>
+        <tr><td colspan="10">No campaigns yet.</td></tr>
       @endforelse
     </tbody></table></div>
   </section>

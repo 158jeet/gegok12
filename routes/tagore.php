@@ -274,6 +274,8 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::post('/communication/campaign', [CommunicationController::class, 'create'])->name('tagore.communication.create');
     Route::patch('/communication/campaign/{id}/send', [CommunicationController::class, 'send'])->whereNumber('id')->name('tagore.communication.send');
     Route::post('/communication/device', [CommunicationController::class, 'device'])->name('tagore.communication.device');
+    Route::post('/communication/templates', [CommunicationController::class, 'storeTemplate'])->name('tagore.communication.templates.store');
+    Route::patch('/communication/templates/{templateId}', [CommunicationController::class, 'updateTemplate'])->whereNumber('templateId')->name('tagore.communication.templates.update');
 Route::post('/communication/rate-card', [CommunicationController::class, 'saveRate'])->name('tagore.communication.rates.save');
 Route::patch('/communication/rate-card/{id}/deactivate', [CommunicationController::class, 'deactivateRate'])->whereNumber('id')->name('tagore.communication.rates.deactivate');
 Route::post('/communication/wallet', [CommunicationController::class, 'saveWallet'])->name('tagore.communication.wallets.save');

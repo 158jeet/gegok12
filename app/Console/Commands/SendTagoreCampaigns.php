@@ -30,8 +30,13 @@ class SendTagoreCampaigns extends Command
             ->get();
 
         foreach ($campaigns as $campaign) {
-            $result = $service->sendCampaign((int) $campaign->id);
-            $this->line('#' . $campaign->id . ' sent=' . $result['sent'] . ' failed=' . $result['failed']);
+            try {
+                $result = $service->sendCampaign((int) $campaign->id);
+                $this->line('#' . $campaign->id . ' sent=' . $result['sent'] . ' failed=' . $result['failed']);
+            } catch (\Throwable $exception) {
+                report($exception);
+                $this->error('#' . $campaign->id . ' failed validation or delivery: ' . $exception->getMessage());
+            }
         }
 
         return self::SUCCESS;

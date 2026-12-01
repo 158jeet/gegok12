@@ -45,6 +45,45 @@ class CommunicationService
             return ['sent' => (int) ($current->sent_count ?? 0), 'failed' => (int) ($current->failed_count ?? 0)];
         }
 
+        $template = null;
+        if ($campaign->template_id) {
+            $template = DB::table('tagore_communication_templates')->where('id', $campaign->template_id)->first();
+            $expectedProvider = match ($campaign->channel) {
+                'email' => 'smtp',
+                'sms', 'whatsapp' => 'twilio',
+                'push' => 'firebase',
+                default => null,
+            };
+            $templateValid = $template
+                && $template->status === 'approved'
+                && $template->channel === $campaign->channel
+                && $template->provider === $expectedProvider
+                && ($template->institution_id === null || (int) $template->institution_id === (int) $campaign->institution_id)
+                && hash_equals((string) ($campaign->template_fingerprint ?? ''), CommunicationTemplateFingerprint::calculate($template))
+                && hash_equals(hash('sha256', (string) $template->body), hash('sha256', (string) $campaign->message));
+            if (!$templateValid) {
+                DB::table('tagore_message_campaigns')->where('id', $campaignId)->update(['status' => 'failed', 'updated_at' => now()]);
+                throw ValidationException::withMessages(['template' => 'The approved template changed, was disabled or is outside this institution. Create a new campaign from a currently approved template.']);
+            }
+        } elseif (in_array($campaign->channel, ['sms', 'whatsapp'], true)) {
+            DB::table('tagore_message_campaigns')->where('id', $campaignId)->update(['status' => 'failed', 'updated_at' => now()]);
+            throw ValidationException::withMessages(['template' => 'SMS and WhatsApp sends require an approved registered template.']);
+        }
+
+        if ($campaign->channel === 'sms' && $template && (
+            preg_match('/^\\d{10,25}$/', (string) $template->dlt_entity_id) !== 1
+            || preg_match('/^\\d{10,25}$/', (string) $template->dlt_template_id) !== 1
+            || preg_match('/^[A-Z0-9]{6}$/', (string) $template->sender_id) !== 1
+        )) {
+            DB::table('tagore_message_campaigns')->where('id', $campaignId)->update(['status' => 'failed', 'updated_at' => now()]);
+            throw ValidationException::withMessages(['template' => 'The SMS template is missing its DLT entity, DLT template or sender ID.']);
+        }
+        if ($campaign->channel === 'whatsapp' && $template && preg_match('/^HX[A-Za-z0-9]{32}$/', (string) $template->provider_template_id) !== 1) {
+            DB::table('tagore_message_campaigns')->where('id', $campaignId)->update(['status' => 'failed', 'updated_at' => now()]);
+            throw ValidationException::withMessages(['template' => 'The WhatsApp template is missing its provider Content SID.']);
+        }
+
+        $institutionName = (string) DB::table('tagore_institutions')->where('id', $campaign->institution_id)->value('display_name');
         $audience = json_decode((string) $campaign->audience_json, true);
         if (!is_array($audience) || (empty($audience['user_ids']) && empty($audience['usergroup_ids']))) {
             DB::table('tagore_message_campaigns')->where('id', $campaignId)->update(['status' => 'failed', 'updated_at' => now()]);
@@ -89,7 +128,9 @@ class CommunicationService
             ]);
 
             try {
-                $result = $this->deliver($campaign->channel, $user, $campaign->title, $campaign->message);
+                $rendered = $this->renderMessage((string) $campaign->message, $user, $institutionName);
+                $message = $rendered['body'];
+                $result = $this->deliver($campaign->channel, $user, $template?->subject ?: $campaign->title, $message, $template, $rendered['variables']);
                 $providerReference = $result['provider_reference'] ?? null;
                 $units = max(1, (int) ($result['units'] ?? 1));
                 DB::table('tagore_message_deliveries')->where('id', $deliveryId)->update([
@@ -108,7 +149,7 @@ class CommunicationService
                         (int) $campaign->id,
                         (int) $deliveryId,
                         (string) $campaign->channel,
-                        (string) $campaign->message,
+                        $message,
                         $providerReference,
                         $units
                     );
@@ -149,7 +190,7 @@ class CommunicationService
         };
     }
 
-    private function deliver(string $channel, $user, string $title, string $message): array
+    private function deliver(string $channel, $user, string $title, string $message, ?object $template = null, array $templateVariables = []): array
     {
         if ($channel === 'email') {
             if (!$user->email) {
@@ -161,7 +202,7 @@ class CommunicationService
             return ['provider_reference' => null, 'units' => 1];
         }
 
-        if ($channel === 'sms' || $channel === 'whatsapp') {
+        if ($channel === 'sms') {
             if (!$user->phone) {
                 throw new \RuntimeException('Recipient has no phone number.');
             }
@@ -170,16 +211,39 @@ class CommunicationService
             if (!$sid || !$token) {
                 throw new \RuntimeException('Twilio credentials are not configured.');
             }
-            $from = $channel === 'whatsapp' ? config('services.twilio.whatsapp_from') : config('services.twilio.sms_from');
+            $from = config('services.twilio.sms_from');
             if (!$from) {
                 throw new \RuntimeException('Twilio sender is not configured.');
             }
             $phone = $this->normalizePhone((string) $user->phone);
-            $to = $channel === 'whatsapp' ? 'whatsapp:' . $phone : $phone;
+            $to = $phone;
             $sentMessage = (new TwilioClient($sid, $token))->messages->create($to, ['from' => $from, 'body' => $message]);
             return [
                 'provider_reference' => $sentMessage->sid ?? null,
-                'units' => $this->costs->unitsFor($channel, $message),
+                'units' => $this->costs->unitsFor('sms', $message),
+            ];
+        }
+
+        if ($channel === 'whatsapp') {
+            if (!$user->phone || !$template?->provider_template_id) {
+                throw new \RuntimeException('Recipient phone and an approved WhatsApp Content SID are required.');
+            }
+            $sid = config('services.twilio.sid');
+            $token = config('services.twilio.token');
+            $from = config('services.twilio.whatsapp_from');
+            if (!$sid || !$token || !$from) {
+                throw new \RuntimeException('Twilio WhatsApp credentials and sender are not configured.');
+            }
+            $phone = $this->normalizePhone((string) $user->phone);
+            $parameters = ['from' => $from, 'contentSid' => $template->provider_template_id];
+            if ($templateVariables !== []) {
+                $parameters['contentVariables'] = json_encode($templateVariables, JSON_UNESCAPED_UNICODE);
+            }
+            $sentMessage = (new TwilioClient($sid, $token))->messages->create('whatsapp:' . $phone, $parameters);
+
+            return [
+                'provider_reference' => $sentMessage->sid ?? null,
+                'units' => $this->costs->unitsFor('whatsapp', $message),
             ];
         }
 
@@ -201,6 +265,32 @@ class CommunicationService
 
         throw new \RuntimeException('Unsupported communication channel.');
     }
+    private function renderMessage(string $message, $user, string $institutionName): array
+    {
+        $name = trim((string) ($user->name ?? ''));
+        $nameParts = preg_split('/\s+/', $name) ?: [];
+        $values = [
+            'name' => $name,
+            'first_name' => $nameParts[0] ?? '',
+            'institution' => $institutionName,
+        ];
+
+        preg_match_all('/{{\s*([a-z_]+)\s*}}/', $message, $matches);
+        $templateVariables = [];
+        foreach (array_values($matches[1] ?? []) as $index => $key) {
+            $templateVariables[(string) ($index + 1)] = $values[$key] ?? '';
+        }
+
+        $rendered = preg_replace_callback('/{{\s*([a-z_]+)\s*}}/', function (array $match) use ($values) {
+            return $values[$match[1]] ?? '';
+        }, $message);
+
+        return [
+            'body' => $rendered ?? $message,
+            'variables' => $templateVariables,
+        ];
+    }
+
     private function normalizePhone(string $phone): string
     {
         $digits = preg_replace('/\D+/', '', trim($phone)) ?? '';
