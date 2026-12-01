@@ -5,10 +5,10 @@ Public IP: 59.90.66.12
 Prerequisites: Docker Desktop with WSL2, Administrator PowerShell, a fixed LAN IP for the ERP server, and Syrotech router access.
 
 1. Copy deploy/windows/.env.production.example to .env.school.
-2. Set strong TAGORE_DB_PASSWORD and TAGORE_DB_ROOT_PASSWORD values in .env.school. Never commit .env.school.
+2. Set strong TAGORE_DB_PASSWORD and TAGORE_DB_ROOT_PASSWORD values. On first bootstrap, also set TAGORE_SCHOOL_IDS to the comma-separated IDs of only the schools that belong to Tagore Group, plus TAGORE_OWNER_EMAIL, TAGORE_OWNER_NAME and a strong one-time TAGORE_OWNER_PASSWORD (16+ characters with upper/lowercase, number and symbol). Never commit .env.school.
 3. In the Syrotech router forward TCP 80 to the ERP server LAN IP:80 and TCP 443 to the ERP server LAN IP:443. Do not forward 3306, 6379, 8080, 9000 or Docker ports.
 4. From the repository root run: .\deploy\windows\Server-Setup.ps1
-5. The script detects the LAN IP, configures Windows Firewall, starts Laravel/MySQL/Redis/queue, migrates the database, requests the short-lived Let's Encrypt IP certificate for 59.90.66.12 and starts HTTPS.
+5. The script detects the LAN IP, configures Windows Firewall, starts MySQL/Redis, migrates the database, seeds only the Tagore role/institution registry and default operational-audit templates, and creates exactly one group-wide Owner account. Production seeding uses TAGORE_SCHOOL_IDS as an explicit allowlist and does not create demo student/parent accounts. The one-time Owner password is cleared from .env.school after successful bootstrap. The script then starts Laravel and the queue worker, requests the short-lived Let's Encrypt IP certificate for 59.90.66.12 and starts HTTPS.
 6. Run: .\deploy\windows\Install-TagoreServerTask.ps1 to install the daily certificate-renewal check.
 7. Verify https://59.90.66.12 from an external network.
 
@@ -16,4 +16,4 @@ Let's Encrypt now supports publicly trusted IP-address certificates, but they ar
 
 After HTTPS is confirmed, set the GitHub repository variable TAGORE_API_BASE_URL to https://59.90.66.12/api/ and rebuild the Parent and Teacher Android clients.
 
-For production, replace/remove demo accounts, configure real mail/SMS/WhatsApp/payment providers, and establish daily off-machine backups for the MySQL database and uploaded files.
+For production, configure real mail/WhatsApp/payment providers and an encrypted off-machine backup destination. Do not run the full DatabaseSeeder in production; Server-Setup.ps1 runs only the production-safe Tagore seeders and Owner bootstrap.
