@@ -156,6 +156,44 @@ test.describe('New ERP acceptance slices', () => {
     await expect(page.getByText('1.00 / 1.00')).toBeVisible();
   });
 
+  test('Owner can build, edit and reorder institution website sections', async ({ page }) => {
+    const title = 'Website Builder QA ' + Date.now();
+    const slug = 'website-builder-qa-' + String(Date.now()).slice(-9);
+    await signInAs(page, 'owner');
+    const response = await page.goto('/tagore/website', { waitUntil: 'domcontentloaded' });
+    expect(response.status()).toBe(200);
+
+    await page.locator('select[name="institution_id"]').selectOption({ index: 0 });
+    await page.getByRole('button', { name: 'Create / open website workspace' }).click();
+    await expect(page.getByRole('heading', { name: 'Page editor' })).toBeVisible();
+    await page.locator('select[name="site_id"]').selectOption({ index: 0 });
+    await page.locator('input[name="title"]').fill(title);
+    await page.locator('input[name="slug"]').fill(slug);
+
+    await page.locator('#tg-section-type').selectOption('hero');
+    await page.getByRole('button', { name: 'Add section' }).click();
+    await expect(page.locator('.tg-builder-card')).toHaveCount(1);
+    await page.locator('.tg-builder-card').nth(0).getByLabel('Heading').fill('Admissions at Tagore');
+    await page.locator('.tg-builder-card').nth(0).getByLabel('Introduction').fill('A supportive, future-ready learning environment.');
+
+    await page.locator('#tg-section-type').selectOption('feature');
+    await page.getByRole('button', { name: 'Add section' }).click();
+    await expect(page.locator('.tg-builder-card')).toHaveCount(2);
+    await page.locator('.tg-builder-card').nth(1).getByRole('button', { name: '↑ Move up' }).click();
+    await expect(page.locator('.tg-builder-card').nth(0).locator('.tg-builder-title')).toContainText('Feature');
+    await page.locator('.tg-builder-card').nth(0).getByLabel('Feature heading').fill('Why families choose Tagore');
+    await page.locator('.tg-builder-card').nth(0).getByLabel('Description').fill('Academic excellence, care and practical skills.');
+
+    await page.getByRole('button', { name: 'Save draft' }).click();
+    await expect(page.getByRole('status')).toContainText(/saved/i);
+    await expect(page.getByText(title)).toBeVisible();
+    await expect(page.getByText('/' + slug, { exact: false })).toBeVisible();
+    const pageRow = page.locator('tr').filter({ hasText: title });
+    const [preview] = await Promise.all([page.waitForEvent('popup'), pageRow.getByRole('link', { name: 'Preview' }).click()]);
+    await expect(preview.getByRole('heading', { name: 'Why families choose Tagore' })).toBeVisible();
+    await expect(preview.getByText('Academic excellence, care and practical skills.')).toBeVisible();
+    await preview.close();
+  });
   test('Owner can open the integrated CRM and cloud calling workspace', async ({ page }) => {
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));

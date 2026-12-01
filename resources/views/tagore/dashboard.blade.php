@@ -182,7 +182,7 @@
         <div class="tg-module-grid">
           <a class="tg-module" href="{{ route('tagore.platform.index') }}"><b>Platform services</b><span>CMS, integrations, automation and CCTV connector status</span></a>
           <a class="tg-module" href="{{ route('tagore.website.index') }}"><b>Website CMS</b><span>Build institution pages, preview drafts and publish approved content</span></a>
-          <a class="tg-module" href="{{ route('tagore.crm.index') }}"><b>CRM & calling</b><span>Manage admissions pipeline, follow-ups and telephony workflows</span></a>
+          <a class="tg-module" href="{{ route('tagore.crm.index') }}"><b>CRM and calling</b><span>Manage admissions pipeline, follow-ups and telephony workflows</span></a>
           <a class="tg-module" href="{{ route('tagore.communication.index') }}"><b>Communications</b><span>Coordinate parent, student and staff messaging</span></a>
           <a class="tg-module" href="{{ route('tagore.operations.index') }}"><b>Operations hub</b><span>Inventory, transport, hostel, documents and group workflows</span></a>
           <a class="tg-module" href="{{ route('tagore.performance') }}"><b>Performance monitor</b><span>Inspect application request and runtime performance</span></a>
@@ -334,7 +334,7 @@
       @endif
       @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','ACCOUNTS','HR','TRANSPORT','TRANSPORT_INCHARGE','HOSTEL','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE','TEACHER'])->isNotEmpty())
       <a class="tg-module" href="{{ route('tagore.website.index') }}"><b>Website CMS</b><span>Build institution pages, preview drafts and publish approved content</span></a>
-          <a class="tg-module" href="{{ route('tagore.crm.index') }}"><b>CRM & calling</b><span>Manage admissions pipeline, follow-ups and telephony workflows</span></a>
+          <a class="tg-module" href="{{ route('tagore.crm.index') }}"><b>CRM and calling</b><span>Manage admissions pipeline, follow-ups and telephony workflows</span></a>
           <a class="tg-module" href="{{ route('tagore.communication.index') }}"><b>Communications</b><span>Coordinate parent, student and staff messaging</span></a>
           <a class="tg-module" href="{{ route('tagore.operations.index') }}"><div class="tg-module-icon">⋮</div><b>All operations</b><span>Transport, inventory, payroll, security, hostel and more</span></a>
       @endif

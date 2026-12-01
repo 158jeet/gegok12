@@ -19,7 +19,7 @@ This is a parity register, not a claim that the Tagore ERP is complete. MultiSch
 | System health and infrastructure | `PlatformHealthService`, Owner health cards, performance monitor and deployment diagnostics | Implemented foundation | Add detailed storage/queue/scheduler views and alert history; keep sensitive host controls out of ordinary web UI |
 | Storage and backups | Backup/restore scripts, backup manifest checks and production backup documentation | Partial | Show verified backup age/restore-test status; keep backup execution and restore as controlled operator actions |
 | Cron and software updates | Laravel scheduled commands, GitHub workflows and Windows deployment scripts | Implemented foundation | Add scheduler heartbeat and release/deployment status visibility; do not add unsafe self-updating production actions |
-| Website builder and pages | Institution website CMS with draft preview/publish; section builder now supports hero, text, stats, feature, image, gallery, testimonial, contact, CTA and FAQ blocks | Partial | Add drag/reorder canvas, media library, SEO metadata, custom navigation/footer, sitemap and domain management |
+| Website builder and pages | Institution website CMS with draft preview/publish; draggable/up-down visual section canvas, starter layouts and hero, text, stats, feature, image, gallery, testimonial, contact, CTA and FAQ blocks | Partial | Add media library, custom navigation/footer, sitemap and domain management |
 | Website templates, blog and knowledge base | CMS pages and reusable section starters | Partial | Add full-site templates, blog posts/categories and searchable internal knowledge-base articles |
 | AI settings, analytics and content safety | Rate-limited AI test-plan generation and AI-related platform hooks | Partial | Add provider/model configuration, usage/cost telemetry, audit controls and content-safety review before enabling wider AI actions |
 | Onboarding templates and import presets | Admission workflow, fee imports, legacy student mapping, field/form builder | Partial | Add reusable institution onboarding packs, validated import presets and dry-run reports |
@@ -29,6 +29,7 @@ This is a parity register, not a claim that the Tagore ERP is complete. MultiSch
 
 - The Tagore route group contains the operational modules for admissions, CRM/calling, finance, cashier, reports, communication, transport, inventory, payroll, CBT/examinations, learning, website CMS, platform integrations, security and documents.
 - Operational assurance has versioned audit templates, idempotent daily instance generation, evidence classes, independent verification, alert escalation and a scheduled command. The generator currently supports institution-scoped schedules; non-institution scope generation remains a gap.
+- Account password resets and status transitions advance an account security version, revoke matching file/database sessions, and reject stale or inactive web sessions; Sanctum tokens are revoked as part of reset/disable flows.
 - Backup and restore remain operator-controlled scripts. The application reports health; it does not execute destructive restore actions from a browser session.
 - Production was inspected read-only. Its worktree is on a different older branch; no candidate code or database changes were deployed during this audit.
 
