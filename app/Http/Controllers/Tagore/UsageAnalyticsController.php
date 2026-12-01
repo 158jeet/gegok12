@@ -13,8 +13,9 @@ class UsageAnalyticsController extends Controller
     public function index(Request $request): View
     {
         [$roles, $ids] = $this->context($request);
-        abort_unless($roles->intersect(['OWNER', 'ACCOUNTS'])->isNotEmpty(), 403);
+        abort_unless($roles->intersect(['OWNER', 'ACCOUNTS', 'PRINCIPAL', 'COORDINATOR'])->isNotEmpty(), 403);
         abort_unless($ids !== [], 403);
+        $isGroupWide = $roles->intersect(['OWNER', 'ACCOUNTS'])->isNotEmpty();
 
         $filters = $request->validate([
             'from' => 'nullable|date',
@@ -43,10 +44,12 @@ class UsageAnalyticsController extends Controller
             ->whereBetween('l.login_at', [$from, $to]);
         if ($institutionId !== null) {
             $base->where('l.institution_id', $institutionId);
-        } else {
+        } elseif ($isGroupWide) {
             $base->where(function ($query) use ($ids) {
                 $query->whereIn('l.institution_id', $ids)->orWhereNull('l.institution_id');
             });
+        } else {
+            $base->whereIn('l.institution_id', $ids);
         }
 
         $totals = (clone $base)->selectRaw('COUNT(*) as logins')
@@ -115,6 +118,7 @@ class UsageAnalyticsController extends Controller
             'from' => $from->toDateString(),
             'to' => $to->toDateString(),
             'institutionId' => $institutionId,
+            'isGroupWide' => $isGroupWide,
         ]);
     }
 

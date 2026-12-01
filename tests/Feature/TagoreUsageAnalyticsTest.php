@@ -64,4 +64,45 @@ class TagoreUsageAnalyticsTest extends TestCase
         $this->assertNotNull($event->logout_at);
         $this->assertNotSame('usage-test-session', $event->session_fingerprint);
     }
+
+    public function test_principal_sees_only_assigned_institution_usage_not_groupwide_activity(): void
+    {
+        $assignment = DB::table('tagore_user_roles as ur')
+            ->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+            ->where('r.code', 'PRINCIPAL')
+            ->where('ur.status', 'active')
+            ->where('r.status', 'active')
+            ->whereNotNull('ur.institution_id')
+            ->first(['ur.user_id', 'ur.institution_id']);
+        $this->assertNotNull($assignment);
+
+        $principal = User::query()->findOrFail($assignment->user_id);
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
+
+        DB::table('tagore_login_events')->insert([
+            'user_id' => $principal->id,
+            'institution_id' => $assignment->institution_id,
+            'session_fingerprint' => hash('sha256', 'principal-institution-session'),
+            'ip_address' => '192.0.2.11',
+            'user_agent' => 'Principal acceptance browser',
+            'login_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('tagore_login_events')->insert([
+            'user_id' => $owner->id,
+            'institution_id' => null,
+            'session_fingerprint' => hash('sha256', 'owner-groupwide-session'),
+            'ip_address' => '192.0.2.12',
+            'user_agent' => 'Owner acceptance browser',
+            'login_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($principal)->get(route('tagore.reports.usage'))
+            ->assertOk()
+            ->assertSee($principal->email)
+            ->assertDontSee($owner->email);
+    }
 }
