@@ -85,10 +85,6 @@ class RecoveryChallengeService
                 return false;
             }
 
-            if ($challenge->ip_address !== null && $challenge->ip_address !== $ipAddress) {
-                return false;
-            }
-
             // Once verified, do not let later bad submissions exhaust the challenge.
             if ($challenge->verified_at) {
                 return Hash::check($code, $challenge->code_hash);
