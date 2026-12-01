@@ -290,6 +290,52 @@ class TagoreRoleAccessMatrixTest extends TestCase
         ]);
     }
 
+    public function test_hostel_and_transport_roles_have_only_their_assigned_operations_access(): void
+    {
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
+        $institutionId = (int) DB::table('tagore_institutions')->where('school_id', $owner->school_id)->value('id');
+        $suffix = bin2hex(random_bytes(5));
+
+        $assign = function (string $name, string $roleCode) use ($owner, $institutionId, $suffix): User {
+            $user = User::factory()->create([
+                'school_id' => $owner->school_id,
+                'usergroup_id' => 5,
+                'name' => $name,
+                'email' => strtolower(str_replace(' ', '-', $name)).'-'.$suffix.'@tagore-demo.local',
+                'status' => 'active',
+            ]);
+            $roleId = DB::table('tagore_roles')->where('code', $roleCode)->value('id');
+            $this->assertNotNull($roleId, 'Expected operational role '.$roleCode.' to be seeded.');
+            DB::table('tagore_user_roles')->insert([
+                'user_id' => $user->id,
+                'role_id' => $roleId,
+                'institution_id' => $institutionId,
+                'status' => 'active',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            return $user;
+        };
+
+        $hostelManager = $assign('Hostel QA Manager', 'HOSTEL_SUPERINTENDENT');
+        $warden = $assign('Warden QA User', 'WARDEN');
+        $messManager = $assign('Mess QA Manager', 'MESS_INCHARGE');
+        $transportManager = $assign('Transport QA Manager', 'TRANSPORT_INCHARGE');
+
+        $this->actingAs($hostelManager)->get('/tagore/operations?module=hostel')->assertOk();
+        $this->get('/tagore/operations?module=transport')->assertForbidden();
+
+        $this->actingAs($warden)->get('/tagore/operations?module=hostel')->assertOk();
+        $this->get('/tagore/operations?module=inventory')->assertForbidden();
+
+        $this->actingAs($messManager)->get('/tagore/operations?module=inventory')->assertOk();
+        $this->get('/tagore/operations?module=transport')->assertForbidden();
+
+        $this->actingAs($transportManager)->get('/tagore/operations?module=transport')->assertOk();
+        $this->get('/tagore/operations?module=hostel')->assertForbidden();
+        $this->get(route('tagore.transport.index'))->assertOk();
+    }
+
     public function test_fee_management_route_matches_the_declared_role_permission_matrix(): void
     {
         $expected = [
