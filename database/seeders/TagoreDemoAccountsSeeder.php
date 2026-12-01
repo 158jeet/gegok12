@@ -176,7 +176,7 @@ class TagoreDemoAccountsSeeder extends Seeder
             ->first(['id']);
         $ownerRoleId = DB::table('tagore_roles')->where('code', 'OWNER')->value('id');
         if (!$ownerUser || !$ownerRoleId) {
-            throw new \\RuntimeException('The Tagore demo Owner user or OWNER role is missing.');
+            throw new \RuntimeException('The Tagore demo Owner user or OWNER role is missing.');
         }
 
         DB::table('tagore_user_roles')
@@ -215,7 +215,7 @@ class TagoreDemoAccountsSeeder extends Seeder
             ->where('status', 'active')
             ->exists();
         if (!$ownerIsActive) {
-            throw new \\RuntimeException('The Tagore demo Owner must have exactly one active group-wide OWNER assignment.');
+            throw new \RuntimeException('The Tagore demo Owner must have exactly one active group-wide OWNER assignment.');
         }
 
         if (isset($ids['STUDENT'], $ids['TEACHER'])) {
