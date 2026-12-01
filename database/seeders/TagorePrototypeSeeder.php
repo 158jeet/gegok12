@@ -46,7 +46,45 @@ class TagorePrototypeSeeder extends Seeder
         }
         DB::table('tagore_feedback_categories')->upsert([['name'=>'Academic','code'=>'ACADEMIC','status'=>'active','created_at'=>$now,'updated_at'=>$now],['name'=>'Transport','code'=>'TRANSPORT','status'=>'active','created_at'=>$now,'updated_at'=>$now],['name'=>'General','code'=>'GENERAL','status'=>'active','created_at'=>$now,'updated_at'=>$now]],['code'],['name','status','updated_at']);
 
-        foreach(DB::table('schools')->whereNull('deleted_at')->orderBy('id')->limit(3)->get() as $school){
+        $schoolQuery = DB::table('schools')->whereNull('deleted_at')->orderBy('id');
+        if (app()->environment('production')) {
+            $configuredSchoolIds = collect(explode(',', (string) env('TAGORE_SCHOOL_IDS', '')))
+                ->map(fn ($id) => (int) trim($id))
+                ->filter(fn ($id) => $id > 0)
+                ->unique()
+                ->values();
+
+            if ($configuredSchoolIds->isNotEmpty()) {
+                $foundSchoolIds = DB::table('schools')
+                    ->whereNull('deleted_at')
+                    ->whereIn('id', $configuredSchoolIds->all())
+                    ->pluck('id')
+                    ->map(fn ($id) => (int) $id)
+                    ->unique();
+                if ($foundSchoolIds->count() !== $configuredSchoolIds->count()) {
+                    throw new \\RuntimeException('TAGORE_SCHOOL_IDS contains a school that is missing or deleted.');
+                }
+                $schoolQuery->whereIn('id', $configuredSchoolIds->all());
+            } else {
+                $existingTagoreSchoolIds = DB::table('tagore_institutions')
+                    ->where('status', 'active')
+                    ->whereNull('deleted_at')
+                    ->whereNotNull('school_id')
+                    ->pluck('school_id')
+                    ->map(fn ($id) => (int) $id)
+                    ->unique()
+                    ->values();
+                if ($existingTagoreSchoolIds->isEmpty()) {
+                    throw new \\RuntimeException('Set TAGORE_SCHOOL_IDS to the comma-separated school IDs that belong to Tagore Group before the first production bootstrap.');
+                }
+                $schoolQuery->whereIn('id', $existingTagoreSchoolIds->all());
+            }
+        } else {
+            // Keep the local acceptance fixture intentionally small; production uses an explicit allowlist.
+            $schoolQuery->limit(3);
+        }
+
+        foreach ($schoolQuery->get() as $school){
             $institutionId=DB::table('tagore_institutions')->where('school_id',$school->id)->value('id');
             if(!$institutionId)$institutionId=DB::table('tagore_institutions')->insertGetId(['tagore_group_id'=>$groupId,'school_id'=>$school->id,'code'=>'TAGORE-'.$school->id,'display_name'=>$school->name,'type'=>'school','status'=>'active','created_at'=>$now,'updated_at'=>$now]);
             foreach(DB::table('users')->where('school_id',$school->id)->whereNull('deleted_at')->get(['id','usergroup_id','email']) as $user){
@@ -84,44 +122,46 @@ class TagorePrototypeSeeder extends Seeder
             }
         }
 
-        // Keep the ERP test/demo dataset self-contained even when the legacy
-        // classroom seeders have no StandardLink rows.
-        $fallbackSchool = DB::table('schools')->whereNull('deleted_at')->orderBy('id')->first(['id']);
-        if ($fallbackSchool) {
-            $fallbackInstitutionId = DB::table('tagore_institutions')->where('school_id', $fallbackSchool->id)->value('id');
+        // Synthetic student/parent identities are test fixtures only and are never
+        // created on a production installation.
+        if (!app()->environment('production')) {
+            $fallbackSchool = DB::table('schools')->whereNull('deleted_at')->orderBy('id')->first(['id']);
+            if ($fallbackSchool) {
+                $fallbackInstitutionId = DB::table('tagore_institutions')->where('school_id', $fallbackSchool->id)->value('id');
 
-            $fallbackStudent = User::where('email', 'tagore-demo-student@example.com')->first();
-            if (!$fallbackStudent) {
-                $fallbackStudent = User::factory()->create([
-                    'school_id' => $fallbackSchool->id,
-                    'usergroup_id' => 6,
-                    'name' => 'Tagore Prototype Student',
-                    'email' => 'tagore-demo-student@example.com',
-                ]);
-            }
+                $fallbackStudent = User::where('email', 'tagore-demo-student@example.com')->first();
+                if (!$fallbackStudent) {
+                    $fallbackStudent = User::factory()->create([
+                        'school_id' => $fallbackSchool->id,
+                        'usergroup_id' => 6,
+                        'name' => 'Tagore Prototype Student',
+                        'email' => 'tagore-demo-student@example.com',
+                    ]);
+                }
 
-            $fallbackParent = User::where('email', 'tagore-demo-parent@example.com')->first();
-            if (!$fallbackParent) {
-                $fallbackParent = User::factory()->create([
-                    'school_id' => $fallbackSchool->id,
-                    'usergroup_id' => 7,
-                    'name' => 'Tagore Prototype Parent',
-                    'email' => 'tagore-demo-parent@example.com',
-                ]);
-            }
+                $fallbackParent = User::where('email', 'tagore-demo-parent@example.com')->first();
+                if (!$fallbackParent) {
+                    $fallbackParent = User::factory()->create([
+                        'school_id' => $fallbackSchool->id,
+                        'usergroup_id' => 7,
+                        'name' => 'Tagore Prototype Parent',
+                        'email' => 'tagore-demo-parent@example.com',
+                    ]);
+                }
 
-            foreach ([[$fallbackStudent, 'STUDENT'], [$fallbackParent, 'PARENT']] as [$user, $roleCode]) {
-                $roleId = DB::table('tagore_roles')->where('code', $roleCode)->value('id');
-                DB::table('tagore_user_roles')->updateOrInsert(
-                    ['user_id' => $user->id, 'role_id' => $roleId, 'institution_id' => $fallbackInstitutionId],
-                    ['status' => 'active', 'updated_at' => $now, 'created_at' => $now]
+                foreach ([[$fallbackStudent, 'STUDENT'], [$fallbackParent, 'PARENT']] as [$user, $roleCode]) {
+                    $roleId = DB::table('tagore_roles')->where('code', $roleCode)->value('id');
+                    DB::table('tagore_user_roles')->updateOrInsert(
+                        ['user_id' => $user->id, 'role_id' => $roleId, 'institution_id' => $fallbackInstitutionId],
+                        ['status' => 'active', 'updated_at' => $now, 'created_at' => $now]
+                    );
+                }
+
+                DB::table('tagore_parent_students')->updateOrInsert(
+                    ['parent_user_id' => $fallbackParent->id, 'student_id' => $fallbackStudent->id],
+                    ['relationship' => 'Guardian', 'is_primary' => true, 'is_guardian' => true, 'status' => 'active', 'updated_at' => $now, 'created_at' => $now]
                 );
             }
-
-            DB::table('tagore_parent_students')->updateOrInsert(
-                ['parent_user_id' => $fallbackParent->id, 'student_id' => $fallbackStudent->id],
-                ['relationship' => 'Guardian', 'is_primary' => true, 'is_guardian' => true, 'status' => 'active', 'updated_at' => $now, 'created_at' => $now]
-            );
         }
 
         foreach (DB::table('tagore_user_roles as ur')
