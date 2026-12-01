@@ -32,11 +32,39 @@ class TagoreDemoAccountsSeeder extends Seeder
             ]);
         }
 
-        $school = DB::table('schools')->whereNull('deleted_at')->orderBy('id')->first(['id','name']);
-        if (!$school) return;
+        $existingOwner = DB::table('users')
+            ->whereNull('deleted_at')
+            ->where('email', 'owner@tagore-demo.local')
+            ->first(['id', 'school_id']);
+        $schoolQuery = DB::table('schools')->whereNull('deleted_at');
+        if ($existingOwner && $existingOwner->school_id) {
+            $schoolQuery->where('id', $existingOwner->school_id);
+        }
+        $school = $schoolQuery->orderBy('id')->first(['id', 'name']);
+        if (!$school) {
+            $this->command?->warn('Tagore demo accounts skipped: no active school fixture exists.');
+            return;
+        }
 
+        $groupId = DB::table('tagore_groups')->where('code', 'TAGORE')->value('id');
         $institutionId = DB::table('tagore_institutions')->where('school_id', $school->id)->value('id');
-        if (!$institutionId) return;
+        if (!$institutionId && $groupId) {
+            // Keep the demo seeder self-healing if a prior prototype seed omitted
+            // this institution. This path is unreachable in production (guarded above).
+            $institutionId = DB::table('tagore_institutions')->insertGetId([
+                'tagore_group_id' => $groupId,
+                'school_id' => $school->id,
+                'code' => 'TAGORE-' . $school->id,
+                'display_name' => $school->name,
+                'type' => 'school',
+                'status' => 'active',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
+        if (!$institutionId) {
+            throw new \\RuntimeException('Tagore demo accounts require an active Tagore institution fixture.');
+        }
 
         $roleIds = DB::table('tagore_roles')->pluck('id','code')->all();
         $accounts = [
@@ -57,6 +85,14 @@ class TagoreDemoAccountsSeeder extends Seeder
             $existing = DB::table('users')->whereNull('deleted_at')->where('email', $email)->first(['id']);
             if ($existing) {
                 $id = $existing->id;
+                if (app()->environment('testing')) {
+                    DB::table('users')->where('id', $id)->update([
+                        'school_id' => $school->id,
+                        'usergroup_id' => $group,
+                        'status' => 'active',
+                        'updated_at' => $now,
+                    ]);
+                }
             } else {
                 $id = DB::table('users')->insertGetId([
                     'name' => $name,
