@@ -206,18 +206,7 @@ class CommunicationCostControlsTest extends TestCase
     public function test_hourly_reconciliation_rates_previously_unrated_successful_deliveries(): void
     {
         [$owner, $institutionId] = $this->ownerAndInstitution();
-        [$campaignId, $deliveryId] = $this->campaignAndDelivery($institutionId, (int) $owner->id, 'email');        DB::table('tagore_communication_rate_cards')->insert([
-            'institution_id' => null,
-            'channel' => 'email',
-            'provider' => 'smtp',
-            'unit_rate' => 0.05,
-            'currency' => 'INR',
-            'effective_from' => now()->toDateString(),
-            'status' => 'active',
-            'created_by' => $owner->id,
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+        [$campaignId, $deliveryId] = $this->campaignAndDelivery($institutionId, (int) $owner->id, 'email');
         $costs = app(CommunicationCostService::class);
         $costs->record($institutionId, $campaignId, $deliveryId, 'email', 'Tagore test message', null, 1);
         $this->assertDatabaseHas('tagore_communication_cost_ledger', ['delivery_id' => $deliveryId, 'status' => 'unrated']);
