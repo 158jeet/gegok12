@@ -43,8 +43,6 @@ class OTPController extends Controller
 
             if (!$authentication
                 || !hash_equals((string) $authentication->token, (string) $request->input('otp'))
-                || !$authentication->ip_address
-                || !hash_equals((string) $authentication->ip_address, (string) $request->ip())
                 || !$authentication->expires_on
                 || \Carbon\Carbon::parse($authentication->expires_on)->isPast()) {
                 return false;
