@@ -7,11 +7,23 @@ use Tests\TestCase;
 
 class TagoreOwnerBootstrapCommandTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        // The bootstrap scenarios deliberately deactivate all Owner assignments.
+        // Keep those destructive fixtures isolated so later suites retain the
+        // canonical seeded group-wide Owner.
+        DB::beginTransaction();
+    }
+
     protected function tearDown(): void
     {
         foreach (['TAGORE_OWNER_EMAIL', 'TAGORE_OWNER_NAME', 'TAGORE_OWNER_PASSWORD'] as $key) {
             putenv($key);
             unset($_ENV[$key], $_SERVER[$key]);
+        }
+        if (DB::transactionLevel() > 0) {
+            DB::rollBack();
         }
         parent::tearDown();
     }
