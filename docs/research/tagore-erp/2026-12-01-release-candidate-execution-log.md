@@ -51,7 +51,7 @@ Candidate branch: `feature/website-cms-foundation-20261128`
 ## Remaining MultiSchoolERP/platform parity gates
 
 - Real container/worker/scheduler health telemetry, disk/storage/TLS monitoring, backup freshness and a verified disposable restore.
-- Full payment/collection reports and reconciliation, support-ticket workflow, API documentation and system-update controls.
+- Fee obligations, admissions pipeline, operational audits and operational alerts are now selectable in the custom report builder. Full payment-allocation/reconciliation exports, support-ticket workflow, API documentation and system-update controls remain.
 - Website CMS visual builder, safe media library, navigation editor, custom-domain verification, SEO/social metadata, public enquiry-to-CRM flow, scheduled publishing, rollback and analytics.
 - Full cross-role, cross-institution and cross-module acceptance remains release-blocking. Hardware/provider integrations remain gated on verified device models and Owner configuration.
 
@@ -61,3 +61,11 @@ Candidate branch: `feature/website-cms-foundation-20261128`
 - Added explicit backup freshness, TLS certificate and Docker container-health rows. These remain `not_configured` until host-side manifests/certificate paths and container telemetry are safely exposed; the dashboard no longer claims success for checks it cannot perform.
 - Added regression coverage for the health snapshot and honest unconfigured states.
 
+
+
+## Custom report builder expansion
+
+- Added fee-obligation, admissions-pipeline, operational-audit and operational-alert data sources to the Owner report builder.
+- Corrected the payroll-item export tenant scope: payroll items have no institution_id, so exports now join their payroll run and constrain by that run's institution instead of issuing an invalid/unscoped query.
+- Admission lead exports exclude soft-deleted leads. Existing role/institution access checks remain in force.
+- PHP syntax checks passed for the report controller, platform health service, Owner dashboard controller and health regression test. Full exact-head CI remains the functional gate.
