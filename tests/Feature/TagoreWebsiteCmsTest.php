@@ -38,6 +38,11 @@ class TagoreWebsiteCmsTest extends TestCase
         $this->assertDatabaseHas('tagore_cms_page_revisions', ['page_id' => $page->id, 'version' => 1, 'event' => 'publish']);
         $this->get(route('tagore.website.public', ['siteKey' => $site->site_key, 'slug' => 'cms-acceptance']))
             ->assertOk()->assertSee('Safe text content');
+
+        // Opening the workspace again must not silently unpublish the live site.
+        $this->actingAs($owner)->post(route('tagore.website.site.store'), ['institution_id' => $institution->id])
+            ->assertRedirect(route('tagore.website.index'));
+        $this->assertDatabaseHas('tagore_website_sites', ['id' => $site->id, 'site_key' => $site->site_key, 'status' => 'published']);
     }
 
     public function test_unknown_section_types_are_rejected_instead_of_rendered_as_html(): void

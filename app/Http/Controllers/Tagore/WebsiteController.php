@@ -43,11 +43,24 @@ class WebsiteController extends Controller
             ->whereIn('id', $ids)->where('status', 'active')->whereNull('deleted_at')->first();
         abort_unless($institution, 404);
         $key = Str::slug($institution->code) . '-' . $institution->id;
-        DB::table('tagore_website_sites')->updateOrInsert(
-            ['institution_id' => $institution->id],
-            ['site_key' => $key, 'site_name' => $institution->display_name, 'status' => 'draft',
-             'locale' => 'en', 'created_at' => now(), 'updated_at' => now()]
-        );
+        $existingSite = DB::table('tagore_website_sites')->where('institution_id', $institution->id)->first();
+        if ($existingSite) {
+            // Reopening a site workspace must preserve its published status and stable public key.
+            DB::table('tagore_website_sites')->where('id', $existingSite->id)->update([
+                'site_name' => $institution->display_name,
+                'updated_at' => now(),
+            ]);
+        } else {
+            DB::table('tagore_website_sites')->insert([
+                'institution_id' => $institution->id,
+                'site_key' => $key,
+                'site_name' => $institution->display_name,
+                'status' => 'draft',
+                'locale' => 'en',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
         return redirect()->route('tagore.website.index')->with('success', 'Website workspace created. Add and review pages before publishing.');
     }
 
