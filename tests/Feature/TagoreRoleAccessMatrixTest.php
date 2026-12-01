@@ -302,7 +302,7 @@ class TagoreRoleAccessMatrixTest extends TestCase
                 'usergroup_id' => 5,
                 'name' => $name,
                 'email' => strtolower(str_replace(' ', '-', $name)).'-'.$suffix.'@tagore-demo.local',
-                'status' => 'active',
+                'status' => 1,
             ]);
             $roleId = DB::table('tagore_roles')->where('code', $roleCode)->value('id');
             $this->assertNotNull($roleId, 'Expected operational role '.$roleCode.' to be seeded.');
