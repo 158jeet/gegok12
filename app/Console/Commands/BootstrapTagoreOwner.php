@@ -17,9 +17,10 @@ class BootstrapTagoreOwner extends Command
     {
         $ownerAssignments = DB::table('tagore_user_roles as ur')
             ->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+            ->join('users as u', 'u.id', '=', 'ur.user_id')
             ->where('r.code', 'OWNER')
             ->where('ur.status', 'active')
-            ->get(['ur.user_id', 'ur.institution_id']);
+            ->get(['ur.user_id', 'ur.institution_id', 'u.email', 'u.status', 'u.deleted_at']);
 
         $ownerUserIds = $ownerAssignments->pluck('user_id')->unique()->values();
         if ($ownerUserIds->count() > 1 || $ownerAssignments->count() > 1) {
@@ -31,6 +32,10 @@ class BootstrapTagoreOwner extends Command
             $existing = $ownerAssignments->first();
             if ($existing->institution_id !== null) {
                 $this->error('The existing Owner assignment is institution-scoped. Convert it to the single group-wide assignment before continuing.');
+                return self::FAILURE;
+            }
+            if ($existing->deleted_at !== null || $existing->status !== 'active') {
+                $this->error('The existing group-wide Owner account is disabled or deleted. Restore it securely; the bootstrap command will not create a second Owner.');
                 return self::FAILURE;
             }
             $this->info('The single group-wide Owner account already exists. No account or password was changed.');
