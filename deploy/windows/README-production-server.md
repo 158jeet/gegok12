@@ -9,7 +9,7 @@ Prerequisites: Docker Desktop with WSL2, Administrator PowerShell, a fixed LAN I
 3. In the Syrotech router forward TCP 80 to the ERP server LAN IP:80 and TCP 443 to the ERP server LAN IP:443. Do not forward 3306, 6379, 8080, 9000 or Docker ports.
 4. From the repository root run: .\deploy\windows\Server-Setup.ps1
 5. The script detects the LAN IP, configures Windows Firewall, starts MySQL/Redis, migrates the database, seeds only the Tagore role/institution registry and default operational-audit templates, and creates exactly one group-wide Owner account. Production seeding uses TAGORE_SCHOOL_IDS as an explicit allowlist and does not create demo student/parent accounts. The one-time Owner password is cleared from .env.school after successful bootstrap. The script then starts Laravel and the queue worker, requests the short-lived Let's Encrypt IP certificate for 59.90.66.12 and starts HTTPS.
-6. Run: .\deploy\windows\Install-TagoreServerTask.ps1 to install the daily certificate-renewal check.
+6. Run: .\deploy\windows\Install-TagoreServerTask.ps1 to install both the certificate-renewal task and the Laravel scheduler task. The scheduler runs the daily operational-audit generator and hourly overdue/failed-audit escalation.
 7. Verify https://59.90.66.12 from an external network.
 
 Let's Encrypt now supports publicly trusted IP-address certificates, but they are short-lived, so renewal automation is required. The first certificate request will fail if TCP 80 is not reachable from the Internet or if the router WAN address is not actually 59.90.66.12.
