@@ -168,7 +168,7 @@ class DashboardController extends Controller
             });
 
             $groupBilled = $erp['fee_collected'] + $erp['fee_outstanding'];
-            $platformHealth = app(\\App\\Services\\Tagore\\PlatformHealthService::class)->snapshot();
+            $platformHealth = app(\App\Services\Tagore\PlatformHealthService::class)->snapshot();
             $ownerConsole = [
                 'institutions' => $portfolio,
                 'audit_summary' => $auditSummary,
