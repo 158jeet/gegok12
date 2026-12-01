@@ -83,13 +83,14 @@ class ApiPasswordRecoveryTest extends TestCase
         $this->assertSame(1, (int) $user->fresh()->is_reset);
         $this->assertNotNull(DB::table('recovery_challenges')->where('user_id', $user->id)->value('verified_at'));
 
-        $this->postJson('/api/reset/change/password', [
-            'mobile_no' => $user->mobile_no,
-            'usergroup' => User::PARENT_USERGROUP_ID,
-            'oldpassword' => $code,
-            'newpassword' => 'NewSecurePass123',
-            'confirmpassword' => 'NewSecurePass123',
-        ])->assertOk()->assertJson(['success' => true]);
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.25'])
+            ->postJson('/api/reset/change/password', [
+                'mobile_no' => $user->mobile_no,
+                'usergroup' => User::PARENT_USERGROUP_ID,
+                'oldpassword' => $code,
+                'newpassword' => 'NewSecurePass123',
+                'confirmpassword' => 'NewSecurePass123',
+            ])->assertOk()->assertJson(['success' => true]);
 
         $user->refresh();
         $this->assertTrue(Hash::check('NewSecurePass123', $user->password));
