@@ -48,7 +48,7 @@ class TagorePrototypeSeeder extends Seeder
 
         $schoolQuery = DB::table('schools')->whereNull('deleted_at')->orderBy('id');
         if (app()->environment('production')) {
-            $configuredSchoolIds = collect(explode(',', (string) env('TAGORE_SCHOOL_IDS', '')))
+            $configuredSchoolIds = collect(explode(',', (string) config('tagore.school_ids', '')))
                 ->map(fn ($id) => (int) trim($id))
                 ->filter(fn ($id) => $id > 0)
                 ->unique()
