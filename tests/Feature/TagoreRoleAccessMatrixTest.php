@@ -125,6 +125,17 @@ class TagoreRoleAccessMatrixTest extends TestCase
             ->pluck('u.email');
 
         $this->assertSame(['owner@tagore-demo.local'], $owners->sort()->values()->all());
+
+        $ownerAssignment = DB::table('tagore_user_roles as ur')
+            ->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+            ->join('users as u', 'u.id', '=', 'ur.user_id')
+            ->where('u.email', 'owner@tagore-demo.local')
+            ->where('r.code', 'OWNER')
+            ->where('ur.status', 'active')
+            ->first(['ur.institution_id']);
+
+        $this->assertNotNull($ownerAssignment);
+        $this->assertNull($ownerAssignment->institution_id, 'The single Owner assignment must be group-wide, not institution-scoped.');
     }
 
     public function test_owner_cannot_assign_the_owner_role_to_another_account(): void
