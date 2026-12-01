@@ -95,6 +95,21 @@ class TagoreOnlinePaymentConcurrencyTest extends TestCase
         $service = app(OnlinePaymentService::class);
         $first = $service->createOrder((int) $this->student->id, (int) $this->parent->id, 80.00);
 
+        $this->assertDatabaseHas('tagore_payment_orders', [
+            'id' => $first['order_id'],
+            'status' => 'payment_initiated',
+        ]);
+        $reservedAmount = DB::table('tagore_payment_order_allocations as a')
+            ->join('tagore_payment_orders as o', 'o.id', '=', 'a.payment_order_id')
+            ->where('a.fee_obligation_id', $this->obligationId)
+            ->whereIn('o.status', ['created', 'payment_initiated', 'review_required'])
+            ->where(function ($query) {
+                $query->where('o.status', 'review_required')
+                    ->orWhere('o.expires_at', '>', now());
+            })
+            ->sum('a.amount');
+        $this->assertEquals(80.00, (float) $reservedAmount, 'An unexpired initiated order must be visible as a fee-balance reservation.');
+
         try {
             $service->createOrder((int) $this->student->id, (int) $this->parent->id, 30.00);
             $this->fail('A second checkout must not reserve amounts already held by an active checkout.');
