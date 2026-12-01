@@ -146,10 +146,15 @@ class GenerateTagoreOperationalAudits extends Command
 
     private function cadenceMatches(string $cadence, array $schedule, Carbon $date): bool
     {
+        $weekdays = $schedule['days_of_week'] ?? [1];
+        $monthDays = $schedule['days_of_month'] ?? [$schedule['day_of_month'] ?? 1];
+        $weekdays = is_array($weekdays) ? $weekdays : [$weekdays];
+        $monthDays = is_array($monthDays) ? $monthDays : [$monthDays];
+
         return match (strtolower($cadence)) {
             'daily' => true,
-            'weekly' => in_array($date->dayOfWeekIso, array_map('intval', $schedule['days_of_week'] ?? [1]), true),
-            'monthly' => in_array($date->day, array_map('intval', $schedule['days_of_month'] ?? [$schedule['day_of_month'] ?? 1]), true),
+            'weekly' => in_array($date->dayOfWeekIso, array_map('intval', $weekdays), true),
+            'monthly' => in_array($date->day, array_map('intval', $monthDays), true),
             default => false,
         };
     }
