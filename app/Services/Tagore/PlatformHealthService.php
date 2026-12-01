@@ -72,19 +72,62 @@ class PlatformHealthService
             $checks['failed_jobs'] = ['label' => 'Failed jobs', 'status' => 'warning', 'detail' => 'Failed-job telemetry could not be read.'];
         }
 
-        $backupManifest = trim((string) env('TAGORE_BACKUP_MANIFEST_PATH', ''));
+        $backupManifest = trim((string) env('TAGORE_BACKUP_MANIFEST_PATH', storage_path('app/ops/backup-manifest.json')));
+        $restoreManifest = storage_path('app/ops/restore-verification.json');
         if ($backupManifest !== '' && is_file($backupManifest) && is_readable($backupManifest)) {
-            $ageHours = max(0, (time() - (int) filemtime($backupManifest)) / 3600);
+            $backupData = json_decode(ltrim((string) file_get_contents($backupManifest), "\xEF\xBB\xBF"), true);
+            $createdAt = is_array($backupData) ? ($backupData['created_at_utc'] ?? null) : null;
+            $databaseHash = is_array($backupData) ? ($backupData['database_sha256'] ?? null) : null;
+            $archiveHash = is_array($backupData) ? ($backupData['archive_sha256'] ?? null) : null;
+            $offsiteCopy = is_array($backupData) && ($backupData['offsite_encrypted_copy'] ?? false) === true;
+            $ageHours = null;
+
+            try {
+                if (is_string($createdAt) && $createdAt !== '') {
+                    $ageHours = max(0, (time() - (new \DateTimeImmutable($createdAt))->getTimestamp()) / 3600);
+                }
+            } catch (Throwable) {
+                $ageHours = null;
+            }
+
+            $restoreVerified = false;
+            $restoreDetail = 'No successful disposable restore rehearsal is recorded.';
+            if (is_file($restoreManifest) && is_readable($restoreManifest)) {
+                $restoreData = json_decode(ltrim((string) file_get_contents($restoreManifest), "\xEF\xBB\xBF"), true);
+                try {
+                    $verifiedAt = is_array($restoreData) ? ($restoreData['verified_at_utc'] ?? null) : null;
+                    $restoreAgeDays = is_string($verifiedAt) && $verifiedAt !== ''
+                        ? max(0, (time() - (new \DateTimeImmutable($verifiedAt))->getTimestamp()) / 86400)
+                        : null;
+                    $restoreVerified = is_array($restoreData)
+                        && ($restoreData['restore_status'] ?? null) === 'PASS'
+                        && $restoreAgeDays !== null
+                        && $restoreAgeDays <= 90;
+                    if ($restoreVerified) {
+                        $restoreDetail = 'Disposable restore rehearsal passed '.number_format($restoreAgeDays, 1).' days ago.';
+                    }
+                } catch (Throwable) {
+                    $restoreVerified = false;
+                }
+            }
+
+            $hashesValid = is_string($databaseHash)
+                && preg_match('/^[a-f0-9]{64}$/i', $databaseHash) === 1
+                && is_string($archiveHash)
+                && preg_match('/^[a-f0-9]{64}$/i', $archiveHash) === 1;
+            $backupHealthy = $ageHours !== null && $ageHours <= 30 && $hashesValid && $offsiteCopy && $restoreVerified;
             $checks['backup'] = [
-                'label' => 'Backup freshness',
-                'status' => $ageHours <= 30 ? 'healthy' : 'warning',
-                'detail' => 'Backup manifest is '.number_format($ageHours, 1).' hours old; restore verification is tracked separately.',
+                'label' => 'Backup & restore',
+                'status' => $backupHealthy ? 'healthy' : 'warning',
+                'detail' => $ageHours === null
+                    ? 'Backup manifest is invalid; verify the archive and manifest.'
+                    : 'Backup is '.number_format($ageHours, 1).' hours old; encrypted offsite copy '.($offsiteCopy ? 'confirmed' : 'not confirmed').'; '.($hashesValid ? 'checksums present' : 'checksum evidence incomplete').'; '.$restoreDetail,
             ];
         } else {
             $checks['backup'] = [
-                'label' => 'Backup freshness',
+                'label' => 'Backup & restore',
                 'status' => 'not_configured',
-                'detail' => 'A host backup manifest is not mounted into the application container.',
+                'detail' => 'No backup manifest has been published to application storage yet.',
             ];
         }
 
