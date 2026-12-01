@@ -62,7 +62,7 @@ class TagorePrototypeSeeder extends Seeder
                     ->map(fn ($id) => (int) $id)
                     ->unique();
                 if ($foundSchoolIds->count() !== $configuredSchoolIds->count()) {
-                    throw new \\RuntimeException('TAGORE_SCHOOL_IDS contains a school that is missing or deleted.');
+                    throw new \RuntimeException('TAGORE_SCHOOL_IDS contains a school that is missing or deleted.');
                 }
                 $schoolQuery->whereIn('id', $configuredSchoolIds->all());
             } else {
@@ -75,7 +75,7 @@ class TagorePrototypeSeeder extends Seeder
                     ->unique()
                     ->values();
                 if ($existingTagoreSchoolIds->isEmpty()) {
-                    throw new \\RuntimeException('Set TAGORE_SCHOOL_IDS to the comma-separated school IDs that belong to Tagore Group before the first production bootstrap.');
+                    throw new \RuntimeException('Set TAGORE_SCHOOL_IDS to the comma-separated school IDs that belong to Tagore Group before the first production bootstrap.');
                 }
                 $schoolQuery->whereIn('id', $existingTagoreSchoolIds->all());
             }
