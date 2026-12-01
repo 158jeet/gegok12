@@ -38,12 +38,12 @@ class TagoreRolePermissionManagementTest extends TestCase
 
         $this->actingAs($this->owner)->post(route('tagore.admin.roles.store'), [
             'name' => 'Hostel Superintendent',
-            'code' => 'HOSTEL_SUPERINTENDENT',
+            'code' => 'HOSTEL_SUPERINTENDENT_CUSTOM_TEST',
             'description' => 'Manages hostel operations within an assigned institution.',
             'permissions' => $permissionIds,
         ])->assertRedirect();
 
-        $role = DB::table('tagore_roles')->where('code', 'HOSTEL_SUPERINTENDENT')->first();
+        $role = DB::table('tagore_roles')->where('code', 'HOSTEL_SUPERINTENDENT_CUSTOM_TEST')->first();
         $this->assertNotNull($role);
         $this->assertFalse((bool) $role->is_system);
         $this->assertSame(count($permissionIds), DB::table('tagore_role_permissions')->where('role_id', $role->id)->count());
