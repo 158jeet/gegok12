@@ -72,6 +72,8 @@ class SupportTicketController extends Controller
                 ->whereIn('ur.institution_id', $ids)
                 ->where('ur.status', 'active')
                 ->where('r.status', 'active')
+                ->where(fn ($query) => $query->whereNull('ur.start_date')->orWhereDate('ur.start_date', '<=', today()))
+                ->where(fn ($query) => $query->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', today()))
                 ->whereNotIn('r.code', ['STUDENT', 'PARENT'])
                 ->whereNull('u.deleted_at')
                 ->distinct()

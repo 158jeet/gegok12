@@ -61,7 +61,90 @@ class WebsiteController extends Controller
                 'updated_at' => now(),
             ]);
         }
-        return redirect()->route('tagore.website.index')->with('success', 'Website workspace created. Add and review pages before publishing.');
+        return redirect()->route('tagore.website.index')->with('success', 'Website workspace opened. Add and review pages before publishing.');
+    }
+
+    public function saveSiteSettings(Request $request, int $siteId)
+    {
+        [, $ids] = $this->context($request, self::EDIT_ROLES);
+        $site = DB::table('tagore_website_sites')->where('id', $siteId)->whereIn('institution_id', $ids)->first();
+        abort_unless($site, 404);
+
+        $data = $request->validate([
+            'navigation_json' => 'nullable|string|max:12000',
+            'footer_json' => 'nullable|string|max:12000',
+            'theme_json' => 'nullable|string|max:12000',
+            'sitemap_enabled' => 'nullable|boolean',
+        ]);
+
+        $navigation = json_decode($data['navigation_json'] ?? '[]', true);
+        abort_unless(json_last_error() === JSON_ERROR_NONE && is_array($navigation) && count($navigation) <= 20, 422, 'Navigation must be a JSON array with at most 20 links.');
+        $navigationSlugs = [];
+        foreach ($navigation as $item) {
+            abort_unless(is_array($item) && is_string($item['label'] ?? null) && trim($item['label']) !== '' && mb_strlen($item['label']) <= 60, 422, 'Every navigation link needs a short label.');
+            abort_unless(is_string($item['slug'] ?? null) && preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $item['slug']) === 1, 422, 'Navigation links must use an internal page slug.');
+            abort_if(in_array($item['slug'], $navigationSlugs, true), 422, 'Navigation links cannot repeat the same page.');
+            $navigationSlugs[] = $item['slug'];
+        }
+
+        $footer = json_decode($data['footer_json'] ?? '{}', true);
+        abort_unless(json_last_error() === JSON_ERROR_NONE && is_array($footer), 422, 'Footer settings must be a valid JSON object.');
+        abort_unless(count(array_diff(array_keys($footer), ['address', 'email', 'phone', 'links'])) === 0, 422, 'Footer settings contain unsupported fields.');
+        foreach (['address' => 500, 'phone' => 40] as $field => $maxLength) {
+            if (isset($footer[$field])) {
+                abort_unless(is_string($footer[$field]) && mb_strlen($footer[$field]) <= $maxLength, 422, 'Invalid footer '.$field.'.');
+            }
+        }
+        if (!empty($footer['email'])) {
+            abort_unless(is_string($footer['email']) && filter_var($footer['email'], FILTER_VALIDATE_EMAIL), 422, 'Footer email must be valid.');
+        }
+        $footer['links'] = $footer['links'] ?? [];
+        abort_unless(is_array($footer['links']) && count($footer['links']) <= 12, 422, 'Footer links must be an array with at most 12 links.');
+        foreach ($footer['links'] as $link) {
+            abort_unless(is_array($link) && is_string($link['label'] ?? null) && trim($link['label']) !== '' && mb_strlen($link['label']) <= 60, 422, 'Every footer link needs a short label.');
+            abort_unless(is_string($link['slug'] ?? null) && preg_match('/^[a-z0-9]+(?:-[a-z0-9]+)*$/', $link['slug']) === 1, 422, 'Footer links must use an internal page slug.');
+        }
+
+        $theme = json_decode($data['theme_json'] ?? '{}', true);
+        abort_unless(json_last_error() === JSON_ERROR_NONE && is_array($theme), 422, 'Theme settings must be valid JSON.');
+        abort_unless(count(array_diff(array_keys($theme), ['primary', 'accent', 'background', 'surface', 'text'])) === 0, 422, 'Theme settings contain unsupported fields.');
+        foreach ($theme as $value) {
+            abort_unless(is_string($value) && preg_match('/^#[0-9a-fA-F]{6}$/', $value) === 1, 422, 'Theme colors must be six-digit hexadecimal values.');
+        }
+
+        DB::table('tagore_website_sites')->where('id', $siteId)->update([
+            'navigation_json' => json_encode(array_values($navigation), JSON_UNESCAPED_UNICODE),
+            'footer_json' => json_encode($footer, JSON_UNESCAPED_UNICODE),
+            'theme_json' => json_encode($theme, JSON_UNESCAPED_UNICODE),
+            'sitemap_enabled' => (bool) ($data['sitemap_enabled'] ?? false),
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('success', 'Website navigation, footer and appearance settings saved.');
+    }
+
+    public function sitemap(string $siteKey)
+    {
+        $site = DB::table('tagore_website_sites')->where('site_key', $siteKey)->where('status', 'published')->first();
+        abort_unless($site && (bool) ($site->sitemap_enabled ?? true), 404);
+
+        $pages = DB::table('tagore_cms_pages')
+            ->where('institution_id', $site->institution_id)
+            ->where('status', 'published')
+            ->orderBy('slug')
+            ->get(['slug', 'updated_at']);
+
+        $urls = [];
+        foreach ($pages as $page) {
+            $location = route('tagore.website.public', ['siteKey' => $siteKey, 'slug' => $page->slug], true);
+            $lastModified = $page->updated_at ? \Illuminate\Support\Carbon::parse($page->updated_at)->toAtomString() : now()->toAtomString();
+            $urls[] = '<url><loc>'.htmlspecialchars($location, ENT_XML1 | ENT_COMPAT, 'UTF-8').'</loc><lastmod>'.htmlspecialchars($lastModified, ENT_XML1 | ENT_COMPAT, 'UTF-8').'</lastmod></url>';
+        }
+
+        $xml = '<?xml version="1.0" encoding="UTF-8"?>'
+            .'<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'.implode('', $urls).'</urlset>';
+
+        return response($xml, 200, ['Content-Type' => 'application/xml; charset=UTF-8']);
     }
 
     public function storePage(Request $request)
@@ -168,7 +251,8 @@ class WebsiteController extends Controller
         if (!empty($page->draft_snapshot_json)) {
             foreach ((json_decode($page->draft_snapshot_json, true) ?: []) as $key => $value) $page->{$key} = $value;
         }
-        return view('tagore.website.public', ['page' => $page, 'site' => null, 'preview' => true]);
+        $site = DB::table('tagore_website_sites')->where('institution_id', $page->institution_id)->first();
+        return view('tagore.website.public', ['page' => $page, 'site' => $site, 'preview' => true]);
     }
 
     public function publicPage(string $siteKey, ?string $slug = 'home'): View

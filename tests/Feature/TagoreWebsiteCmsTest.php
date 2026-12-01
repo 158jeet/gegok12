@@ -43,6 +43,45 @@ class TagoreWebsiteCmsTest extends TestCase
         $this->actingAs($owner)->post(route('tagore.website.site.store'), ['institution_id' => $institution->id])
             ->assertRedirect(route('tagore.website.index'));
         $this->assertDatabaseHas('tagore_website_sites', ['id' => $site->id, 'site_key' => $site->site_key, 'status' => 'published']);
+
+        $this->actingAs($owner)->patch(route('tagore.website.site.settings', $site->id), [
+            'navigation_json' => json_encode([['label' => 'About', 'slug' => 'cms-acceptance']]),
+            'footer_json' => json_encode(['address' => 'Gudha Gorji', 'email' => 'office@tagore.example', 'phone' => '+911234567890', 'links' => []]),
+            'theme_json' => json_encode(['primary' => '#123456', 'accent' => '#d3a94f', 'background' => '#f5f7fb', 'surface' => '#ffffff', 'text' => '#17243b']),
+            'sitemap_enabled' => 1,
+        ])->assertRedirect();
+
+        $publicPage = $this->get(route('tagore.website.public', ['siteKey' => $site->site_key, 'slug' => 'cms-acceptance']));
+        $publicPage->assertOk()->assertSee('About')->assertSee('Gudha Gorji')->assertSee('#123456');
+        $sitemap = $this->get(route('tagore.website.sitemap', ['siteKey' => $site->site_key]));
+        $sitemap->assertOk();
+        $this->assertStringContainsString('/website/'.$site->site_key.'/cms-acceptance', $sitemap->getContent());
+
+        $this->actingAs($owner)->patch(route('tagore.website.site.settings', $site->id), [
+            'navigation_json' => json_encode([['label' => 'About', 'slug' => 'cms-acceptance']]),
+            'footer_json' => '{}',
+            'theme_json' => '{}',
+            'sitemap_enabled' => 0,
+        ])->assertRedirect();
+        $this->get(route('tagore.website.sitemap', ['siteKey' => $site->site_key]))->assertNotFound();
+
+    }
+
+    public function test_website_navigation_rejects_external_url_injection(): void
+    {
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
+        $institution = DB::table('tagore_institutions')->where('status', 'active')->whereNull('deleted_at')->firstOrFail();
+
+        $this->actingAs($owner)->post(route('tagore.website.site.store'), ['institution_id' => $institution->id])
+            ->assertRedirect(route('tagore.website.index'));
+        $site = DB::table('tagore_website_sites')->where('institution_id', $institution->id)->firstOrFail();
+
+        $this->actingAs($owner)->patch(route('tagore.website.site.settings', $site->id), [
+            'navigation_json' => json_encode([['label' => 'Unsafe', 'slug' => 'https://attacker.example']]),
+            'footer_json' => '{}',
+            'theme_json' => '{}',
+            'sitemap_enabled' => 1,
+        ])->assertStatus(422);
     }
 
     public function test_unknown_section_types_are_rejected_instead_of_rendered_as_html(): void

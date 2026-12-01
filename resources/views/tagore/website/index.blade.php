@@ -33,7 +33,24 @@ $formLocale = $formSnapshot['locale'] ?? ($editingPage->locale ?? 'en');
 <section class="tg-hero"><div><span class="tg-eyebrow">Website CMS</span><h1>Manage institution websites</h1><p>Create pages, preview drafts and publish approved public content without changing application code.</p></div></section>
 <section class="tg-card"><div class="tg-section-head"><div><h2>Institution websites</h2><p>Each institution has an isolated website workspace. Custom domains and TLS activation require a later verified release.</p></div></div>
 <form method="POST" action="{{ route('tagore.website.site.store') }}" class="tg-form">@csrf<div class="tg-grid"><label class="tg-field"><span>Institution</span><select name="institution_id" required>@foreach($institutions as $institution)<option value="{{ $institution->id }}">{{ $institution->display_name }}</option>@endforeach</select></label></div><button class="tg-btn primary">Create / open website workspace</button></form>
-@if($sites->isNotEmpty())<div class="tg-table-wrap"><table class="tg-table"><thead><tr><th>Institution site</th><th>Public URL</th><th>Status</th></tr></thead><tbody>@foreach($sites as $site)<tr><td>{{ $site->site_name }}</td><td><a href="{{ route('tagore.website.public', ['siteKey' => $site->site_key, 'slug' => 'home']) }}" target="_blank" rel="noopener">/website/{{ $site->site_key }}/home</a></td><td>{{ ucfirst($site->status) }}</td></tr>@endforeach</tbody></table></div>@endif
+@if($sites->isNotEmpty())
+<div class="tg-table-wrap"><table class="tg-table"><thead><tr><th>Institution site</th><th>Public URL</th><th>Status</th></tr></thead><tbody>@foreach($sites as $site)<tr><td>{{ $site->site_name }}</td><td><a href="{{ route('tagore.website.public', ['siteKey' => $site->site_key, 'slug' => 'home']) }}" target="_blank" rel="noopener">/website/{{ $site->site_key }}/home</a>@if($site->status === 'published' && ($site->sitemap_enabled ?? true))<br><a class="tg-inline-link" href="{{ route('tagore.website.sitemap', ['siteKey' => $site->site_key]) }}" target="_blank" rel="noopener">XML sitemap</a>@endif</td><td>{{ ucfirst($site->status) }}</td></tr>@endforeach</tbody></table></div>
+@foreach($sites as $site)
+<details class="tg-builder-advanced">
+    <summary>Navigation, footer and appearance · {{ $site->site_name }}</summary>
+    <form method="POST" action="{{ route('tagore.website.site.settings', $site->id) }}" class="tg-form">
+        @csrf @method('PATCH')
+        <div class="tg-grid">
+            <label class="tg-field" style="grid-column:1/-1"><span>Main navigation JSON · internal page slugs only</span><textarea name="navigation_json" rows="5">{{ json_encode(json_decode($site->navigation_json ?? '[]', true) ?: [], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</textarea></label>
+            <label class="tg-field" style="grid-column:1/-1"><span>Footer contact and links JSON</span><textarea name="footer_json" rows="5">{{ json_encode(json_decode($site->footer_json ?? '{}', true) ?: ['address' => '', 'email' => '', 'phone' => '', 'links' => []], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</textarea></label>
+            <label class="tg-field" style="grid-column:1/-1"><span>Theme colours JSON · hex values only</span><textarea name="theme_json" rows="5">{{ json_encode(json_decode($site->theme_json ?? '{}', true) ?: ['primary' => '#102b50', 'accent' => '#d3a94f', 'background' => '#f5f7fb', 'surface' => '#ffffff', 'text' => '#17243b'], JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</textarea></label>
+            <label class="tg-field"><span><input type="hidden" name="sitemap_enabled" value="0"><input type="checkbox" name="sitemap_enabled" value="1" @checked((bool) ($site->sitemap_enabled ?? true))> Enable public XML sitemap</span></label>
+        </div>
+        <button class="tg-btn primary">Save website settings</button>
+    </form>
+</details>
+@endforeach
+@endif
 </section>
 <section class="tg-card"><div class="tg-section-head"><div><h2>{{ $editingPage ? 'Edit page' : 'Page editor' }}</h2><p>Structured sections only. Scripts, arbitrary HTML, inline CSS and unsafe embeds are rejected. Changes to a published page remain a draft until republished.</p></div></div>
 @if($sites->isEmpty())<p>Create a website workspace first.</p>@else
