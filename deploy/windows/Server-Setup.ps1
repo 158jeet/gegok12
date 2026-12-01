@@ -127,7 +127,14 @@ Invoke-Compose @('run', '--rm', '-e', 'TAGORE_OWNER_EMAIL', '-e', 'TAGORE_OWNER_
 Remove-Item Env:TAGORE_OWNER_EMAIL -ErrorAction SilentlyContinue
 Remove-Item Env:TAGORE_OWNER_NAME -ErrorAction SilentlyContinue
 Remove-Item Env:TAGORE_OWNER_PASSWORD -ErrorAction SilentlyContinue
-if ($envText -match '(?m)^TAGORE_OWNER_PASSWORD=.+
+if ($envText -match '(?m)^TAGORE_OWNER_PASSWORD=.+$') {
+    $envText = $envText -replace '(?m)^TAGORE_OWNER_PASSWORD=.*$', 'TAGORE_OWNER_PASSWORD='
+    Set-Content '.env.school' $envText -NoNewline
+    Write-Host "[Tagore] Cleared the one-time Owner bootstrap password from .env.school." -ForegroundColor Cyan
+}
+Remove-Item Env:TAGORE_SCHOOL_IDS -ErrorAction SilentlyContinue
+
+Write-Host "[Tagore] Starting application and queue worker from the same verified image..." -ForegroundColor Cyan
 Invoke-Compose @('up', '-d', 'app', 'worker')
 
 $certPath = Join-Path $Root ("deploy\windows\letsencrypt\live\" + $PublicIp + "\fullchain.pem")
