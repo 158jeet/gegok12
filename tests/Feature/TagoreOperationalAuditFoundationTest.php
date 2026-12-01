@@ -9,6 +9,20 @@ use Tests\TestCase;
 
 class TagoreOperationalAuditFoundationTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        DB::beginTransaction();
+    }
+
+    protected function tearDown(): void
+    {
+        if (DB::transactionLevel() > 0) {
+            DB::rollBack();
+        }
+        parent::tearDown();
+    }
+
     public function test_daily_audit_generation_is_idempotent_and_keeps_generation_event_once(): void
     {
         $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
