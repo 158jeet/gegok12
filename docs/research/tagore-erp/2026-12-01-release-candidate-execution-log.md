@@ -54,3 +54,10 @@ Candidate branch: `feature/website-cms-foundation-20261128`
 - Full payment/collection reports and reconciliation, support-ticket workflow, API documentation and system-update controls.
 - Website CMS visual builder, safe media library, navigation editor, custom-domain verification, SEO/social metadata, public enquiry-to-CRM flow, scheduled publishing, rollback and analytics.
 - Full cross-role, cross-institution and cross-module acceptance remains release-blocking. Hardware/provider integrations remain gated on verified device models and Owner configuration.
+
+## Platform runtime visibility added
+
+- Replaced the Owner dashboard's static green “Connected” badge with live database, cache, queue, storage-writability, failed-job and debug-mode probes.
+- Added explicit backup freshness, TLS certificate and Docker container-health rows. These remain `not_configured` until host-side manifests/certificate paths and container telemetry are safely exposed; the dashboard no longer claims success for checks it cannot perform.
+- Added regression coverage for the health snapshot and honest unconfigured states.
+
