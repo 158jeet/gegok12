@@ -63,7 +63,7 @@ class TagoreDemoAccountsSeeder extends Seeder
             ]);
         }
         if (!$institutionId) {
-            throw new \\RuntimeException('Tagore demo accounts require an active Tagore institution fixture.');
+            throw new \RuntimeException('Tagore demo accounts require an active Tagore institution fixture.');
         }
 
         $roleIds = DB::table('tagore_roles')->pluck('id','code')->all();
