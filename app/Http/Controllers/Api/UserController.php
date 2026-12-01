@@ -221,7 +221,8 @@ class UserController extends Controller
                 if (!$user || !$challenges->consumeVerified(
                     $user,
                     RecoveryChallengeService::API_PASSWORD_RESET,
-                    (string) $request->oldpassword
+                    (string) $request->oldpassword,
+                    $request->ip()
                 )) {
                     return null;
                 }
