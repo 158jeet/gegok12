@@ -72,14 +72,25 @@ class WebsiteController extends Controller
             abort_unless(json_last_error() === JSON_ERROR_NONE && is_array($decoded), 422, 'Sections must be valid JSON.');
             abort_if(count($decoded) > 30, 422, 'A page can contain at most 30 sections.');
             foreach ($decoded as $block) {
-                abort_unless(is_array($block) && in_array($block['type'] ?? null, ['hero', 'text', 'stats', 'cta', 'faq'], true), 422, 'Unsupported page section type.');
+                abort_unless(is_array($block) && in_array($block['type'] ?? null, ['hero', 'text', 'stats', 'cta', 'faq', 'image', 'gallery', 'testimonial', 'contact', 'feature'], true), 422, 'Unsupported page section type.');
                 $clean = ['type' => $block['type']];
-                foreach (['heading', 'body', 'label', 'value', 'button_label', 'button_url', 'question', 'answer'] as $field) {
+                foreach (['heading', 'body', 'label', 'value', 'button_label', 'button_url', 'question', 'answer', 'image_url', 'image_alt', 'caption', 'quote', 'author', 'role', 'email', 'phone', 'address', 'images_json'] as $field) {
                     if (!isset($block[$field])) continue;
                     abort_unless(is_string($block[$field]) && mb_strlen($block[$field]) <= 3000, 422, 'Invalid section field.');
-                    if ($field === 'button_url') {
+                    if (in_array($field, ['button_url', 'image_url'], true)) {
                         $url = parse_url($block[$field]);
-                        abort_unless($url && ($url['scheme'] ?? '') === 'https', 422, 'Buttons must use HTTPS links.');
+                        abort_unless($url && ($url['scheme'] ?? '') === 'https' && !empty($url['host']) && empty($url['user']) && empty($url['pass']), 422, 'Buttons and images must use safe HTTPS URLs.');
+                    }
+                    if ($field === 'email') {
+                        abort_unless(filter_var($block[$field], FILTER_VALIDATE_EMAIL), 422, 'Contact email must be valid.');
+                    }
+                    if ($field === 'images_json') {
+                        $images = json_decode($block[$field], true);
+                        abort_unless(json_last_error() === JSON_ERROR_NONE && is_array($images) && count($images) <= 12, 422, 'Gallery images must be a JSON array with at most 12 images.');
+                        foreach ($images as $imageUrl) {
+                            $image = is_string($imageUrl) ? parse_url($imageUrl) : false;
+                            abort_unless($image && ($image['scheme'] ?? '') === 'https' && !empty($image['host']) && empty($image['user']) && empty($image['pass']), 422, 'Every gallery image must use a safe HTTPS URL.');
+                        }
                     }
                     $clean[$field] = $block[$field];
                 }
