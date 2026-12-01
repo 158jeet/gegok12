@@ -32,7 +32,7 @@ $formLocale = $formSnapshot['locale'] ?? ($editingPage->locale ?? 'en');
 @if($errors->any())<div class="tg-alert danger" role="alert">{{ $errors->first() }}</div>@endif
 <section class="tg-hero"><div><span class="tg-eyebrow">Website CMS</span><h1>Manage institution websites</h1><p>Create pages, preview drafts and publish approved public content without changing application code.</p></div></section>
 <section class="tg-card"><div class="tg-section-head"><div><h2>Institution websites</h2><p>Each institution has an isolated website workspace. Custom domains and TLS activation require a later verified release.</p></div></div>
-<form method="POST" action="{{ route('tagore.website.site.store') }}" class="tg-form">@csrf<div class="tg-grid"><label class="tg-field"><span>Institution</span><select name="institution_id" required>@foreach($institutions as $institution)<option value="{{ $institution->id }}">{{ $institution->display_name }}</option>@endforeach</select></label></div><button class="tg-btn primary">Create / open website workspace</button></form>
+<form method="POST" action="{{ route('tagore.website.site.store') }}" class="tg-form">@csrf<div class="tg-grid"><label class="tg-field"><span>Institution</span><select id="website-site-institution" name="institution_id" required>@foreach($institutions as $institution)<option value="{{ $institution->id }}">{{ $institution->display_name }}</option>@endforeach</select></label></div><button class="tg-btn primary">Create / open website workspace</button></form>
 @if($sites->isNotEmpty())
 <div class="tg-table-wrap"><table class="tg-table"><thead><tr><th>Institution site</th><th>Public URL</th><th>Status</th></tr></thead><tbody>@foreach($sites as $site)<tr><td>{{ $site->site_name }}</td><td><a href="{{ route('tagore.website.public', ['siteKey' => $site->site_key, 'slug' => 'home']) }}" target="_blank" rel="noopener">/website/{{ $site->site_key }}/home</a>@if($site->status === 'published' && ($site->sitemap_enabled ?? true))<br><a class="tg-inline-link" href="{{ route('tagore.website.sitemap', ['siteKey' => $site->site_key]) }}" target="_blank" rel="noopener">XML sitemap</a>@endif</td><td>{{ ucfirst($site->status) }}</td></tr>@endforeach</tbody></table></div>
 @foreach($sites as $site)
@@ -57,7 +57,7 @@ $formLocale = $formSnapshot['locale'] ?? ($editingPage->locale ?? 'en');
 <form method="POST" action="{{ route('tagore.website.media.store') }}" enctype="multipart/form-data" class="tg-form">
     @csrf
     <div class="tg-grid">
-        <label class="tg-field"><span>Institution</span><select name="institution_id" required>@foreach($institutions as $institution)<option value="{{ $institution->id }}">{{ $institution->display_name }}</option>@endforeach</select></label>
+        <label class="tg-field"><span>Institution</span><select id="website-media-institution" name="institution_id" required>@foreach($institutions as $institution)<option value="{{ $institution->id }}">{{ $institution->display_name }}</option>@endforeach</select></label>
         <label class="tg-field"><span>Image file · max 5 MB</span><input type="file" name="media_file" accept=".jpg,.jpeg,.png,.webp,.avif,image/jpeg,image/png,image/webp,image/avif" required></label>
         <label class="tg-field" style="grid-column:1/-1"><span>Accessible image description (alt text)</span><input name="alt_text" maxlength="255" required placeholder="Students participating in a science activity"></label>
     </div>

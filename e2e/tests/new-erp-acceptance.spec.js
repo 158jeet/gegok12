@@ -163,7 +163,8 @@ test.describe('New ERP acceptance slices', () => {
     const response = await page.goto('/tagore/website', { waitUntil: 'domcontentloaded' });
     expect(response.status()).toBe(200);
 
-    await page.locator('select[name="institution_id"]').selectOption({ index: 0 });
+    await expect(page.getByRole('heading', { name: 'Institution media library' })).toBeVisible();
+    await page.locator('#website-site-institution').selectOption({ index: 0 });
     await page.getByRole('button', { name: 'Create / open website workspace' }).click();
     await expect(page.getByRole('heading', { name: 'Page editor' })).toBeVisible();
     await page.locator('select[name="site_id"]').selectOption({ index: 0 });
