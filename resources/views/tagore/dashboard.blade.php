@@ -166,9 +166,14 @@
         </div>
       </div>
       <div class="tg-card" style="padding:18px">
-        <div class="tg-section-head"><div><h3>Platform runtime</h3><p>Application configuration and live database access</p></div><span class="tg-status success">Connected</span></div>
+        <div class="tg-section-head"><div><h3>Platform runtime & health</h3><p>Live application probes; host-only services are shown as unverified until connected</p></div><span class="tg-status {{ $ownerConsole['platform_health']['overall_status'] === 'healthy' ? 'success' : ($ownerConsole['platform_health']['overall_status'] === 'critical' ? 'danger' : 'warning') }}">{{ ucfirst($ownerConsole['platform_health']['overall_status']) }}</span></div>
         <div class="tg-list">
-          <div class="tg-list-item"><div><div class="tg-list-title">Database</div><div class="tg-list-meta">Application database connection</div></div><span class="tg-status success">{{ $ownerConsole['database'] }}</span></div>
+          @foreach($ownerConsole['platform_health']['checks'] as $check)
+            <div class="tg-list-item">
+              <div><div class="tg-list-title">{{ $check['label'] }}</div><div class="tg-list-meta">{{ $check['detail'] }}</div></div>
+              <span class="tg-status {{ $check['status'] === 'healthy' ? 'success' : ($check['status'] === 'critical' ? 'danger' : 'warning') }}">{{ ucfirst(str_replace('_',' ',$check['status'])) }}</span>
+            </div>
+          @endforeach
           <div class="tg-list-item"><div><div class="tg-list-title">Environment</div><div class="tg-list-meta">Current application environment</div></div><span class="tg-status">{{ ucfirst($ownerConsole['environment']) }}</span></div>
           <div class="tg-list-item"><div><div class="tg-list-title">Queue driver</div><div class="tg-list-meta">Background job configuration</div></div><span class="tg-status">{{ $ownerConsole['queue_driver'] }}</span></div>
           <div class="tg-list-item"><div><div class="tg-list-title">Cache store</div><div class="tg-list-meta">Application cache configuration</div></div><span class="tg-status">{{ $ownerConsole['cache_store'] }}</span></div>
