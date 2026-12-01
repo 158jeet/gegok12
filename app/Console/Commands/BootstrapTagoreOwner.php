@@ -65,7 +65,7 @@ class BootstrapTagoreOwner extends Command
             return self::FAILURE;
         }
 
-        if (DB::table('users')->where('email', $email)->whereNull('deleted_at')->exists()) {
+        if (DB::table('users')->where('email', $email)->exists()) {
             $this->error('The configured Owner email already belongs to a user. Use a dedicated Owner account; no existing user was promoted.');
             return self::FAILURE;
         }
