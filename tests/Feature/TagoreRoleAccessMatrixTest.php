@@ -237,6 +237,59 @@ class TagoreRoleAccessMatrixTest extends TestCase
         ]);
     }
 
+    public function test_principal_cannot_apply_finance_plan_for_an_unassigned_institution(): void
+    {
+        $principal = User::query()->where('email', 'principal@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
+        $suffix = bin2hex(random_bytes(5));
+        $schoolId = DB::table('schools')->insertGetId([
+            'name' => 'Finance Scope QA School '.$suffix,
+            'email' => 'finance-scope-'.$suffix.'@tagore-demo.local',
+            'status' => 1,
+            'slug' => 'finance-scope-'.$suffix,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $groupId = (int) DB::table('tagore_groups')->where('code', 'TAGORE')->value('id');
+        $institutionId = DB::table('tagore_institutions')->insertGetId([
+            'tagore_group_id' => $groupId,
+            'school_id' => $schoolId,
+            'code' => 'FINANCE-QA-'.strtoupper($suffix),
+            'display_name' => 'Finance Scope QA Institution',
+            'type' => 'school',
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $student = User::factory()->create([
+            'school_id' => $schoolId,
+            'usergroup_id' => 6,
+            'name' => 'Finance Scope QA Student',
+            'email' => 'finance-student-'.$suffix.'@tagore-demo.local',
+        ]);
+        $planId = DB::table('tagore_fee_finance_plans')->insertGetId([
+            'institution_id' => $institutionId,
+            'name' => 'Finance Scope QA Plan',
+            'amount' => 50000,
+            'tenure_months' => 12,
+            'interest_rate' => 0,
+            'processing_fee' => 0,
+            'provider' => 'Synthetic QA',
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($principal)->postJson(route('tagore.platform.finance.apply'), [
+            'plan_id' => $planId,
+            'student_id' => $student->id,
+        ])->assertForbidden();
+
+        $this->assertDatabaseMissing('tagore_fee_finance_applications', [
+            'plan_id' => $planId,
+            'student_id' => $student->id,
+        ]);
+    }
+
     public function test_fee_management_route_matches_the_declared_role_permission_matrix(): void
     {
         $expected = [
