@@ -39,6 +39,7 @@ class Kernel extends ConsoleKernel
             \App\Console\Commands\RunTagoreAutomations::class,
             \App\Console\Commands\GenerateTagoreOperationalAudits::class,
             \App\Console\Commands\EscalateTagoreOperationalAudits::class,
+            \App\Console\Commands\BootstrapTagoreOwner::class,
 
             \App\Console\Commands\DataSeeder\SeedAttendance::class,
 
