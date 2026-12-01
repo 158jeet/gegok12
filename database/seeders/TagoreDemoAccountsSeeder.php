@@ -166,6 +166,58 @@ class TagoreDemoAccountsSeeder extends Seeder
 
         // The synthetic demo student must have a verified grade/institution record so
         // student-facing Olympiad eligibility tests exercise the real class filter.
+        // Reassert the single Owner invariant after every other demo fixture has
+        // been prepared. This catches accidental role deactivation by a later
+        // fixture step and fails loudly instead of leaving all Owner routes at 403.
+        $ownerUser = DB::table('users')
+            ->where('email', 'owner@tagore-demo.local')
+            ->whereNull('deleted_at')
+            ->orderBy('id')
+            ->first(['id']);
+        $ownerRoleId = DB::table('tagore_roles')->where('code', 'OWNER')->value('id');
+        if (!$ownerUser || !$ownerRoleId) {
+            throw new \\RuntimeException('The Tagore demo Owner user or OWNER role is missing.');
+        }
+
+        DB::table('tagore_user_roles')
+            ->where('role_id', $ownerRoleId)
+            ->where('user_id', '!=', $ownerUser->id)
+            ->update(['status' => 'inactive', 'updated_at' => $now]);
+        DB::table('tagore_user_roles')
+            ->where('user_id', $ownerUser->id)
+            ->where('role_id', $ownerRoleId)
+            ->whereNotNull('institution_id')
+            ->update(['status' => 'inactive', 'updated_at' => $now]);
+
+        $globalOwner = DB::table('tagore_user_roles')
+            ->where('user_id', $ownerUser->id)
+            ->where('role_id', $ownerRoleId)
+            ->whereNull('institution_id')
+            ->first(['id']);
+        if ($globalOwner) {
+            DB::table('tagore_user_roles')->where('id', $globalOwner->id)
+                ->update(['status' => 'active', 'updated_at' => $now]);
+        } else {
+            DB::table('tagore_user_roles')->insert([
+                'user_id' => $ownerUser->id,
+                'role_id' => $ownerRoleId,
+                'institution_id' => null,
+                'status' => 'active',
+                'created_at' => $now,
+                'updated_at' => $now,
+            ]);
+        }
+
+        $ownerIsActive = DB::table('tagore_user_roles')
+            ->where('user_id', $ownerUser->id)
+            ->where('role_id', $ownerRoleId)
+            ->whereNull('institution_id')
+            ->where('status', 'active')
+            ->exists();
+        if (!$ownerIsActive) {
+            throw new \\RuntimeException('The Tagore demo Owner must have exactly one active group-wide OWNER assignment.');
+        }
+
         if (isset($ids['STUDENT'], $ids['TEACHER'])) {
             $academicYear = DB::table('academic_years')->where('school_id', $school->id)->where('status', 1)->orderByDesc('id')->first(['id']);
             $standard = DB::table('standards')->where('school_id', $school->id)->where('status', 1)->where('order', 9)->first(['id']);
