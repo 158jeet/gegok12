@@ -18,12 +18,10 @@ class AuthServiceProvider extends ServiceProvider
     protected $policies = [
       'App\Models\AcademicYear'     => 'App\Policies\AcademicYearPolicy',
       'App\Models\ActivityLog'      => 'App\Policies\ActivityLogPolicy',
-      'App\Models\User'             => 'App\Policies\AdminPolicy',
       'App\Models\City'             => 'App\Policies\CityPolicy',
       'App\Models\Query'            => 'App\Policies\ContactPolicy',
       'App\Models\Country'          => 'App\Policies\CountryPolicy',
       'App\Models\ParentProfile'    => 'App\Policies\ParentProfilePolicy',
-      'App\Models\User'             => 'App\Policies\ParentUserPolicy',
       'App\Models\Plan'             => 'App\Policies\PlanPolicy',
       'App\Models\Qualification'    => 'App\Policies\QualificationPolicy',
       'App\Models\School'           => 'App\Policies\SchoolPolicy',
@@ -35,6 +33,7 @@ class AuthServiceProvider extends ServiceProvider
       'App\Models\Subscription'     => 'App\Policies\SubscriptionPolicy',
       'App\Models\TeacherProfile'   => 'App\Policies\TeacherProfilePolicy',
       'App\Models\Usergroup'        => 'App\Policies\UsergroupPolicy',
+      // Legacy AdminPolicy and ParentUserPolicy are intentionally unregistered until mapped to distinct model types.
       'App\Models\User'             => 'App\Policies\UserPolicy',
       'App\Models\Userprofile'      => 'App\Policies\UserprofilePolicy',
       PersonalAccessToken::class    => ApiTokenPolicy::class,

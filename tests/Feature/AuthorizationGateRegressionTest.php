@@ -28,6 +28,21 @@ class AuthorizationGateRegressionTest extends TestCase
         $this->assertFalse(Gate::forUser($actor)->allows('member', $otherSchoolMember));
     }
 
+    public function test_legacy_user_policy_denies_unscoped_model_abilities_by_default(): void
+    {
+        $school = School::factory()->create();
+        $user = User::factory()->for($school)->create();
+
+        $gate = Gate::forUser($user);
+        $this->assertFalse($gate->allows('viewAny', User::class));
+        $this->assertFalse($gate->allows('view', $user));
+        $this->assertFalse($gate->allows('create', User::class));
+        $this->assertFalse($gate->allows('update', $user));
+        $this->assertFalse($gate->allows('delete', $user));
+        $this->assertFalse($gate->allows('restore', $user));
+        $this->assertFalse($gate->allows('forceDelete', $user));
+    }
+
     public function test_legacy_status_update_rejects_cross_school_target_before_mutation(): void
     {
         $school = School::factory()->create();
