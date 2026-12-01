@@ -96,8 +96,8 @@ class TagoreRolePermissionManagementTest extends TestCase
         ])->assertForbidden();
         $this->actingAs($this->owner)->get(route('tagore.admin'))
             ->assertOk()
-            ->assertSee('Roles & permissions')
-            ->assertSee('Account access & password management')
+            ->assertSee('Roles & permissions', false)
+            ->assertSee('Account access & password management', false)
             ->assertSee('Disable')
             ->assertDontSee('user.manage', false)
             ->assertDontSee('scope.manage', false);
