@@ -168,9 +168,25 @@ class DashboardController extends Controller
             });
 
             $groupBilled = $erp['fee_collected'] + $erp['fee_outstanding'];
+            $freshness = [
+                'institutions' => DB::table('tagore_institutions')->whereIn('id', $ownerInstitutionIds)->max('updated_at'),
+                'students' => DB::table('users as u')
+                    ->join('tagore_institutions as i', 'i.school_id', '=', 'u.school_id')
+                    ->whereIn('i.id', $ownerInstitutionIds)
+                    ->where('u.usergroup_id', 6)
+                    ->whereNull('u.deleted_at')
+                    ->max('u.updated_at'),
+                'staff' => DB::table('tagore_user_roles')->whereIn('institution_id', $ownerInstitutionIds)->where('status', 'active')->max('updated_at'),
+                'fees' => DB::table('tagore_fee_obligations')->whereIn('institution_id', $ownerInstitutionIds)->max('updated_at'),
+                'admissions' => DB::table('tagore_admission_leads')->whereIn('institution_id', $ownerInstitutionIds)->max('updated_at'),
+                'tasks' => DB::table('tagore_tasks')->whereIn('institution_id', $ownerInstitutionIds)->max('updated_at'),
+                'audits' => DB::table('tagore_operational_audit_instances')->whereIn('institution_id', $ownerInstitutionIds)->max('updated_at'),
+                'alerts' => DB::table('tagore_operational_alerts')->whereIn('institution_id', $ownerInstitutionIds)->max('updated_at'),
+            ];
             $platformHealth = app(\App\Services\Tagore\PlatformHealthService::class)->snapshot();
             $ownerConsole = [
                 'institutions' => $portfolio,
+                'freshness' => $freshness,
                 'audit_summary' => $auditSummary,
                 'open_alerts' => $openAlerts,
                 'critical_alerts' => $criticalAlerts,

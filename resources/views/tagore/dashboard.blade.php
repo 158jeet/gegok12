@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dashboard · Tagore ERP</title><link rel="icon" type="image/webp" href="{{ asset('uploads/tgi-logo.webp') }}"><link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261029-ui10' }}">
+<title>Dashboard · Tagore ERP</title><link rel="icon" type="image/webp" href="{{ asset('uploads/tgi-logo.webp') }}"><link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261201-owner-freshness1' }}">
 </head>
 <body class="tg-app">
 <div class="tg-shell">
@@ -140,12 +140,19 @@
       </div>
     </div>
     <div class="tg-grid" aria-label="Group finance and portfolio summary">
-      <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Group fee collections</span><span class="tg-kpi-icon">₹</span></div><div class="tg-kpi-value">₹{{ number_format($erp['fee_collected'],0) }}</div><div class="tg-kpi-meta">Recorded payments across active institutions</div></div>
-      <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Outstanding fees</span><span class="tg-kpi-icon">◷</span></div><div class="tg-kpi-value">₹{{ number_format($erp['fee_outstanding'],0) }}</div><div class="tg-kpi-meta">Pending, partial and overdue balances</div></div>
-      <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Collection rate</span><span class="tg-kpi-icon">↗</span></div><div class="tg-kpi-value">{{ $ownerConsole['collection_rate'] }}%</div><div class="tg-kpi-meta">Collected ÷ collected plus outstanding</div></div>
-      <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Active institutions</span><span class="tg-kpi-icon">⌂</span></div><div class="tg-kpi-value">{{ $ownerConsole['institutions']->count() }}</div><div class="tg-kpi-meta">{{ number_format($erp['students']) }} students · {{ number_format($erp['staff']) }} staff</div></div>
+      <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Group fee collections</span><span class="tg-kpi-icon">₹</span></div><div class="tg-kpi-value">₹{{ number_format($erp['fee_collected'],0) }}</div><div class="tg-kpi-meta">Recorded payments across active institutions<br><a class="tg-kpi-link" href="{{ url('/tagore/accounts/fees/manage') }}">Open fee ledger →</a></div></div>
+      <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Outstanding fees</span><span class="tg-kpi-icon">◷</span></div><div class="tg-kpi-value">₹{{ number_format($erp['fee_outstanding'],0) }}</div><div class="tg-kpi-meta">Pending, partial and overdue balances<br><a class="tg-kpi-link" href="{{ url('/tagore/accounts/fees/manage') }}">Review dues →</a></div></div>
+      <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Collection rate</span><span class="tg-kpi-icon">↗</span></div><div class="tg-kpi-value">{{ $ownerConsole['collection_rate'] }}%</div><div class="tg-kpi-meta">Collected ÷ collected plus outstanding<br><a class="tg-kpi-link" href="{{ route('tagore.reports.index') }}">Open group reports →</a></div></div>
+      <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Active institutions</span><span class="tg-kpi-icon">⌂</span></div><div class="tg-kpi-value">{{ $ownerConsole['institutions']->count() }}</div><div class="tg-kpi-meta">{{ number_format($erp['students']) }} students · {{ number_format($erp['staff']) }} staff<br><a class="tg-kpi-link" href="{{ route('tagore.admin') }}">Manage institutions →</a></div></div>
     </div>
-    <div class="tg-two">
+    <div class="tg-card" style="padding:18px;margin-top:14px" aria-label="Group data freshness">
+      <div class="tg-section-head"><div><h3>Data source freshness</h3><p>Latest persisted update per source. Missing rows are shown as unavailable, not healthy.</p></div><span class="tg-list-meta">Checked {{ now()->format('d M Y, H:i') }}</span></div>
+      <div class="tg-list">
+        @foreach(['institutions' => 'Institution registry', 'students' => 'Student records', 'staff' => 'Staff assignments', 'fees' => 'Fee obligations', 'admissions' => 'Admissions leads', 'tasks' => 'Operational tasks', 'audits' => 'Audit instances', 'alerts' => 'Operational alerts'] as $source => $label)
+          <div class="tg-list-item"><div><div class="tg-list-title">{{ $label }}</div><div class="tg-list-meta">Latest persisted update</div></div><span class="tg-list-meta">{{ $ownerConsole['freshness'][$source] ? \Carbon\Carbon::parse($ownerConsole['freshness'][$source])->format('d M Y, H:i') : 'No source data' }}</span></div>
+        @endforeach
+      </div>
+    </div>    <div class="tg-two">
       <div class="tg-card" style="padding:18px">
         <div class="tg-section-head"><div><h3>Institution portfolio</h3><p>Live operating signals by school and institution</p></div><span class="tg-status success">Group view</span></div>
         <div class="tg-module-grid">
