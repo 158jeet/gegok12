@@ -168,6 +168,7 @@ class DashboardController extends Controller
             });
 
             $groupBilled = $erp['fee_collected'] + $erp['fee_outstanding'];
+            $platformHealth = app(\\App\\Services\\Tagore\\PlatformHealthService::class)->snapshot();
             $ownerConsole = [
                 'institutions' => $portfolio,
                 'audit_summary' => $auditSummary,
@@ -176,7 +177,8 @@ class DashboardController extends Controller
                 'priority_alerts' => $priorityAlerts,
                 'recent_activity' => $recentActivity,
                 'collection_rate' => $groupBilled > 0 ? round(($erp['fee_collected'] / $groupBilled) * 100, 1) : 0,
-                'database' => 'Connected',
+                'database' => $platformHealth['database'],
+                'platform_health' => $platformHealth,
                 'environment' => app()->environment(),
                 'queue_driver' => (string) config('queue.default'),
                 'cache_store' => (string) config('cache.default'),
