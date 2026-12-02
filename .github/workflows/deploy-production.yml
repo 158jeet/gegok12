@@ -141,20 +141,6 @@ jobs:
             foreach ($requiredService in @('db','redis','app')) {
               if ($runningServices -notcontains $requiredService) { throw "Required stateful service $requiredService is not running; refusing deployment." }
             }
-            # The Docker Desktop embedded builder has been timing out. Use a dedicated
-            # BuildKit container and bootstrap it before touching the production services.
-            $builder = 'tagore-production'
-            $builders = docker buildx ls --format '{{.Name}}'
-            if ($LASTEXITCODE -ne 0) { throw 'Could not list Docker Buildx builders.' }
-            if ($builders -notcontains $builder) {
-              docker buildx create --name $builder --driver docker-container --use
-              if ($LASTEXITCODE -ne 0) { throw 'Could not create the dedicated production BuildKit builder.' }
-            } else {
-              docker buildx use $builder
-              if ($LASTEXITCODE -ne 0) { throw 'Could not select the dedicated production BuildKit builder.' }
-            }
-            docker buildx inspect --bootstrap $builder
-            if ($LASTEXITCODE -ne 0) { throw 'Dedicated production BuildKit builder failed to become ready.' }
             docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml build app web
             if ($LASTEXITCODE -ne 0) { throw 'Production image build failed.' }
             docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml run --rm --no-deps app php artisan migrate --force
