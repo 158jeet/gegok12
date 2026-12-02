@@ -407,4 +407,14 @@ class TagoreAdmissionsTest extends TestCase
         ]);
     }
 
+    public function test_owner_can_open_admissions_create_form_with_institution_scoped_staff(): void
+    {
+        $owner = User::query()->where('email', 'demoschool@mailinator.com')->firstOrFail();
+        $teacher = User::query()->where('usergroup_id', 5)->whereNull('deleted_at')->orderBy('id')->firstOrFail();
+
+        $response = $this->actingAs($owner)->get(route('tagore.admissions.create'));
+
+        $response->assertOk()->assertSee($teacher->name);
+    }
+
 }

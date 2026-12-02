@@ -2,6 +2,12 @@
 
 namespace App\Providers;
 
+use Illuminate\Auth\Events\Login;
+use Illuminate\Auth\Events\Logout;
+use Illuminate\Auth\Events\Failed;
+use Illuminate\Auth\Events\Lockout;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\RateLimiter;
@@ -52,6 +58,83 @@ class AppServiceProvider extends ServiceProvider {
     */
 
     public function boot() {
+
+        // Bind each web login to the user's current security version.
+        Event::listen(Login::class, function (Login $event): void {
+            $request = request();
+            if ($request->hasSession()) {
+                $request->session()->put('tagore_auth_version', (int) ($event->user->auth_version ?? 1));
+
+                try {
+                    if (Schema::hasTable('tagore_login_events')) {
+                        $institutionIds = Schema::hasTable('tagore_user_roles')
+                            ? DB::table('tagore_user_roles')->where('user_id', $event->user->id)->where('status', 'active')
+                                ->whereNotNull('institution_id')->distinct()->pluck('institution_id')
+                            : collect();
+                        $fingerprint = hash('sha256', $request->session()->getId());
+                        DB::table('tagore_login_events')->insert([
+                            'user_id' => $event->user->id,
+                            'institution_id' => $institutionIds->count() === 1 ? (int) $institutionIds->first() : null,
+                            'session_fingerprint' => $fingerprint,
+                            'ip_address' => $request->ip(),
+                            'user_agent' => substr((string) $request->userAgent(), 0, 512),
+                            'login_at' => now(),
+                            'created_at' => now(),
+                            'updated_at' => now(),
+                        ]);
+                        $request->session()->put('tagore_login_event_fingerprint', $fingerprint);
+                    }
+                } catch (\Throwable $exception) {
+                    report($exception);
+                }
+            }
+        });
+
+        Event::listen(Logout::class, function (Logout $event): void {
+            $request = request();
+            if (!$event->user || !$request->hasSession()) {
+                return;
+            }
+
+            try {
+                $fingerprint = $request->session()->get('tagore_login_event_fingerprint');
+                if ($fingerprint && Schema::hasTable('tagore_login_events')) {
+                    DB::table('tagore_login_events')
+                        ->where('user_id', $event->user->id)
+                        ->where('session_fingerprint', $fingerprint)
+                        ->whereNull('logout_at')
+                        ->update(['logout_at' => now(), 'updated_at' => now()]);
+                }
+                $request->session()->forget('tagore_login_event_fingerprint');
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
+        });
+
+        Event::listen(Failed::class, function (Failed $event): void {
+            try {
+                $identifier = (string) ($event->credentials['email'] ?? $event->credentials['username'] ?? $event->credentials['mobile_no'] ?? '');
+                $user = $event->user instanceof User ? $event->user : null;
+                $this->recordTagoreLoginAttempt($user, $identifier, request(), 'failed', (string) $event->guard);
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
+        });
+
+        Event::listen(Lockout::class, function (Lockout $event): void {
+            try {
+                $request = $event->request;
+                $identifier = (string) ($request->input('email') ?? $request->input('username') ?? $request->input('mobile_no') ?? '');
+                $user = $identifier !== ''
+                    ? User::query()->where(function ($query) use ($identifier) {
+                        $query->where('email', $identifier)->orWhere('mobile_no', $identifier);
+                    })->first()
+                    : null;
+                $this->recordTagoreLoginAttempt($user, $identifier, $request, 'lockout', 'web');
+            } catch (\Throwable $exception) {
+                report($exception);
+            }
+        });
 
         // Keep the public Olympiad form and submission limits in separate buckets.
         // Laravel's legacy throttle:N,1 middleware keys by client IP alone, so
@@ -168,5 +251,42 @@ class AppServiceProvider extends ServiceProvider {
                 config('kobo.timeout', 30),
             );
         });
+    }
+
+    private function recordTagoreLoginAttempt(?User $user, string $identifier, Request $request, string $eventType, string $guard): void
+    {
+        if (!Schema::hasTable('tagore_login_attempts')) {
+            return;
+        }
+
+        $institutionIds = collect();
+        if ($user && Schema::hasTable('tagore_user_roles')) {
+            $institutionIds = DB::table('tagore_user_roles')
+                ->where('user_id', $user->id)
+                ->where('status', 'active')
+                ->whereNotNull('institution_id')
+                ->where(function ($query) {
+                    $query->whereNull('start_date')->orWhereDate('start_date', '<=', today());
+                })
+                ->where(function ($query) {
+                    $query->whereNull('end_date')->orWhereDate('end_date', '>=', today());
+                })
+                ->distinct()
+                ->pluck('institution_id');
+        }
+
+        $normalizedIdentifier = mb_strtolower(trim($identifier));
+        DB::table('tagore_login_attempts')->insert([
+            'user_id' => $user?->id,
+            'institution_id' => $institutionIds->count() === 1 ? (int) $institutionIds->first() : null,
+            'identifier_hash' => $normalizedIdentifier !== '' ? hash('sha256', $normalizedIdentifier) : null,
+            'event_type' => $eventType,
+            'guard' => substr($guard, 0, 32),
+            'ip_address' => $request->ip(),
+            'user_agent' => substr((string) $request->userAgent(), 0, 512),
+            'attempted_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
     }
 }

@@ -2,7 +2,7 @@ name: ERP Full Acceptance Convergence
 
 on:
   push:
-    branches: [main, 'integration/erp-7day', 'release/**', 'dev/server-workspace-2026-10-09']
+    branches: [main, 'integration/erp-7day', 'release/**', 'dev/server-workspace-2026-10-09', 'feature/website-cms-foundation-20261128']
     paths-ignore:
       - 'docs/**'
       - '*.md'
@@ -103,7 +103,7 @@ jobs:
 
       - name: Start disposable application and verify health
         run: |
-          nohup php artisan serve --host=127.0.0.1 --port=8000 >/tmp/tagore-e2e-server.log 2>&1 &
+          PHP_CLI_SERVER_WORKERS=8 nohup php artisan serve --no-reload --host=127.0.0.1 --port=8000 >/tmp/tagore-e2e-server.log 2>&1 &
           ready=0
           for i in {1..60}; do
             if curl -fsS http://127.0.0.1:8000/__e2e/health >/dev/null; then ready=1; break; fi
@@ -266,6 +266,19 @@ jobs:
               exit 1
             }
           }
+
+      - name: Capture Laravel request and server diagnostics
+        if: always()
+        shell: bash
+        run: |
+          echo '--- PHP development server ---'
+          if [ -f /tmp/tagore-e2e-server.log ]; then tail -n 250 /tmp/tagore-e2e-server.log; fi
+          echo '--- Laravel application logs ---'
+          for file in storage/logs/*.log; do
+            [ -f "$file" ] || continue
+            echo "--- $file ---"
+            tail -n 250 "$file"
+          done
 
       - name: Upload acceptance evidence
         if: always()

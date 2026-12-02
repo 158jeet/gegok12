@@ -29,6 +29,19 @@ class TagoreOnlinePaymentConcurrencyTest extends TestCase
         $this->institutionId = (int) DB::table('tagore_institutions')
             ->where('school_id', $this->student->school_id)->where('status', 'active')->value('id');
 
+        // The shared demo student has a separate seeded balance. Isolate this
+        // concurrency fixture so the second checkout cannot consume that unrelated
+        // obligation and make the reservation test pass for the wrong reason.
+        DB::table('tagore_fee_obligations')
+            ->where('student_id', $this->student->id)
+            ->where('institution_id', $this->institutionId)
+            ->update([
+                'paid_amount' => DB::raw('net_amount'),
+                'outstanding_amount' => 0,
+                'status' => 'paid',
+                'updated_at' => now(),
+            ]);
+
         config([
             'tagore.payment_gateway' => 'razorpay',
             'services.razorpay.key' => 'rzp_test_tagore',
@@ -94,6 +107,21 @@ class TagoreOnlinePaymentConcurrencyTest extends TestCase
     {
         $service = app(OnlinePaymentService::class);
         $first = $service->createOrder((int) $this->student->id, (int) $this->parent->id, 80.00);
+
+        $this->assertDatabaseHas('tagore_payment_orders', [
+            'id' => $first['order_id'],
+            'status' => 'payment_initiated',
+        ]);
+        $reservedAmount = DB::table('tagore_payment_order_allocations as a')
+            ->join('tagore_payment_orders as o', 'o.id', '=', 'a.payment_order_id')
+            ->where('a.fee_obligation_id', $this->obligationId)
+            ->whereIn('o.status', ['created', 'payment_initiated', 'review_required'])
+            ->where(function ($query) {
+                $query->where('o.status', 'review_required')
+                    ->orWhere('o.expires_at', '>', now());
+            })
+            ->sum('a.amount');
+        $this->assertEquals(80.00, (float) $reservedAmount, 'An unexpired initiated order must be visible as a fee-balance reservation.');
 
         try {
             $service->createOrder((int) $this->student->id, (int) $this->parent->id, 30.00);

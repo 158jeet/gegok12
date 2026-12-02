@@ -173,6 +173,7 @@
           @endforelse
           </tbody>
         </table>
+        <div class="tg-pagination">{{ $rows->links() }}</div>
         <div id="tg-operations-empty" class="tg-operations-empty">No records match your search. Try another term or clear the status filter.</div>
       </div>
     </section>
@@ -181,8 +182,8 @@
  
 <script>
 (() => {
-  let boundSearch = null;
-  let boundStatus = null;
+  const matchesFilter = target => target instanceof Element &&
+    (target.id === 'tg-operations-search' || target.id === 'tg-operations-status');
 
   const apply = () => {
     const search = document.getElementById('tg-operations-search');
@@ -202,41 +203,28 @@
         .join(' ').normalize('NFKC').replace(/\s+/g, ' ').trim().toLocaleLowerCase();
       const show = (!query || rowText.includes(query)) &&
         (!wantedStatus || row.dataset.status === wantedStatus);
-      row.hidden = !show;
+      if (row.hidden === show) row.hidden = !show;
       if (show) visible += 1;
     });
 
-    count.textContent = visible + ' of ' + rows.length + ' records';
-    if (empty) empty.style.display = rows.length > 0 && visible === 0 ? 'block' : 'none';
+    const summary = visible + ' of ' + rows.length + ' records';
+    if (count.textContent !== summary) count.textContent = summary;
+    if (empty) {
+      const display = rows.length > 0 && visible === 0 ? 'block' : 'none';
+      if (empty.style.display !== display) empty.style.display = display;
+    }
   };
 
-  const bindCurrentControls = () => {
-    const search = document.getElementById('tg-operations-search');
-    const status = document.getElementById('tg-operations-status');
-
-    if (search && search !== boundSearch) {
-      boundSearch = search;
-      ['input', 'search', 'keyup', 'change'].forEach(type => {
-        search.addEventListener(type, apply);
-      });
-    }
-
-    if (status && status !== boundStatus) {
-      boundStatus = status;
-      ['input', 'change'].forEach(type => {
-        status.addEventListener(type, apply);
-      });
-    }
-    apply();
-  };
-
-  window.tagoreOperationsFilter = apply;
-  bindCurrentControls();
-
-  // Rebind if a create/update interaction replaces the controls or table.
-  const observer = new MutationObserver(() => bindCurrentControls());
-  observer.observe(document.body, { childList: true, subtree: true });
-
+  // Delegated listeners survive DOM replacement without a MutationObserver feedback loop.
+  document.addEventListener('input', event => {
+    if (matchesFilter(event.target)) apply();
+  });
+  document.addEventListener('search', event => {
+    if (matchesFilter(event.target)) apply();
+  });
+  document.addEventListener('change', event => {
+    if (matchesFilter(event.target)) apply();
+  });
   document.addEventListener('keydown', event => {
     const search = document.getElementById('tg-operations-search');
     if ((event.ctrlKey || event.metaKey) && event.key === '/') {
@@ -248,6 +236,9 @@
       apply();
     }
   }, true);
+
+  window.tagoreOperationsFilter = apply;
+  apply();
 })();
 </script>
 @endsection

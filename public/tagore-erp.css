@@ -446,3 +446,5 @@ body.tg-fee-editor .tg-field input:focus-visible,body.tg-fee-editor .tg-field se
 
 .tg-feedback-panel{padding:4px 0}
 .tg-feedback-panel-body{display:flex;flex-direction:column;gap:14px;min-width:0}
+
+.tg-kpi-link{display:inline-block;margin-top:8px;font-size:11px;font-weight:800;color:var(--tg-primary);text-decoration:none}.tg-kpi-link:hover{text-decoration:underline}

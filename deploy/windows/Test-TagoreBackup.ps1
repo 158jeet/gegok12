@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param([Parameter(Mandatory=$true)][string]$ArchivePath,[switch]$RestoreToDisposableMySql)
+param([Parameter(Mandatory=$true)][string]$ArchivePath,[switch]$RestoreToDisposableMySql,[switch]$UpdateApplicationHealthManifest)
 $ErrorActionPreference="Stop"; $ArchivePath=(Resolve-Path -LiteralPath $ArchivePath).Path
 $checksumPath="$ArchivePath.sha256"; if(-not(Test-Path $checksumPath)){throw "Missing checksum sidecar."}
 $expected=((Get-Content -LiteralPath $checksumPath -Raw).Trim() -split '\\s+')[0]; $actual=(Get-FileHash -LiteralPath $ArchivePath -Algorithm SHA256).Hash
@@ -33,5 +33,26 @@ try {
   if($LASTEXITCODE -ne 0 -or [int]$tableCount -lt 1){throw "Restored database contains no tables."}
   $restoreStatus="PASS ($tableCount tables in disposable container)"
  }
- [pscustomobject]@{checksum="PASS";database_manifest_hash="PASS";uploaded_files="PASS ($($uploadFiles.Count) files)";disposable_mysql_restore=$restoreStatus} | Format-List
+ if($UpdateApplicationHealthManifest){
+  if(-not $RestoreToDisposableMySql -or -not $restoreStatus.StartsWith("PASS")){throw "Application health can only be updated after a successful disposable MySQL restore."}
+  $verification=[ordered]@{
+   product="Tagore ERP"
+   verified_at_utc=[DateTime]::UtcNow.ToString("o")
+   archive_name=[IO.Path]::GetFileName($ArchivePath)
+   archive_sha256=$actual
+   restore_status="PASS"
+   restored_table_count=[int]$tableCount
+  }
+  $verificationPath=Join-Path $work "restore-verification.json"
+  [IO.File]::WriteAllText($verificationPath,($verification | ConvertTo-Json -Depth 5),[Text.UTF8Encoding]::new($false))
+  $Root=(Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path
+  Set-Location $Root
+  if(-not(Test-Path ".env.school")){throw "Missing .env.school; cannot publish restore verification to the application."}
+  $compose=@("--env-file",".env.school","-f","deploy/windows/docker-compose.production.yml")
+  & docker compose @compose exec -T app sh -lc "mkdir -p /var/www/html/storage/app/ops"
+  if($LASTEXITCODE -ne 0){throw "Could not prepare application health manifest directory."}
+  & docker compose @compose cp $verificationPath "app:/var/www/html/storage/app/ops/restore-verification.json"
+  if($LASTEXITCODE -ne 0){throw "Could not publish restore verification to the application."}
+ }
+ [pscustomobject]@{checksum="PASS";database_manifest_hash="PASS";uploaded_files="PASS ($($uploadFiles.Count) files)";disposable_mysql_restore=$restoreStatus;health_manifest_updated=[bool]$UpdateApplicationHealthManifest} | Format-List
 } finally {if(Get-Command docker -ErrorAction SilentlyContinue){& docker rm -f $container *> $null};if(Test-Path $work){Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue}}

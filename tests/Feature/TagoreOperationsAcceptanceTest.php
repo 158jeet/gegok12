@@ -8,6 +8,19 @@ use Tests\TestCase;
 
 class TagoreOperationsAcceptanceTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        DB::beginTransaction();
+    }
+
+    protected function tearDown(): void
+    {
+        if (DB::transactionLevel() > 0) {
+            DB::rollBack();
+        }
+        parent::tearDown();
+    }
 
     public function test_inventory_form_defaults_blank_quantity_counters_to_zero(): void
     {

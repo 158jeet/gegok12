@@ -1,6 +1,6 @@
 @extends('layouts.app')
 
-@section('content')
+@section('base-content')
 <div class="container-fluid py-4">
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
         <div>

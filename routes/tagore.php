@@ -26,6 +26,7 @@ use App\Http\Controllers\Tagore\CommunicationController;
 use App\Http\Controllers\Tagore\CbtAttemptController;
 use App\Http\Controllers\Tagore\CbtManagementController;
 use App\Http\Controllers\Tagore\ReportController;
+use App\Http\Controllers\Tagore\UsageAnalyticsController;
 use App\Http\Controllers\Tagore\SecurityController;
 use App\Http\Controllers\Tagore\LearningController;
 use App\Http\Controllers\Tagore\ExaminationController;
@@ -35,6 +36,7 @@ use App\Http\Controllers\Tagore\FeeWalletController;
 use App\Http\Controllers\Tagore\FieldworkFormController;
 use App\Http\Controllers\Tagore\CashierController;
 use App\Http\Controllers\Tagore\PerformanceController;
+use App\Http\Controllers\Tagore\SupportTicketController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/tagore/payments/webhook/{gateway}', [OnlinePaymentController::class, 'webhook'])->where('gateway', 'razorpay')->withoutMiddleware([\App\Http\Middleware\VerifyCsrfToken::class]);
@@ -87,8 +89,12 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::get('/staff/leave', [\App\Http\Controllers\Tagore\StaffController::class, 'leave'])->name('tagore.staff.leave');
     Route::post('/staff/leave/{leaveId}/decide', [\App\Http\Controllers\Tagore\StaffController::class, 'decideLeave'])->whereNumber('leaveId')->name('tagore.staff.leave.decide');
     Route::post('/admin/institution', [AdministrationController::class, 'storeInstitution'])->name('tagore.admin.institution');
+    Route::patch('/admin/group', [AdministrationController::class, 'updateGroup'])->name('tagore.admin.group.update');
+    Route::patch('/admin/institutions/{institutionId}', [AdministrationController::class, 'updateInstitution'])->whereNumber('institutionId')->name('tagore.admin.institutions.update');
     Route::post('/admin/academic-year', [AdministrationController::class, 'storeAcademicYear'])->name('tagore.admin.academic-year');
     Route::post('/admin/role', [AdministrationController::class, 'assignRole'])->name('tagore.admin.role');
+    Route::post('/admin/roles', [AdministrationController::class, 'storeRole'])->name('tagore.admin.roles.store');
+    Route::patch('/admin/roles/{roleId}/permissions', [AdministrationController::class, 'updateRolePermissions'])->whereNumber('roleId')->name('tagore.admin.roles.permissions');
     Route::post('/admin/department', [AdministrationController::class, 'storeDepartment'])->name('tagore.admin.department');
     Route::post('/admin/department/assign', [AdministrationController::class, 'assignDepartment'])->name('tagore.admin.department.assign');
     Route::get('/admin/academic-structure', [AcademicStructureController::class, 'index'])->name('tagore.academic.structure');
@@ -185,7 +191,12 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::get('/transport', [TransportController::class, 'index'])->name('tagore.transport.index');
     Route::get('/communication', [CommunicationController::class, 'index'])->name('tagore.communication.index');
     Route::get('/reports', [ReportController::class, 'index'])->name('tagore.reports.index');
+    Route::get('/reports/usage', [UsageAnalyticsController::class, 'index'])->name('tagore.reports.usage');
     Route::get('/security', [SecurityController::class, 'index'])->name('tagore.security.index');
+    Route::get('/support', [SupportTicketController::class, 'index'])->name('tagore.support.index');
+    Route::post('/support', [SupportTicketController::class, 'store'])->name('tagore.support.store');
+    Route::patch('/support/{ticketId}', [SupportTicketController::class, 'update'])->whereNumber('ticketId')->name('tagore.support.update');
+    Route::post('/support/{ticketId}/replies', [SupportTicketController::class, 'reply'])->whereNumber('ticketId')->name('tagore.support.reply');
     Route::get('/cbt', [CbtAttemptController::class, 'index'])->name('tagore.cbt.index');
     Route::get('/cbt/manage', [CbtManagementController::class, 'index'])->name('tagore.cbt.manage');
     Route::post('/cbt/banks', [CbtManagementController::class, 'storeBank'])->name('tagore.cbt.banks.store');
@@ -218,6 +229,12 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::post('/examinations/{examId}/publish', [ExaminationController::class, 'publish'])->whereNumber('examId')->name('tagore.examinations.publish');
     Route::post('/examinations/{examId}/withdraw', [ExaminationController::class, 'withdraw'])->whereNumber('examId')->name('tagore.examinations.withdraw');
     Route::get('/learning', [LearningController::class, 'index'])->name('tagore.learning.index');
+    Route::get('/website', [\App\Http\Controllers\Tagore\WebsiteController::class, 'index'])->name('tagore.website.index');
+    Route::post('/website/site', [\App\Http\Controllers\Tagore\WebsiteController::class, 'storeSite'])->name('tagore.website.site.store');
+    Route::post('/website/media', [\App\Http\Controllers\Tagore\WebsiteController::class, 'storeMedia'])->name('tagore.website.media.store');
+    Route::patch('/website/site/{siteId}/settings', [\App\Http\Controllers\Tagore\WebsiteController::class, 'saveSiteSettings'])->whereNumber('siteId')->name('tagore.website.site.settings');
+    Route::post('/website/pages', [\App\Http\Controllers\Tagore\WebsiteController::class, 'storePage'])->name('tagore.website.pages.store');
+    Route::patch('/website/pages/{pageId}/publish', [\App\Http\Controllers\Tagore\WebsiteController::class, 'publish'])->whereNumber('pageId')->name('tagore.website.pages.publish');
     Route::get('/platform', [PlatformController::class, 'index'])->name('tagore.platform.index');
     Route::get('/platform/cctv/status', [PlatformController::class, 'cctvStatus'])->middleware('throttle:30,1')->name('tagore.platform.cctv.status');
     Route::get('/documents', [DocumentController::class, 'index'])->name('tagore.documents.index');
@@ -258,6 +275,11 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::post('/communication/campaign', [CommunicationController::class, 'create'])->name('tagore.communication.create');
     Route::patch('/communication/campaign/{id}/send', [CommunicationController::class, 'send'])->whereNumber('id')->name('tagore.communication.send');
     Route::post('/communication/device', [CommunicationController::class, 'device'])->name('tagore.communication.device');
+    Route::post('/communication/templates', [CommunicationController::class, 'storeTemplate'])->name('tagore.communication.templates.store');
+    Route::patch('/communication/templates/{templateId}', [CommunicationController::class, 'updateTemplate'])->whereNumber('templateId')->name('tagore.communication.templates.update');
+Route::post('/communication/rate-card', [CommunicationController::class, 'saveRate'])->name('tagore.communication.rates.save');
+Route::patch('/communication/rate-card/{id}/deactivate', [CommunicationController::class, 'deactivateRate'])->whereNumber('id')->name('tagore.communication.rates.deactivate');
+Route::post('/communication/wallet', [CommunicationController::class, 'saveWallet'])->name('tagore.communication.wallets.save');
     Route::post('/transport/route', [TransportController::class, 'route'])->name('tagore.transport.route');
     Route::post('/transport/vehicle', [TransportController::class, 'vehicle'])->name('tagore.transport.vehicle');
     Route::post('/transport/driver', [TransportController::class, 'driver'])->name('tagore.transport.driver');
@@ -284,3 +306,7 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::delete('/operations/{module}/{id}', [\App\Http\Controllers\Tagore\OperationsController::class, 'destroy'])->whereIn('module', ['payroll','inventory','expense','transport','hostel','alumni','visitor','gatepass','survey','notification','document','course','content','report','social','website','store','fee-plan','integration','automation','creative'])->whereNumber('id')->name('tagore.operations.destroy');
     Route::get('/api/dashboard', [DashboardController::class, 'api'])->name('tagore.dashboard.api');
 });
+
+Route::get('/website/preview/{pageId}', [\App\Http\Controllers\Tagore\WebsiteController::class, 'preview'])->whereNumber('pageId')->middleware(['signed', 'throttle:60,1'])->name('tagore.website.preview');
+Route::get('/website/{siteKey}/sitemap.xml', [\App\Http\Controllers\Tagore\WebsiteController::class, 'sitemap'])->where('siteKey', '[a-z0-9-]+')->name('tagore.website.sitemap');
+Route::get('/website/{siteKey}/{slug?}', [\App\Http\Controllers\Tagore\WebsiteController::class, 'publicPage'])->where(['siteKey' => '[a-z0-9-]+', 'slug' => '[a-z0-9-]+'])->name('tagore.website.public');

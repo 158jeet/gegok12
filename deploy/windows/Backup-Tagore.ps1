@@ -27,7 +27,9 @@ try {
   [pscustomobject]@{path=$_.FullName.Substring((Join-Path $work "uploads").Length).TrimStart('\','/');bytes=$_.Length;sha256=(Get-FileHash -LiteralPath $_.FullName -Algorithm SHA256).Hash}
  })
  $manifest=[ordered]@{product="Tagore ERP";created_at_utc=[DateTime]::UtcNow.ToString("o");database="database.sql";database_sha256=(Get-FileHash -LiteralPath $dumpPath -Algorithm SHA256).Hash;uploads_directory="uploads";upload_file_count=$uploadFiles.Count;upload_files=$uploadFiles;note="MySQL transactional snapshot plus storage/app copy. Restore rehearsal required before release evidence."}
- $manifest | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $work "manifest.json") -Encoding UTF8
+ $manifestPath = Join-Path $work "manifest.json"
+ $manifestJson = $manifest | ConvertTo-Json -Depth 8
+ [IO.File]::WriteAllText($manifestPath, $manifestJson, [Text.UTF8Encoding]::new($false))
  if(Test-Path $archivePath){throw "Refusing to overwrite existing archive: $archivePath"}
  Compress-Archive -Path (Join-Path $work "*") -DestinationPath $archivePath -CompressionLevel Optimal
  if(-not(Test-Path $archivePath) -or (Get-Item $archivePath).Length -lt 100){throw "Backup archive is missing or unexpectedly small."}
@@ -42,6 +44,27 @@ try {
   & rclone copyto $archivePath $remoteArchive; if($LASTEXITCODE -ne 0){throw "Encrypted archive upload failed."}
   & rclone copyto "$archivePath.sha256" $remoteChecksum; if($LASTEXITCODE -ne 0){throw "Offsite checksum upload failed."}
  }
+
+ $healthManifest = [ordered]@{
+  product="Tagore ERP"
+  created_at_utc=$manifest.created_at_utc
+  archive_name=$archiveName
+  archive_sha256=$archiveHash
+  database_sha256=$manifest.database_sha256
+  upload_file_count=$manifest.upload_file_count
+  offsite_encrypted_copy=(-not $LocalOnly)
+  offsite_remote=$(if($LocalOnly){$null}else{$RcloneRemote})
+ }
+ $healthManifestPath=Join-Path $work "backup-health-manifest.json"
+ $healthManifestJson=$healthManifest | ConvertTo-Json -Depth 6
+ [IO.File]::WriteAllText($healthManifestPath,$healthManifestJson,[Text.UTF8Encoding]::new($false))
+ try {
+  Invoke-Compose @("exec","-T","app","sh","-lc","mkdir -p /var/www/html/storage/app/ops")
+  Invoke-Compose @("cp",$healthManifestPath,"app:/var/www/html/storage/app/ops/backup-manifest.json")
+ } catch {
+  Write-Warning "Backup archive was created, but Owner health manifest could not be refreshed: $($_.Exception.Message)"
+ }
+
  Get-ChildItem -LiteralPath $DestinationPath -File -Filter "tagore-backup-*.zip" | Where-Object {$_.LastWriteTimeUtc -lt [DateTime]::UtcNow.AddDays(-$LocalRetentionDays)} | ForEach-Object {Remove-Item -LiteralPath $_.FullName -Force; if(Test-Path "$($_.FullName).sha256"){Remove-Item -LiteralPath "$($_.FullName).sha256" -Force}}
  [pscustomobject]@{status="created";archive=$archivePath;sha256=$archiveHash;database_bytes=(Get-Item $dumpPath).Length;uploaded_file_count=$uploadFiles.Count;offsite_encrypted_copy=(-not $LocalOnly);offsite_remote=$(if($LocalOnly){$null}else{$RcloneRemote})} | Format-List
 } finally {if($writer){$writer.Dispose()};if(Test-Path $work){Remove-Item -LiteralPath $work -Recurse -Force -ErrorAction SilentlyContinue}}

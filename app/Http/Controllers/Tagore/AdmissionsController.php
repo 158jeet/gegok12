@@ -22,6 +22,8 @@ class AdmissionsController extends Controller
         $userId=(int)$request->user()->id; $roles=$this->roles($userId);
         abort_unless($roles->intersect(self::STAFF_ROLES)->isNotEmpty(),403);
         $ids=$this->institutionIds($userId,$roles);
+        $canAccessCrm = $roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty();
+        $canAccessTelephony = $roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty();
 
         $query=TagoreAdmissionLead::query()->withCount(['activities','calls'])->whereIn('institution_id',$ids)
             ->orderByRaw("case when status='new' then 0 when status='follow_up' then 1 else 2 end")
@@ -47,7 +49,7 @@ class AdmissionsController extends Controller
         });
         $base=TagoreAdmissionLead::whereIn('institution_id',$ids);
         $staff=DB::table('tagore_user_roles as ur')->join('tagore_roles as r','r.id','=','ur.role_id')->join('users as u','u.id','=','ur.user_id')
-            ->where(function($query) use ($lead) { $query->where('ur.institution_id',$lead->institution_id)->orWhere(fn($global)=>$global->whereNull('ur.institution_id')->where('r.code','OWNER')); })
+            ->where(function($query) use ($ids) { $query->whereIn('ur.institution_id',$ids)->orWhere(fn($global)=>$global->whereNull('ur.institution_id')->where('r.code','OWNER')); })
             ->where('ur.status','active')->where(fn($query)=>$query->whereNull('ur.start_date')->orWhereDate('ur.start_date','<=',today()))
             ->where(fn($query)=>$query->whereNull('ur.end_date')->orWhereDate('ur.end_date','>=',today()))
             ->whereIn('r.code',['OWNER','PRINCIPAL','COORDINATOR','TEACHER','CASHIER','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])
@@ -68,7 +70,7 @@ class AdmissionsController extends Controller
             'lost'=>(clone $base)->where('status','lost')->count(),
             'conversion_rate'=>(($total=(clone $base)->count()) > 0 ? round(((clone $base)->where('status','admitted')->count() / $total) * 100,1) : 0),
         ];
-        return view('tagore.admissions.index',compact('leads','stats','staff','sources','campaigns','ownerPerformance','ownerNames'));
+        return view('tagore.admissions.index',compact('leads','stats','staff','sources','campaigns','ownerPerformance','ownerNames','canAccessCrm','canAccessTelephony'));
     }
 
     public function create(Request $request): View
@@ -78,7 +80,7 @@ class AdmissionsController extends Controller
         $ids=$this->institutionIds($userId,$roles);
         $institutions=DB::table('tagore_institutions')->whereIn('id',$ids)->where('status','active')->orderBy('display_name')->get(['id','display_name']);
         $staff=DB::table('tagore_user_roles as ur')->join('tagore_roles as r','r.id','=','ur.role_id')->join('users as u','u.id','=','ur.user_id')
-            ->where(function($query) use ($lead) { $query->where('ur.institution_id',$lead->institution_id)->orWhere(fn($global)=>$global->whereNull('ur.institution_id')->where('r.code','OWNER')); })
+            ->where(function($query) use ($ids) { $query->whereIn('ur.institution_id',$ids)->orWhere(fn($global)=>$global->whereNull('ur.institution_id')->where('r.code','OWNER')); })
             ->where('ur.status','active')->where(fn($query)=>$query->whereNull('ur.start_date')->orWhereDate('ur.start_date','<=',today()))
             ->where(fn($query)=>$query->whereNull('ur.end_date')->orWhereDate('ur.end_date','>=',today()))
             ->whereIn('r.code',['OWNER','PRINCIPAL','COORDINATOR','TEACHER','CASHIER','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])
@@ -169,7 +171,8 @@ class AdmissionsController extends Controller
             ->whereIn('r.code',['OWNER','PRINCIPAL','COORDINATOR','TEACHER','CASHIER','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])
             ->whereNull('u.deleted_at')->select('u.id','u.name')->distinct()->orderBy('u.name')->get();
         $hasAgent=TagoreCrmTelephonyAgent::where('institution_id',$lead->institution_id)->where('user_id',$userId)->where('is_active',true)->whereHas('account',fn($query)=>$query->where('is_active',true))->exists();
-        return view('tagore.admissions.show',compact('lead','staff','classOptions','conversion','calls','hasAgent'));
+        $canAccessTelephony = $roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty();
+        return view('tagore.admissions.show',compact('lead','staff','classOptions','conversion','calls','hasAgent','canAccessTelephony'));
     }
 
     public function linkExistingStudent(Request $request, int $leadId)

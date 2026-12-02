@@ -13,7 +13,7 @@ class TransportController extends Controller
     public function index(Request $request): View
     {
         [$roles,$ids]=$this->context($request);
-        abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','TRANSPORT'])->isNotEmpty(),403);
+        abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','TRANSPORT','TRANSPORT_INCHARGE'])->isNotEmpty(),403);
         $institutions=DB::table('tagore_institutions')->whereIn('id',$ids)->where('status','active')->orderBy('display_name')->get(['id','display_name']);
         $routes=DB::table('tagore_transport_routes')->whereIn('institution_id',$ids)->orderBy('name')->get();
         $vehicles=DB::table('tagore_transport_vehicles')->whereIn('institution_id',$ids)->orderBy('registration_no')->get();
@@ -77,7 +77,7 @@ class TransportController extends Controller
     public function gpsPing(Request $request,int $tripId)
     {
         [$roles,$ids]=$this->context($request);
-        abort_unless($roles->contains('OWNER') || $roles->intersect(['TRANSPORT','PRINCIPAL'])->isNotEmpty(),403);
+        abort_unless($roles->contains('OWNER') || $roles->intersect(['TRANSPORT','TRANSPORT_INCHARGE','PRINCIPAL'])->isNotEmpty(),403);
         $trip=DB::table('tagore_transport_trips')->where('id',$tripId)->whereIn('institution_id',$ids)->first(); abort_unless($trip,404);
         $d=$request->validate(['latitude'=>'required|numeric|between:-90,90','longitude'=>'required|numeric|between:-180,180','speed_kmh'=>'nullable|numeric|min:0','accuracy_m'=>'nullable|numeric|min:0','recorded_at'=>'nullable|date']);
         DB::table('tagore_transport_gps_events')->insert($d+['trip_id'=>$tripId,'recorded_at'=>$d['recorded_at']??now(),'created_at'=>now(),'updated_at'=>now()]);
@@ -87,10 +87,10 @@ class TransportController extends Controller
     public function live(Request $request,int $tripId)
     {
         [$roles,$ids]=$this->context($request);
-        abort_unless($roles->contains('OWNER') || $roles->intersect(['TRANSPORT','PRINCIPAL'])->isNotEmpty() || $roles->contains('PARENT'),403);
+        abort_unless($roles->contains('OWNER') || $roles->intersect(['TRANSPORT','TRANSPORT_INCHARGE','PRINCIPAL'])->isNotEmpty() || $roles->contains('PARENT'),403);
         $trip=DB::table('tagore_transport_trips')->where('id',$tripId)->first();
         abort_unless($trip,404);
-        if ($roles->contains('PARENT') && !$roles->contains('OWNER') && !$roles->intersect(['TRANSPORT','PRINCIPAL'])->isNotEmpty()) {
+        if ($roles->contains('PARENT') && !$roles->contains('OWNER') && !$roles->intersect(['TRANSPORT','TRANSPORT_INCHARGE','PRINCIPAL'])->isNotEmpty()) {
             $studentIds=DB::table('tagore_parent_students')->where('parent_user_id',$request->user()->id)->where('status','active')->pluck('student_id');
             abort_unless(DB::table('tagore_transport_assignments')->where('route_id',$trip->route_id)->whereIn('student_id',$studentIds)->where('status','active')->exists(),403);
         } else {
@@ -103,14 +103,14 @@ class TransportController extends Controller
     public function boarding(Request $request,int $tripId)
     {
         [$roles,$ids]=$this->context($request);
-        abort_unless($roles->contains('OWNER') || $roles->intersect(['TRANSPORT','PRINCIPAL'])->isNotEmpty(),403);
+        abort_unless($roles->contains('OWNER') || $roles->intersect(['TRANSPORT','TRANSPORT_INCHARGE','PRINCIPAL'])->isNotEmpty(),403);
         $trip=DB::table('tagore_transport_trips')->where('id',$tripId)->whereIn('institution_id',$ids)->first(); abort_unless($trip,404);
         $d=$request->validate(['student_id'=>'required|integer','event_type'=>'required|in:boarded,deboarded','method'=>'nullable|string|max:30']);
         DB::table('tagore_transport_boardings')->insert($d+['trip_id'=>$tripId,'recorded_by'=>$request->user()->id,'recorded_at'=>now(),'created_at'=>now(),'updated_at'=>now()]);
         return response()->json(['ok'=>true]);
     }
 
-    private function authorizeModule($roles): void { abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','TRANSPORT'])->isNotEmpty(),403); }
+    private function authorizeModule($roles): void { abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','TRANSPORT','TRANSPORT_INCHARGE'])->isNotEmpty(),403); }
 
     private function context(Request $request): array
     {

@@ -9,6 +9,20 @@ use Tests\TestCase;
 
 class TagoreOperationalAuditFoundationTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        DB::beginTransaction();
+    }
+
+    protected function tearDown(): void
+    {
+        if (DB::transactionLevel() > 0) {
+            DB::rollBack();
+        }
+        parent::tearDown();
+    }
+
     public function test_daily_audit_generation_is_idempotent_and_keeps_generation_event_once(): void
     {
         $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
@@ -44,7 +58,7 @@ class TagoreOperationalAuditFoundationTest extends TestCase
             ['key' => 'timetable_coverage', 'evidence_class' => 'B'],
         ]);
         $instanceId = app(OperationalAuditService::class)->generateInstance(
-            $templateId, $institutionId, $teacher->id, 'TEACHER', 'CLASS', 1,
+            $templateId, $institutionId, $teacher->id, 'TEACHER', 'INSTITUTION', $institutionId,
             now()->startOfDay(), now()->endOfDay(), ['title' => 'Teacher daily control', 'controls' => [['key' => 'attendance']]]
         );
 
@@ -88,6 +102,33 @@ class TagoreOperationalAuditFoundationTest extends TestCase
             'event_type' => 'verified',
             'actor_user_id' => $owner->id,
         ]);
+    }
+
+    public function test_audit_submission_requires_every_required_control(): void
+    {
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
+        $teacher = User::query()->where('usergroup_id', 5)->where('school_id', $owner->school_id)->whereNull('deleted_at')->firstOrFail();
+        $institutionId = (int) DB::table('tagore_institutions')->where('school_id', $owner->school_id)->value('id');
+        $templateId = $this->activeTemplate($institutionId, $teacher->id, 'TEACHER', [
+            ['key' => 'attendance', 'evidence_class' => 'C', 'required' => true],
+            ['key' => 'lesson_plan', 'evidence_class' => 'C', 'required' => true],
+        ]);
+        $instanceId = app(OperationalAuditService::class)->generateInstance(
+            $templateId, $institutionId, $teacher->id, 'TEACHER', 'INSTITUTION', $institutionId,
+            now()->startOfDay(), now()->endOfDay(), ['title' => 'Complete submission test']
+        );
+
+        try {
+            app(OperationalAuditService::class)->submit($instanceId, $teacher->id, [
+                ['control_key' => 'attendance', 'value' => ['submitted' => true], 'evidence_class' => 'C'],
+            ]);
+            $this->fail('A required control cannot be omitted from an audit submission.');
+        } catch (\InvalidArgumentException $exception) {
+            $this->assertStringContainsString('Every required audit control', $exception->getMessage());
+        }
+
+        $this->assertDatabaseMissing('tagore_operational_audit_responses', ['instance_id' => $instanceId]);
+        $this->assertDatabaseHas('tagore_operational_audit_instances', ['id' => $instanceId, 'status' => 'pending']);
     }
 
     public function test_audit_template_role_must_match_assigned_role(): void
@@ -170,7 +211,7 @@ class TagoreOperationalAuditFoundationTest extends TestCase
             ['key' => 'timetable_coverage', 'evidence_class' => 'B'],
         ]);
         $instanceId = app(OperationalAuditService::class)->generateInstance(
-            $templateId, $institutionId, $teacher->id, 'TEACHER', 'CLASS', 1,
+            $templateId, $institutionId, $teacher->id, 'TEACHER', 'INSTITUTION', $institutionId,
             now()->startOfDay(), now()->endOfDay(), ['title' => 'Revoked assignment test']
         );
         $teacherRoleId = (int) DB::table('tagore_roles')->where('code', 'TEACHER')->value('id');
@@ -215,4 +256,21 @@ class TagoreOperationalAuditFoundationTest extends TestCase
         ]);
     }
 
+
+    public function test_audit_scope_must_match_the_versioned_template_scope(): void
+    {
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
+        $institutionId = (int) DB::table('tagore_institutions')->where('school_id', $owner->school_id)->value('id');
+        $templateId = $this->activeTemplate($institutionId, $owner->id, 'OWNER');
+
+        try {
+            app(OperationalAuditService::class)->generateInstance(
+                $templateId, $institutionId, $owner->id, 'OWNER', 'ROOM', $institutionId,
+                now()->startOfDay(), now()->endOfDay(), ['title' => 'Mismatched scope test']
+            );
+            $this->fail('An instance cannot change the scope type defined by its template version.');
+        } catch (\InvalidArgumentException $exception) {
+            $this->assertStringContainsString('match the versioned template scope', $exception->getMessage());
+        }
+    }
 }

@@ -40,11 +40,35 @@ class OperationalAuditService
         }
 
         $scopeType = strtoupper(trim($scopeType));
+        if ($scopeType !== strtoupper(trim((string) $template->scope_type))) {
+            throw new InvalidArgumentException('The requested audit scope must match the versioned template scope.');
+        }
         if (!in_array($scopeType, ['INSTITUTION', 'DEPARTMENT', 'HOSTEL', 'ROOM', 'CLASS', 'SECTION', 'TRANSPORT', 'VEHICLE'], true)) {
             throw new InvalidArgumentException('Unsupported audit scope type.');
         }
-        if ($scopeType === 'INSTITUTION' && (int) $scopeId !== $institutionId) {
-            throw new InvalidArgumentException('Institution-scoped audits must reference their own institution.');
+        $scopeIsValid = match ($scopeType) {
+            'INSTITUTION' => $scopeId !== null && (int) $scopeId === $institutionId,
+            'HOSTEL' => $scopeId !== null && (int) $scopeId === $institutionId
+                && DB::table('tagore_hostel_rooms')->where('institution_id', $institutionId)->where('status', 'active')->exists(),
+            'DEPARTMENT' => $scopeId !== null && DB::table('tagore_departments')->where('id', $scopeId)->where('institution_id', $institutionId)->where('status', 'active')->exists(),
+            'CLASS' => $scopeId !== null && DB::table('standards_link as sl')
+                ->join('tagore_institutions as ti', 'ti.school_id', '=', 'sl.school_id')
+                ->where('sl.id', $scopeId)
+                ->where('ti.id', $institutionId)
+                ->where('sl.status', 1)
+                ->whereNull('sl.deleted_at')
+                ->exists(),
+            'SECTION' => $scopeId !== null && DB::table('tagore_academic_sections')
+                ->where('id', $scopeId)
+                ->where('institution_id', $institutionId)
+                ->where('status', 'active')
+                ->exists(),            'ROOM' => $scopeId !== null && DB::table('tagore_hostel_rooms')->where('id', $scopeId)->where('institution_id', $institutionId)->where('status', 'active')->exists(),
+            'TRANSPORT' => $scopeId !== null && DB::table('tagore_transport_routes')->where('id', $scopeId)->where('institution_id', $institutionId)->where('status', 'active')->exists(),
+            'VEHICLE' => $scopeId !== null && DB::table('tagore_transport_vehicles')->where('id', $scopeId)->where('institution_id', $institutionId)->where('status', 'active')->exists(),
+            default => true,
+        };
+        if (!$scopeIsValid) {
+            throw new InvalidArgumentException('The requested audit scope must be active and belong to the target institution.');
         }
 
         $templateControls = json_decode((string) $template->controls_json, true, 512, JSON_THROW_ON_ERROR);
@@ -193,6 +217,15 @@ class OperationalAuditService
                     'created_at' => $now,
                     'updated_at' => $now,
                 ]);
+            }
+
+            $requiredControls = $templateControls
+                ->filter(fn ($control) => ($control['required'] ?? true) !== false)
+                ->keys()
+                ->all();
+            $missingControls = array_values(array_diff($requiredControls, array_keys($seenControls)));
+            if ($missingControls !== []) {
+                throw new InvalidArgumentException('Every required audit control must be completed before submission.');
             }
 
             DB::table('tagore_operational_audit_instances')->where('id', $instanceId)->update([

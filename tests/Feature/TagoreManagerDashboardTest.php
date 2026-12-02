@@ -8,6 +8,20 @@ use Tests\TestCase;
 
 class TagoreManagerDashboardTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        DB::beginTransaction();
+    }
+
+    protected function tearDown(): void
+    {
+        if (DB::transactionLevel() > 0) {
+            DB::rollBack();
+        }
+        parent::tearDown();
+    }
+
     public function test_manager_dashboard_shows_action_items_and_department_health(): void
     {
         $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
@@ -233,6 +247,28 @@ class TagoreManagerDashboardTest extends TestCase
         $owner = User::query()->where('email','owner@tagore-demo.local')->firstOrFail();
         $response = $this->actingAs($owner)->get(route('tagore.dashboard'));
         $response->assertOk()->assertSee('Go to work')->assertSee('Fee outstanding')->assertSee('Admissions pipeline');
+    }
+
+    public function test_group_control_centre_is_visible_only_to_owner(): void
+    {
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
+
+        $this->actingAs($owner)->get(route('tagore.dashboard'))
+            ->assertOk()
+            ->assertSee('Group control centre')
+            ->assertSee('Institution portfolio')
+            ->assertSee('Group fee collections')
+            ->assertSee('Platform runtime')
+            ->assertSee('Queue driver')
+            ->assertSee('Operational assurance')
+            ->assertSee('Priority alerts')
+            ->assertSee('Recent operational activity');
+
+        $principal = User::query()->where('email', 'principal@tagore-demo.local')->firstOrFail();
+        $this->actingAs($principal)->get(route('tagore.dashboard'))
+            ->assertOk()
+            ->assertDontSee('Group control centre')
+            ->assertDontSee('Platform runtime');
     }
 
     public function test_mobile_dashboard_api_returns_scoped_erp_payload(): void

@@ -48,6 +48,20 @@ class TagoreCrmTelephonyTest extends TestCase
         $this->assertSame(hash('sha256', $account->credentials['webhook_token']), $account->webhook_token_hash);
     }
 
+    public function test_owner_can_open_cloud_calling_workspace(): void
+    {
+        $owner = $this->owner();
+
+        $this->actingAs($owner)
+            ->get(route('tagore.crm.telephony.index'))
+            ->assertOk()
+            ->assertViewIs('tagore.crm.telephony')
+            ->assertSee('CRM · Cloud calling')
+            ->assertSee('Connect Exotel')
+            ->assertSee('Assign calling agents')
+            ->assertSee('Recent calls');
+    }
+
     public function test_staff_can_click_to_call_and_webhook_updates_the_lead_timeline(): void
     {
         $owner = $this->owner();
@@ -134,6 +148,12 @@ class TagoreCrmTelephonyTest extends TestCase
             'From' => '+919876543210',
         ])->assertOk();
         $this->assertSame(1, DB::table('tagore_crm_tasks')->where('call_id', $missedCallId)->count());
+
+        $this->actingAs($owner)
+            ->get(route('tagore.crm.telephony.index'))
+            ->assertOk()
+            ->assertSee('Cloud Call Acceptance Lead')
+            ->assertSee('QA-CALL-');
     }
 
     public function test_staff_cannot_click_to_call_without_a_registered_agent_number(): void

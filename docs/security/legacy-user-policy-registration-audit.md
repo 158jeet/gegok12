@@ -1,22 +1,22 @@
 # Legacy User Policy Registration Audit
 
-**Status:** Evidence captured; authorization changes intentionally deferred pending complete consumer mapping.
-**Branch:** `security/authentication-recovery-hardening`
+**Status:** 2026-12-01 follow-ups: duplicate User policy mapping removed; legacy User/Admin/Parent policies deny by default; impersonation start/stop and legacy event detail route hardened. Full role/record-scope audit remains open.
+**Branch:** `feature/website-cms-foundation-20261128`
 **Scope:** Laravel Gate policy registration for `App\\Models\\User` and adjacent legacy authorization callbacks.
 
-## Confirmed registration defect
+## Confirmed registration defect (historical finding; remediated 2026-12-01)
 
-`app/Providers/AuthServiceProvider.php` declares three entries for the same associative-array key, `App\\Models\\User`:
+At the time of the original audit, app/Providers/AuthServiceProvider.php declared three entries for the same associative-array key, App\\Models\\User:
 
 1. `AdminPolicy`
 2. `ParentUserPolicy`
 3. `UserPolicy`
 
-PHP arrays cannot retain duplicate keys. The later declarations overwrite earlier declarations before Laravel registers the policy map. In the current file, the effective mapping is therefore `UserPolicy`; the AdminPolicy and ParentUserPolicy entries are not independently registered for the User model.
+PHP arrays cannot retain duplicate keys, so later declarations overwrote earlier declarations before Laravel registered the policy map. The current file now contains exactly one User mapping, to UserPolicy; AdminPolicy and ParentUserPolicy are intentionally unregistered until they target distinct model types.
 
-## Confirmed permissive policy methods
+## Confirmed permissive policy methods (historical finding; remediated 2026-12-01)
 
-The three policy classes currently contain unconditional `true` returns for the following methods:
+At the time of the original audit, the three policy classes contained unconditional `true` returns for the following methods. The 2026-12-01 follow-up below replaces those methods with explicit `false` returns:
 
 | Policy | Methods |
 |---|---|
@@ -24,7 +24,7 @@ The three policy classes currently contain unconditional `true` returns for the 
 | `ParentUserPolicy` | `viewAny`, `view`, `create`, `update` |
 | `UserPolicy` | `viewAny`, `view`, `create`, `update` |
 
-Delete/restore/forceDelete methods in these files currently return no explicit authorization result. These classes do not encode Tagore institution, role, class, family or record ownership boundaries.
+At the time of the original audit, delete/restore/forceDelete methods returned no explicit authorization result. The classes did not encode Tagore institution, role, class, family or record ownership boundaries.
 
 ## Adjacent Gate callback defect
 
@@ -162,4 +162,24 @@ This is a confirmed route/controller authorization and HTTP-method design concer
 5. Ensure stop-impersonation restores the original actor and cannot be invoked to alter another user's session.
 6. Run the complete exact-head CI and browser acceptance workflows.
 
-**Current decision:** no impersonation code or route was changed in this audit-only step. Do not infer that the three legacy middleware groups provide target-record authorization. This finding is added to the outstanding legacy authorization remediation queue; implementation must follow the call-site and compatibility inventory above.
+**Historical decision at the 2026-11-16 audit point:** no impersonation code or route was changed in that audit-only step. The 2026-12-01 source inspection and follow-up below supersede the route/controller observations above.
+
+## Follow-up: impersonation boundary and stop action — 2026-12-01
+
+The current release-candidate branch has already converted all four impersonation-start endpoints to POST. ImpersonateController::resolveImpersonationTarget now requires an active target and permits only a same-school target or a Tagore Owner actor; the Tagore Owner account itself is never impersonated. The school-admin impersonation path also requires the target to be a school-admin account and applies the same Owner/same-school boundary.
+
+The stop action is POST-only at the single named route impersonate.stop. It restores the original actor from the preserved session identity, clears the impersonation state and writes an audit log. Navigation layouts for teacher, student, library, accountant, reception, stock and administration now submit a CSRF-protected POST form to that named route; no GET stop links remain.
+
+Regression coverage in AuthorizationGateRegressionTest verifies cross-school denial before session mutation, Owner-target denial, POST-only start/stop behavior, and restoration to the original Owner dashboard. This is verified coverage for the four inspected impersonation actions, not proof that every legacy account or data endpoint has complete record-level authorization.
+
+## Follow-up: legacy event detail API route — 2026-12-01
+
+The legacy GET /api/events/show/details/{id} route previously referenced a non-existent showdetails action outside authentication middleware. It now targets the existing school-scoped EventsController@show action, requires auth:sanctum, and constrains the ID to a numeric value. A regression test asserts unauthenticated access returns 401 and the route resolves to the scoped controller action.
+
+## Follow-up: duplicate User policy registration — 2026-12-01
+
+A reproducible tracked-tree scan using git grep across app, resources, routes and tests found no authorizeResource hooks, @can/@cannot directives or direct User-model policy authorization call sites. The Gate::allows calls found are named, explicit Gate callbacks such as member, event, homework and post; they do not resolve the UserPolicy mapping. The legacy policy classes therefore had no discovered direct consumers in this branch.
+
+The duplicate User entries have been removed from AuthServiceProvider, leaving one UserPolicy mapping. UserPolicy now has correctly typed, deny-by-default methods for viewAny, view, create, update, delete, restore and forceDelete. The legacy AdminPolicy and ParentUserPolicy classes also deny by default and remain unregistered until they can be mapped to distinct model types. AuthorizationGateRegressionTest verifies every registered UserPolicy ability denies by default while the separate same-school member Gate regression remains intact.
+
+This closes the duplicate/permissive User policy registration defect on the inspected branch. It does not certify every custom Gate callback or legacy controller as fully role-scoped; the member callback still uses same-school scoping and requires further class/family/finance scope review.

@@ -59,7 +59,7 @@ class LegacyStudentMappingController extends Controller
         abort_unless(DB::table('users')->where('id',$data['student_id'])->where('school_id',$schoolId)->where('usergroup_id',6)->exists(),422);
         $key = trim((string)$row->external_student_key);
         abort_unless($key !== '',422);
-        DB::transaction(function() use ($batch,$row,$data,$userId,$key) {
+        DB::transaction(function() use ($batch, $row, $data, $userId, $key, $batchId) {
             DB::table('tagore_legacy_student_mappings')->updateOrInsert(
                 ['institution_id'=>$batch->institution_id,'source_system'=>'legacy_erp','source_key'=>$key],
                 ['student_id'=>$data['student_id'],'created_by'=>$userId,'updated_at'=>now(),'created_at'=>now()]

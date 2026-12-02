@@ -277,7 +277,7 @@ Route::get('/get/state/{id}','Api\UserprofileController@state');
 
 Route::get('/get/city/{id}','Api\UserprofileController@city');
 
-Route::get('/events/show/details/{id}','Api\EventsController@showdetails');
+Route::get('/events/show/details/{id}', 'Api\EventsController@show')->whereNumber('id')->middleware('auth:sanctum');
 
 //Testing Purpose start
 
