@@ -10,6 +10,20 @@ use Tests\TestCase;
 #[Group('e2e')]
 class TagoreRoleAccessMatrixTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        DB::beginTransaction();
+    }
+
+    protected function tearDown(): void
+    {
+        if (DB::transactionLevel() > 0) {
+            DB::rollBack();
+        }
+        parent::tearDown();
+    }
+
     public function test_role_permission_matrix_covers_all_tagore_user_levels(): void
     {
         $expected = [
@@ -41,8 +55,9 @@ class TagoreRoleAccessMatrixTest extends TestCase
                 'has' => ['dashboard.view', 'fee.manage', 'payment.reconcile', 'report.export'],
                 'lacks' => ['fee.edit', 'user.manage'],
             ],
-            'CASHIER' => [
-                'has' => ['dashboard.view', 'student.view', 'fee.view', 'payment.view'],
+
+            'HR' => [
+                'has' => ['dashboard.view', 'attendance.view', 'attendance.manage', 'report.view', 'task.view', 'task.manage'],
                 'lacks' => ['fee.manage', 'fee.edit', 'payment.reconcile', 'payment.refund', 'user.manage', 'scope.manage'],
             ],
             'FEE_EDITOR' => [
@@ -50,7 +65,7 @@ class TagoreRoleAccessMatrixTest extends TestCase
                 'lacks' => ['fee.manage', 'payment.reconcile', 'user.manage'],
             ],
             'CASHIER' => [
-                'has' => ['dashboard.view', 'fee.view', 'fee.collect', 'payment.view', 'admission.manage'],
+                'has' => ['dashboard.view', 'student.view', 'fee.view', 'fee.collect', 'payment.view', 'admission.manage'],
                 'lacks' => ['fee.manage', 'fee.edit', 'payment.reconcile', 'payment.refund', 'user.manage', 'scope.manage'],
             ],
         ];
@@ -83,33 +98,35 @@ class TagoreRoleAccessMatrixTest extends TestCase
         }
     }
 
-    public function test_each_demo_account_has_exactly_one_active_tagore_role(): void
+    public function test_each_demo_account_has_its_expected_active_tagore_role(): void
     {
-        $emails = [
-            'owner@tagore-demo.local',
-            'principal@tagore-demo.local',
-            'coordinator@tagore-demo.local',
-            'teacher@tagore-demo.local',
-            'accounts@tagore-demo.local',
-            'cashier@tagore-demo.local',
-            'fees@tagore-demo.local',
-            'parent@tagore-demo.local',
-            'student@tagore-demo.local',
+        $expected = [
+            'owner@tagore-demo.local' => 'OWNER',
+            'principal@tagore-demo.local' => 'PRINCIPAL',
+            'coordinator@tagore-demo.local' => 'COORDINATOR',
+            'teacher@tagore-demo.local' => 'TEACHER',
+            'accounts@tagore-demo.local' => 'ACCOUNTS',
+            'cashier@tagore-demo.local' => 'CASHIER',
+            'fees@tagore-demo.local' => 'FEE_EDITOR',
+            'parent@tagore-demo.local' => 'PARENT',
+            'student@tagore-demo.local' => 'STUDENT',
         ];
 
-        foreach ($emails as $email) {
+        foreach ($expected as $email => $roleCode) {
             $userId = DB::table('users')->where('email', $email)->whereNull('deleted_at')->value('id');
             $this->assertNotNull($userId, "Missing demo account {$email}.");
 
-            $roles = DB::table('tagore_user_roles')
-                ->where('user_id', $userId)
-                ->where('status', 'active')
-                ->pluck('role_id');
+            $hasExpectedRole = DB::table('tagore_user_roles as ur')
+                ->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+                ->where('ur.user_id', $userId)
+                ->where('ur.status', 'active')
+                ->where('r.status', 'active')
+                ->where('r.code', $roleCode)
+                ->exists();
 
-            $this->assertCount(1, $roles, "{$email} must have exactly one active Tagore role.");
+            $this->assertTrue($hasExpectedRole, "{$email} must have an active {$roleCode} role.");
         }
     }
-
 
     public function test_only_the_explicit_owner_fixture_has_the_owner_role(): void
     {
@@ -122,6 +139,17 @@ class TagoreRoleAccessMatrixTest extends TestCase
             ->pluck('u.email');
 
         $this->assertSame(['owner@tagore-demo.local'], $owners->sort()->values()->all());
+
+        $ownerAssignment = DB::table('tagore_user_roles as ur')
+            ->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+            ->join('users as u', 'u.id', '=', 'ur.user_id')
+            ->where('u.email', 'owner@tagore-demo.local')
+            ->where('r.code', 'OWNER')
+            ->where('ur.status', 'active')
+            ->first(['ur.institution_id']);
+
+        $this->assertNotNull($ownerAssignment);
+        $this->assertNull($ownerAssignment->institution_id, 'The single Owner assignment must be group-wide, not institution-scoped.');
     }
 
     public function test_owner_cannot_assign_the_owner_role_to_another_account(): void
@@ -229,6 +257,105 @@ class TagoreRoleAccessMatrixTest extends TestCase
             'target_user_id' => $principal->id,
             'action' => 'disabled',
         ]);
+    }
+
+    public function test_principal_cannot_apply_finance_plan_for_an_unassigned_institution(): void
+    {
+        $principal = User::query()->where('email', 'principal@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
+        $suffix = bin2hex(random_bytes(5));
+        $schoolId = DB::table('schools')->insertGetId([
+            'name' => 'Finance Scope QA School '.$suffix,
+            'email' => 'finance-scope-'.$suffix.'@tagore-demo.local',
+            'status' => 'active',
+            'slug' => 'finance-scope-'.$suffix,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $groupId = (int) DB::table('tagore_groups')->where('code', 'TAGORE')->value('id');
+        $institutionId = DB::table('tagore_institutions')->insertGetId([
+            'tagore_group_id' => $groupId,
+            'school_id' => $schoolId,
+            'code' => 'FINANCE-QA-'.strtoupper($suffix),
+            'display_name' => 'Finance Scope QA Institution',
+            'type' => 'school',
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $student = User::factory()->create([
+            'school_id' => $schoolId,
+            'usergroup_id' => 6,
+            'name' => 'Finance Scope QA Student',
+            'email' => 'finance-student-'.$suffix.'@tagore-demo.local',
+        ]);
+        $planId = DB::table('tagore_fee_finance_plans')->insertGetId([
+            'institution_id' => $institutionId,
+            'name' => 'Finance Scope QA Plan',
+            'amount' => 50000,
+            'tenure_months' => 12,
+            'interest_rate' => 0,
+            'processing_fee' => 0,
+            'provider' => 'Synthetic QA',
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($principal)->postJson(route('tagore.platform.finance.apply'), [
+            'plan_id' => $planId,
+            'student_id' => $student->id,
+        ])->assertForbidden();
+
+        $this->assertDatabaseMissing('tagore_fee_finance_applications', [
+            'plan_id' => $planId,
+            'student_id' => $student->id,
+        ]);
+    }
+
+    public function test_hostel_and_transport_roles_have_only_their_assigned_operations_access(): void
+    {
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
+        $institutionId = (int) DB::table('tagore_institutions')->where('school_id', $owner->school_id)->value('id');
+        $suffix = bin2hex(random_bytes(5));
+
+        $assign = function (string $name, string $roleCode) use ($owner, $institutionId, $suffix): User {
+            $user = User::factory()->create([
+                'school_id' => $owner->school_id,
+                'usergroup_id' => 5,
+                'name' => $name,
+                'email' => strtolower(str_replace(' ', '-', $name)).'-'.$suffix.'@tagore-demo.local',
+                'status' => 'active',
+            ]);
+            $roleId = DB::table('tagore_roles')->where('code', $roleCode)->value('id');
+            $this->assertNotNull($roleId, 'Expected operational role '.$roleCode.' to be seeded.');
+            DB::table('tagore_user_roles')->insert([
+                'user_id' => $user->id,
+                'role_id' => $roleId,
+                'institution_id' => $institutionId,
+                'status' => 'active',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+            return $user;
+        };
+
+        $hostelManager = $assign('Hostel QA Manager', 'HOSTEL_SUPERINTENDENT');
+        $warden = $assign('Warden QA User', 'WARDEN');
+        $messManager = $assign('Mess QA Manager', 'MESS_INCHARGE');
+        $transportManager = $assign('Transport QA Manager', 'TRANSPORT_INCHARGE');
+
+        $this->actingAs($hostelManager)->get('/tagore/operations?module=hostel')->assertOk();
+        $this->get('/tagore/operations?module=transport')->assertForbidden();
+
+        $this->actingAs($warden)->get('/tagore/operations?module=hostel')->assertOk();
+        $this->get('/tagore/operations?module=inventory')->assertForbidden();
+
+        $this->actingAs($messManager)->get('/tagore/operations?module=inventory')->assertOk();
+        $this->get('/tagore/operations?module=transport')->assertForbidden();
+
+        $this->actingAs($transportManager)->get('/tagore/operations?module=transport')->assertOk();
+        $this->get('/tagore/operations?module=hostel')->assertForbidden();
+        $this->get(route('tagore.transport.index'))->assertOk();
     }
 
     public function test_fee_management_route_matches_the_declared_role_permission_matrix(): void

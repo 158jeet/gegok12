@@ -37,7 +37,7 @@
           }
             .olympiad-consent input[type="checkbox"]{width:18px!important;height:18px!important;min-width:18px!important;min-height:18px!important;max-width:18px!important;flex:0 0 18px!important;padding:0!important;margin:2px 0 0!important;box-shadow:none!important}
         </style>
-        <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500&family=IBM+Plex+Sans:wght@500;600;700&family=Nunito+Sans:ital,wght@0,200;0,300;0,400;0,600;0,700;0,800;0,900;1,200;1,300;1,400;1,600;1,700;1,800;1,900&display=swap" rel="stylesheet">
+        <link href="https://fonts.googleapis.com/css2?family=Exo+2:wght@400;500&family=IBM+Plex+Sans:wght@500;600;700&family=Nunito+Sans:ital,wght@0,200;0,300;0,400;0,600;0,700;0,800;0,900;1,200;1,300;1,400;1,600;1,700;1,800;1,900&display=swap" rel="stylesheet" media="print" onload="this.media='all'">
 
          <script>
         window.User = {!! json_encode(optional(auth()->user())->only('id')) !!}
@@ -63,7 +63,9 @@
     </script>
     <!-- end -->
 
- <livewire:styles>
+        @if(!request()->is('tagore/*'))
+        <livewire:styles>
+        @endif
 
     </head>
     <body class="font-primary antialiased min-h-screen overflow-x-hidden {{ (request()->is('tagore/*') || request()->is('admin/attendance*') || request()->is('teacher/attendance*') || request()->is('admin/feedback*')) ? 'tagore-ui' : '' }} {{ request()->is('tagore/dashboard') ? 'tagore-dashboard' : ((request()->is('tagore/*') || request()->is('admin/attendance*') || request()->is('teacher/attendance*') || request()->is('admin/feedback*')) ? 'tagore-inner' : '') }}">
@@ -83,16 +85,19 @@
 
         <!-- Scripts -->
 
+        @if(!request()->is('tagore/*') || request()->is('tagore/cbt*') || request()->is('tagore/fieldwork*'))
         <script src="{{ mix('js/manifest.js') }}"></script>
         <script src="{{ mix('js/vendor.js') }}"></script>
         <script src="{{ mix('js/app.js') }}"></script>
         <script src="{{ asset('js/custom.js') }}" ></script>
+        @endif
         @stack('scripts')
 
+        @if(!request()->is('tagore/*'))
         <livewire:scripts>
-            <!-- <script src="//cdn.jsdelivr.net/npm/sweetalert2@11"></script> -->
-            <script src="https://unpkg.com/sweetalert/dist/sweetalert.min.js"></script>
-        <script src="{{ asset('vendor/livewire-alert/livewire-alert.js') }}"></script> 
+        <script async src="https://unpkg.com/sweetalert/dist/sweetalert.min.js"></script>
+        <script src="{{ asset('vendor/livewire-alert/livewire-alert.js') }}"></script>
+        @endif
 
         <script>
    window.addEventListener('alert', event => {

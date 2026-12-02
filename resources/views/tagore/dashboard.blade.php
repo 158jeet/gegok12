@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dashboard · Tagore ERP</title><link rel="icon" type="image/webp" href="{{ asset('uploads/tgi-logo.webp') }}"><link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261029-ui10' }}">
+<title>Dashboard · Tagore ERP</title><link rel="icon" type="image/webp" href="{{ asset('uploads/tgi-logo.webp') }}"><link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261201-owner-freshness1' }}">
 </head>
 <body class="tg-app">
 <div class="tg-shell">
@@ -31,14 +31,24 @@
   <a class="tg-side-link active" href="{{ route('tagore.dashboard') }}"><span class="tg-side-icon">⌂</span>Overview</a>
   @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty())
     <a class="tg-side-link" href="{{ route('tagore.examinations.index') }}"><span class="tg-side-icon">▤</span>Examinations</a>
+    @if($roles->contains('OWNER') || $roles->contains('ACCOUNTS') || $roles->intersect(['PRINCIPAL','HR'])->isNotEmpty())
+      <a class="tg-side-link" href="{{ route('tagore.biometric.index') }}"><span class="tg-side-icon">◉</span>Biometric devices</a>
+    @endif
   @endif
   @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR'])->isNotEmpty())
     <a class="tg-side-link" href="{{ route('tagore.students.promotion.index') }}"><span class="tg-side-icon">⇧</span>Student promotion</a>
     <a class="tg-side-link" href="{{ route('tagore.tasks.index') }}"><span class="tg-side-icon">✓</span>Work management</a>
     <a class="tg-side-link" href="{{ route('tagore.staff.leave') }}"><span class="tg-side-icon">◷</span>People & leave</a>
   @endif
-  @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CASHIER'])->isNotEmpty())
+  @if($roles->contains('CASHIER'))
+    <a class="tg-side-link" href="{{ route('tagore.cashier.index') }}"><span class="tg-side-icon">₹</span>Cashier desk</a>
+    <a class="tg-side-link" href="{{ route('tagore.cashier.fees') }}"><span class="tg-side-icon">▤</span>Fee assignments</a>
+  @endif
+  @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CASHIER','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty())
     <a class="tg-side-link" href="{{ route('tagore.admissions.index') }}"><span class="tg-side-icon">↗</span>Admissions</a>
+  @endif
+  @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty())
+    <a class="tg-side-link" href="{{ route('tagore.crm.index') }}"><span class="tg-side-icon">▦</span>CRM & growth</a>
   @endif
   @if($roles->intersect(['OWNER','PRINCIPAL','ACCOUNTS'])->isNotEmpty())
     <a class="tg-side-link" href="{{ route('tagore.fees.manage') }}"><span class="tg-side-icon">₹</span>Fee management</a>
@@ -57,7 +67,7 @@
     <a class="tg-side-link" href="{{ route('tagore.admin') }}"><span class="tg-side-icon">⚙</span>Administration</a>
     <a class="tg-side-link" href="{{ route('tagore.academic.structure') }}"><span class="tg-side-icon">▦</span>Academic setup</a>
   @endif
-  @if($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','COORDINATOR','ACCOUNTS','HR','TRANSPORT','HOSTEL','TEACHER'])->isNotEmpty())
+  @if($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','COORDINATOR','ACCOUNTS','HR','TRANSPORT','TRANSPORT_INCHARGE','HOSTEL','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE','TEACHER'])->isNotEmpty())
   <div class="tg-side-label">Platform</div>
   @if($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','COORDINATOR'])->isNotEmpty())
     <a class="tg-side-link" href="{{ route('tagore.communication.index') }}"><span class="tg-side-icon">✉</span>Communication</a>
@@ -65,7 +75,13 @@
   @if($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','COORDINATOR','ACCOUNTS'])->isNotEmpty())
     <a class="tg-side-link" href="{{ route('tagore.reports.index') }}"><span class="tg-side-icon">▥</span>Reports</a>
   @endif
-  @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','ACCOUNTS','HR','TRANSPORT','HOSTEL','TEACHER'])->isNotEmpty())
+  @if($roles->intersect(['OWNER','ACCOUNTS'])->isNotEmpty())
+    <a class="tg-side-link" href="{{ route('tagore.reports.usage') }}"><span class="tg-side-icon">◷</span>Usage analytics</a>
+  @endif
+  @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','ACCOUNTS','HR','TEACHER','CASHIER','TRANSPORT','TRANSPORT_INCHARGE','HOSTEL','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE'])->isNotEmpty())
+    <a class="tg-side-link" href="{{ route('tagore.support.index') }}"><span class="tg-side-icon">?</span>Support desk</a>
+  @endif
+  @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','ACCOUNTS','HR','TRANSPORT','TRANSPORT_INCHARGE','HOSTEL','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE','TEACHER'])->isNotEmpty())
     <a class="tg-side-link" href="{{ route('tagore.operations.index') }}"><span class="tg-side-icon">⋮</span>All operations</a>
   @endif
   @endif
@@ -76,7 +92,10 @@
     <h1>{{ $greeting }}, {{ auth()->user()->name ?? 'there' }}.</h1>
     <p>{{ $roleLabel ?: 'Tagore ERP user' }} · @if($roles->contains('PARENT'))Your family, fees and school updates in one place.@elseif($roles->contains('STUDENT'))Your learning, attendance and school updates in one place.@else Your school operations, people, academics and finance in one workspace.@endif</p>
     <div class="tg-hero-actions">
-      @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CASHIER'])->isNotEmpty())
+      @if($roles->contains('CASHIER'))
+        <a class="tg-btn primary" href="{{ route('tagore.cashier.index') }}">Open cashier desk</a>
+      @endif
+      @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CASHIER','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty())
         <a class="tg-btn primary" href="{{ route('tagore.admissions.create') }}">＋ New admission</a>
       @endif
       @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR'])->isNotEmpty())
@@ -90,6 +109,9 @@
       @endif
       @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty() || $roles->contains('PARENT'))
         <a class="tg-btn" href="{{ route('tagore.diary.index') }}">Daily diary</a>
+      @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty())
+        <a class="tg-btn" href="{{ route('tagore.fieldwork.studio') }}">Admissions fieldwork</a>
+      @endif
       @endif
     </div>
   </section>
@@ -111,6 +133,129 @@
   @else
   <section class="tg-card" style="padding:20px;margin-bottom:18px">
     <div class="tg-section-head"><div><h2>Your student workspace</h2><p>Your account is signed in. Use the student portal for classes, assignments, homework and results.</p></div><a class="tg-btn primary" href="{{ url('/student/dashboard') }}">Open student portal →</a><a class="tg-btn" href="{{ route('tagore.results.student', auth()->id()) }}">My published results</a></div>
+  </section>
+  @endif
+
+  @if($roles->contains('OWNER') && $ownerConsole)
+  <section class="tg-section" aria-label="Platform Owner command centre">
+    <div class="tg-section-head">
+      <div><span class="tg-eyebrow">Platform Owner · Group-wide</span><h2>Group control centre</h2><p>One view of every active institution, consolidated collections and platform operations.</p></div>
+      <div class="tg-actions">
+        <a class="tg-btn primary" href="{{ route('tagore.admin') }}">Institutions & access</a>
+        <a class="tg-btn" href="{{ route('tagore.reports.index') }}">Group reports</a>
+        <a class="tg-btn" href="{{ route('tagore.reports.usage') }}">Usage analytics</a>
+      </div>
+    </div>
+    <div class="tg-grid" aria-label="Group finance and portfolio summary">
+      <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Group fee collections</span><span class="tg-kpi-icon">₹</span></div><div class="tg-kpi-value">₹{{ number_format($erp['fee_collected'],0) }}</div><div class="tg-kpi-meta">Recorded payments across active institutions<br><a class="tg-kpi-link" href="{{ url('/tagore/accounts/fees/manage') }}">Open fee ledger →</a></div></div>
+      <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Outstanding fees</span><span class="tg-kpi-icon">◷</span></div><div class="tg-kpi-value">₹{{ number_format($erp['fee_outstanding'],0) }}</div><div class="tg-kpi-meta">Pending, partial and overdue balances<br><a class="tg-kpi-link" href="{{ url('/tagore/accounts/fees/manage') }}">Review dues →</a></div></div>
+      <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Collection rate</span><span class="tg-kpi-icon">↗</span></div><div class="tg-kpi-value">{{ $ownerConsole['collection_rate'] }}%</div><div class="tg-kpi-meta">Collected ÷ collected plus outstanding<br><a class="tg-kpi-link" href="{{ route('tagore.reports.index') }}">Open group reports →</a></div></div>
+      <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Active institutions</span><span class="tg-kpi-icon">⌂</span></div><div class="tg-kpi-value">{{ $ownerConsole['institutions']->count() }}</div><div class="tg-kpi-meta">{{ number_format($erp['students']) }} students · {{ number_format($erp['staff']) }} staff<br><a class="tg-kpi-link" href="{{ route('tagore.admin') }}">Manage institutions →</a></div></div>
+    </div>
+    <div class="tg-card" style="padding:18px;margin-top:14px" aria-label="Group data freshness">
+      <div class="tg-section-head"><div><h3>Data source freshness</h3><p>Latest persisted update per source. Missing rows are shown as unavailable, not healthy.</p></div><span class="tg-list-meta">Checked {{ now()->format('d M Y, H:i') }}</span></div>
+      <div class="tg-list">
+        @foreach(['institutions' => 'Institution registry', 'students' => 'Student records', 'staff' => 'Staff assignments', 'fees' => 'Fee obligations', 'admissions' => 'Admissions leads', 'tasks' => 'Operational tasks', 'audits' => 'Audit instances', 'alerts' => 'Operational alerts', 'communications' => 'Communication deliveries', 'login_events' => 'User sign-in events'] as $source => $label)
+          <div class="tg-list-item"><div><div class="tg-list-title">{{ $label }}</div><div class="tg-list-meta">Latest persisted update</div></div><span class="tg-list-meta">{{ $ownerConsole['freshness'][$source] ? \Carbon\Carbon::parse($ownerConsole['freshness'][$source])->format('d M Y, H:i') : 'No source data' }}</span></div>
+        @endforeach
+      </div>
+    </div>    <div class="tg-two">
+      <div class="tg-card" style="padding:18px">
+        <div class="tg-section-head"><div><h3>Institution portfolio</h3><p>Live operating signals by school and institution</p></div><span class="tg-status success">Group view</span></div>
+        <div class="tg-module-grid">
+          @forelse($ownerConsole['institutions'] as $unit)
+            <article class="tg-module">
+              <b>{{ $unit->display_name }}</b>
+              <span>{{ $unit->school_name }} · Active</span>
+              <div class="tg-three">
+                <div><div class="tg-kpi-label">Students</div><strong>{{ number_format($unit->students) }}</strong></div>
+                <div><div class="tg-kpi-label">Staff</div><strong>{{ number_format($unit->staff) }}</strong></div>
+                <div><div class="tg-kpi-label">Open leads</div><strong>{{ number_format($unit->pending_leads) }}</strong></div>
+              </div>
+              <div class="tg-list-meta">Collected ₹{{ number_format($unit->collected,0) }} · Due ₹{{ number_format($unit->outstanding,0) }} · {{ $unit->active_tasks }} active tasks<br>Audits today {{ $unit->audits_verified }}/{{ $unit->audits_today }} verified · {{ $unit->open_alerts }} open alerts</div>
+            </article>
+          @empty
+            <div class="tg-empty"><strong>No active institutions</strong><span>Activate an institution from Administration to include it in the group view.</span></div>
+          @endforelse
+        </div>
+      </div>
+      <div class="tg-card" style="padding:18px">
+        <div class="tg-section-head"><div><h3>Platform runtime & health</h3><p>Live application probes; host-only services are shown as unverified until connected</p></div><span class="tg-status {{ $ownerConsole['platform_health']['overall_status'] === 'healthy' ? 'success' : ($ownerConsole['platform_health']['overall_status'] === 'critical' ? 'danger' : 'warning') }}">{{ ucfirst($ownerConsole['platform_health']['overall_status']) }}</span></div>
+        <div class="tg-list">
+          @foreach($ownerConsole['platform_health']['checks'] as $check)
+            <div class="tg-list-item">
+              <div><div class="tg-list-title">{{ $check['label'] }}</div><div class="tg-list-meta">{{ $check['detail'] }}</div></div>
+              <span class="tg-status {{ $check['status'] === 'healthy' ? 'success' : ($check['status'] === 'critical' ? 'danger' : 'warning') }}">{{ ucfirst(str_replace('_',' ',$check['status'])) }}</span>
+            </div>
+          @endforeach
+          <div class="tg-list-item"><div><div class="tg-list-title">Environment</div><div class="tg-list-meta">Current application environment</div></div><span class="tg-status">{{ ucfirst($ownerConsole['environment']) }}</span></div>
+          <div class="tg-list-item"><div><div class="tg-list-title">Queue driver</div><div class="tg-list-meta">Background job configuration</div></div><span class="tg-status">{{ $ownerConsole['queue_driver'] }}</span></div>
+          <div class="tg-list-item"><div><div class="tg-list-title">Cache store</div><div class="tg-list-meta">Application cache configuration</div></div><span class="tg-status">{{ $ownerConsole['cache_store'] }}</span></div>
+        </div>
+        <div class="tg-divider"></div>
+        <div class="tg-module-grid">
+          <a class="tg-module" href="{{ route('tagore.platform.index') }}"><b>Platform services</b><span>CMS, integrations, automation and CCTV connector status</span></a>
+          <a class="tg-module" href="{{ route('tagore.website.index') }}"><b>Website CMS</b><span>Build institution pages, preview drafts and publish approved content</span></a>
+          <a class="tg-module" href="{{ route('tagore.crm.index') }}"><b>CRM and calling</b><span>Manage admissions pipeline, follow-ups and telephony workflows</span></a>
+          <a class="tg-module" href="{{ route('tagore.communication.index') }}"><b>Communications</b><span>Coordinate parent, student and staff messaging</span></a>
+          <a class="tg-module" href="{{ route('tagore.support.index') }}"><b>Support desk</b><span>Track tickets, ownership, SLA targets and internal notes</span></a>
+          <a class="tg-module" href="{{ route('tagore.operations.index') }}"><b>Operations hub</b><span>Inventory, transport, hostel, documents and group workflows</span></a>
+          <a class="tg-module" href="{{ route('tagore.performance') }}"><b>Performance monitor</b><span>Inspect application request and runtime performance</span></a>
+          <a class="tg-module" href="{{ route('tagore.biometric.index') }}"><b>Device registry</b><span>Manage institution-scoped biometric device mappings</span></a>
+        </div>
+        <p class="tg-list-meta">Global controls are Owner-only. Principals and institution teams retain their assigned institution scope.</p>
+      </div>
+    </div>
+    <div class="tg-two">
+      <div class="tg-card" style="padding:18px">
+        <div class="tg-section-head"><div><h3>Operational assurance</h3><p>Today's scheduled checks and independent verification</p></div><span class="tg-status {{ $ownerConsole['audit_summary']['failed'] ? 'danger' : ($ownerConsole['audit_summary']['overdue'] ? 'warning' : '') }}">{{ $ownerConsole['audit_summary']['scheduled'] ? 'Daily controls' : 'Not scheduled' }}</span></div>
+        <div class="tg-grid">
+          <div class="tg-kpi"><div class="tg-kpi-label">Scheduled today</div><div class="tg-kpi-value">{{ number_format($ownerConsole['audit_summary']['scheduled']) }}</div></div>
+          <div class="tg-kpi"><div class="tg-kpi-label">Independently verified</div><div class="tg-kpi-value">{{ number_format($ownerConsole['audit_summary']['verified']) }}</div></div>
+          <div class="tg-kpi"><div class="tg-kpi-label">Awaiting review / submission</div><div class="tg-kpi-value">{{ number_format($ownerConsole['audit_summary']['awaiting']) }}</div></div>
+          <div class="tg-kpi"><div class="tg-kpi-label">Failed / overdue</div><div class="tg-kpi-value">{{ number_format($ownerConsole['audit_summary']['failed'] + $ownerConsole['audit_summary']['overdue']) }}</div></div>
+        </div>
+        @if(!$ownerConsole['audit_summary']['scheduled'])
+          <p class="tg-list-meta">No audit instances are scheduled for today. An empty schedule is not a verified healthy result.</p>
+        @endif
+      </div>
+      <div class="tg-card" style="padding:18px">
+        <div class="tg-section-head"><div><h3>Priority alerts</h3><p>Open high-severity operational exceptions</p></div><span class="tg-status {{ $ownerConsole['critical_alerts'] ? 'danger' : ($ownerConsole['open_alerts'] ? 'warning' : '') }}">{{ $ownerConsole['critical_alerts'] }} critical · {{ $ownerConsole['open_alerts'] }} open</span></div>
+        <div class="tg-list">
+          @forelse($ownerConsole['priority_alerts'] as $alert)
+            <div class="tg-list-item">
+              <div><div class="tg-list-title">{{ $alert->title }}</div><div class="tg-list-meta">{{ $alert->institution ?: 'Group-wide' }} · {{ $alert->assignee ?: 'Unassigned' }} · {{ $alert->status }}</div></div>
+              <span class="tg-status {{ $alert->severity === 'critical' ? 'danger' : 'warning' }}">{{ ucfirst($alert->severity) }}</span>
+            </div>
+          @empty
+            <div class="tg-empty"><strong>No open high or critical alerts recorded</strong><span>This reflects the alert register only; routine controls and data freshness still require review.</span></div>
+          @endforelse
+        </div>
+      </div>
+    </div>
+        <div class="tg-card" style="padding:18px;margin-top:14px">
+      <div class="tg-section-head"><div><h3>Messaging budget alerts</h3><p>Institution monthly spend against configured low-balance thresholds</p></div><span class="tg-status {{ $ownerConsole['messaging_budget_alerts']->isNotEmpty() ? 'warning' : '' }}">{{ $ownerConsole['messaging_budget_alerts']->count() }} institutions</span></div>
+      <div class="tg-list">
+        @forelse($ownerConsole['messaging_budget_alerts'] as $budgetAlert)
+          @php $budgetRemaining = (float) $budgetAlert->monthly_budget - (float) $budgetAlert->month_spend; @endphp
+          <div class="tg-list-item"><div><div class="tg-list-title">{{ $budgetAlert->display_name }}</div><div class="tg-list-meta">Spend ₹{{ number_format((float) $budgetAlert->month_spend, 2) }} of ₹{{ number_format((float) $budgetAlert->monthly_budget, 2) }} · threshold ₹{{ number_format((float) $budgetAlert->low_balance_threshold, 2) }}</div></div><span class="tg-status warning">Remaining ₹{{ number_format($budgetRemaining, 2) }}</span></div>
+        @empty
+          <div class="tg-empty"><strong>No messaging budget thresholds breached</strong><span>Configured institution budgets are checked against this month's charged delivery costs.</span></div>
+        @endforelse
+      </div>
+    </div><div class="tg-card" style="padding:18px">
+      <div class="tg-section-head"><div><h3>Recent operational activity</h3><p>Append-only audit events from scheduled assurance workflows</p></div></div>
+      <div class="tg-list">
+        @forelse($ownerConsole['recent_activity'] as $event)
+          <div class="tg-list-item">
+            <div><div class="tg-list-title">{{ ucwords(str_replace('_',' ', $event->event_type)) }}</div><div class="tg-list-meta">{{ $event->institution }} · {{ $event->template_code }} · {{ $event->actor ?: 'System' }}</div></div>
+            <span class="tg-status">{{ \Carbon\Carbon::parse($event->occurred_at)->format('d M, h:i A') }}</span>
+          </div>
+        @empty
+          <div class="tg-empty"><strong>No audit activity recorded yet</strong><span>Activity appears here as scheduled controls are generated, submitted and independently reviewed.</span></div>
+        @endforelse
+      </div>
+    </div>
   </section>
   @endif
 
@@ -183,7 +328,7 @@
       @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty())
       <a class="tg-module" href="{{ route('tagore.examinations.index') }}"><div class="tg-module-icon">▤</div><b>Examinations & results</b><span>Schedules, marks entry, moderation and published results</span></a>
       @endif
-      @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CASHIER'])->isNotEmpty())
+      @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CASHIER','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty())
       <a class="tg-module" href="{{ route('tagore.admissions.index') }}"><div class="tg-module-icon">↗</div><b>Admissions CRM</b><span>{{ $erp['admission_leads'] }} leads · {{ $erp['pending_leads'] }} need follow-up</span></a>
       @endif
       @if($roles->intersect(['OWNER','PRINCIPAL','ACCOUNTS'])->isNotEmpty())
@@ -207,14 +352,22 @@
       <a class="tg-module" href="{{ route('tagore.academic.structure') }}"><div class="tg-module-icon">▦</div><b>Academic setup</b><span>Streams, sections and academic years</span></a>
       @endif
       @if($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','COORDINATOR'])->isNotEmpty())
-      <a class="tg-module" href="{{ route('tagore.communication.index') }}"><div class="tg-module-icon">✉</div><b>Communication</b><span>Announcements, campaigns and parent communication</span></a>
+      <a class="tg-module" href="{{ route('tagore.communication.index') }}"><div class="tg-module-icon">✉</div><b>Communications</b><span>Announcements, campaigns and parent communication</span></a>
       @endif
       @if($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','COORDINATOR','ACCOUNTS'])->isNotEmpty())
       <a class="tg-module" href="{{ route('tagore.reports.index') }}"><div class="tg-module-icon">▥</div><b>Reports & analytics</b><span>Turn operational data into decisions</span></a>
       @endif
-      @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','ACCOUNTS','HR','TRANSPORT','HOSTEL','TEACHER'])->isNotEmpty())
+      @if($roles->intersect(['OWNER','PRINCIPAL'])->isNotEmpty())
+      <a class="tg-module" href="{{ route('tagore.website.index') }}"><b>Website CMS</b><span>Build institution pages, preview drafts and publish approved content</span></a>
+      @endif
+      @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty())
+      <a class="tg-module" href="{{ route('tagore.crm.index') }}"><b>CRM and calling</b><span>Manage admissions pipeline, follow-ups and telephony workflows</span></a>
+      @endif
+
+      @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','ACCOUNTS','HR','TRANSPORT','TRANSPORT_INCHARGE','HOSTEL','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE','TEACHER'])->isNotEmpty())
       <a class="tg-module" href="{{ route('tagore.operations.index') }}"><div class="tg-module-icon">⋮</div><b>All operations</b><span>Transport, inventory, payroll, security, hostel and more</span></a>
       @endif
+
     </div>
   </section>
   @endif
@@ -259,11 +412,11 @@
 <a href="{{ url('/student/dashboard') }}"><b>▦</b>Portal</a>
 @endif
 @if($roles->contains('FEE_EDITOR'))<a href="{{ route('tagore.fees.editor') }}"><b>₹</b>Fee editor</a>@endif
-@if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CASHIER'])->isNotEmpty())<a href="{{ route('tagore.admissions.index') }}"><b>↗</b>Admissions</a>@endif
+@if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CASHIER','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty())<a href="{{ route('tagore.admissions.index') }}"><b>↗</b>Admissions</a>@endif
 @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER','ACCOUNTS'])->isNotEmpty())<a href="{{ route('tagore.tasks.index') }}"><b>✓</b>Tasks</a>@endif
 @if($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','COORDINATOR'])->isNotEmpty())<a href="{{ route('tagore.communication.index') }}"><b>✉</b>Messages</a>@endif
 @if($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','COORDINATOR','ACCOUNTS'])->isNotEmpty())<a href="{{ route('tagore.reports.index') }}"><b>▥</b>Reports</a>@endif
-@if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','ACCOUNTS','HR','TRANSPORT','HOSTEL','TEACHER'])->isNotEmpty())<a href="{{ route('tagore.operations.index') }}"><b>⋮</b>Operations</a>@endif
+@if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','ACCOUNTS','HR','TRANSPORT','TRANSPORT_INCHARGE','HOSTEL','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE','TEACHER'])->isNotEmpty())<a href="{{ route('tagore.operations.index') }}"><b>⋮</b>Operations</a>@endif
 </nav>
 </div>
 <script>

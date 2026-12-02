@@ -49,8 +49,13 @@ class ProfileController extends Controller
         }
 
         $user->password = Hash::make($validated['new_password']);
+        $user->remember_token = null;
+        $user->auth_version = (int) ($user->auth_version ?? 1) + 1;
+        $user->tokens()->delete();
         $user->save();
+        $request->session()->put('tagore_auth_version', (int) $user->auth_version);
+        app(\App\Services\Security\AccountSessionRevoker::class)->revoke((int) $user->id, $request->session()->getId());
 
-        return back()->with('password_success', 'Password changed successfully.');
+        return back()->with('password_success', 'Password changed successfully. Other sessions and API tokens were revoked.');
     }
 }

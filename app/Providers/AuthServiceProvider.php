@@ -7,6 +7,7 @@ use Laravel\Airlock\PersonalAccessToken;
 use Illuminate\Support\Facades\Gate;
 use App\Policies\ApiTokenPolicy;
 use App\Models\Plan;
+use App\Services\LegacySchoolScopeService;
 
 class AuthServiceProvider extends ServiceProvider
 {
@@ -18,12 +19,10 @@ class AuthServiceProvider extends ServiceProvider
     protected $policies = [
       'App\Models\AcademicYear'     => 'App\Policies\AcademicYearPolicy',
       'App\Models\ActivityLog'      => 'App\Policies\ActivityLogPolicy',
-      'App\Models\User'             => 'App\Policies\AdminPolicy',
       'App\Models\City'             => 'App\Policies\CityPolicy',
       'App\Models\Query'            => 'App\Policies\ContactPolicy',
       'App\Models\Country'          => 'App\Policies\CountryPolicy',
       'App\Models\ParentProfile'    => 'App\Policies\ParentProfilePolicy',
-      'App\Models\User'             => 'App\Policies\ParentUserPolicy',
       'App\Models\Plan'             => 'App\Policies\PlanPolicy',
       'App\Models\Qualification'    => 'App\Policies\QualificationPolicy',
       'App\Models\School'           => 'App\Policies\SchoolPolicy',
@@ -35,6 +34,7 @@ class AuthServiceProvider extends ServiceProvider
       'App\Models\Subscription'     => 'App\Policies\SubscriptionPolicy',
       'App\Models\TeacherProfile'   => 'App\Policies\TeacherProfilePolicy',
       'App\Models\Usergroup'        => 'App\Policies\UsergroupPolicy',
+      // Legacy AdminPolicy and ParentUserPolicy are intentionally unregistered until mapped to distinct model types.
       'App\Models\User'             => 'App\Policies\UserPolicy',
       'App\Models\Userprofile'      => 'App\Policies\UserprofilePolicy',
       PersonalAccessToken::class    => ApiTokenPolicy::class,
@@ -54,7 +54,7 @@ class AuthServiceProvider extends ServiceProvider
       });
 
       Gate::define('member', function ($user, $member) {
-        return $user->school_id == $member->school_id;
+        return app(LegacySchoolScopeService::class)->canAccessMember($user, $member);
       });
 
       Gate::define('academic', function ($user, $academic) {

@@ -173,6 +173,7 @@
           @endforelse
           </tbody>
         </table>
+        <div class="tg-pagination">{{ $rows->links() }}</div>
         <div id="tg-operations-empty" class="tg-operations-empty">No records match your search. Try another term or clear the status filter.</div>
       </div>
     </section>
@@ -181,9 +182,10 @@
  
 <script>
 (() => {
+  const matchesFilter = target => target instanceof Element &&
+    (target.id === 'tg-operations-search' || target.id === 'tg-operations-status');
+
   const apply = () => {
-    // Resolve the current DOM on every run: creating a record can replace table rows
-    // or controls after this script has initially executed.
     const search = document.getElementById('tg-operations-search');
     const status = document.getElementById('tg-operations-status');
     const rows = Array.from(document.querySelectorAll('tr.tg-operations-record'));
@@ -201,30 +203,28 @@
         .join(' ').normalize('NFKC').replace(/\s+/g, ' ').trim().toLocaleLowerCase();
       const show = (!query || rowText.includes(query)) &&
         (!wantedStatus || row.dataset.status === wantedStatus);
-      row.hidden = !show;
+      if (row.hidden === show) row.hidden = !show;
       if (show) visible += 1;
     });
 
-    count.textContent = visible + ' of ' + rows.length + ' records';
-    if (empty) empty.style.display = rows.length > 0 && visible === 0 ? 'block' : 'none';
+    const summary = visible + ' of ' + rows.length + ' records';
+    if (count.textContent !== summary) count.textContent = summary;
+    if (empty) {
+      const display = rows.length > 0 && visible === 0 ? 'block' : 'none';
+      if (empty.style.display !== display) empty.style.display = display;
+    }
   };
 
-  window.tagoreOperationsFilter = apply;
-  const onSearch = event => {
-    if (event.target?.id === 'tg-operations-search') apply();
-  };
-  const onStatus = event => {
-    if (event.target?.id === 'tg-operations-status') apply();
-  };
-
-  // Delegation survives table/control replacement after create/update actions.
-  document.addEventListener('input', onSearch, true);
-  document.addEventListener('search', onSearch, true);
-  document.addEventListener('keyup', onSearch, true);
+  // Delegated listeners survive DOM replacement without a MutationObserver feedback loop.
+  document.addEventListener('input', event => {
+    if (matchesFilter(event.target)) apply();
+  });
+  document.addEventListener('search', event => {
+    if (matchesFilter(event.target)) apply();
+  });
   document.addEventListener('change', event => {
-    onSearch(event);
-    onStatus(event);
-  }, true);
+    if (matchesFilter(event.target)) apply();
+  });
   document.addEventListener('keydown', event => {
     const search = document.getElementById('tg-operations-search');
     if ((event.ctrlKey || event.metaKey) && event.key === '/') {
@@ -237,6 +237,7 @@
     }
   }, true);
 
+  window.tagoreOperationsFilter = apply;
   apply();
 })();
 </script>

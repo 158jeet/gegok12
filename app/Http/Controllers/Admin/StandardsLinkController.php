@@ -77,13 +77,11 @@ class StandardsLinkController extends Controller
 
         if (count($standards) > 0)
         {
-            $standard = implode(' ,', $standards);
-
             $standardLinks = StandardLink::where([
                 ['school_id', $school_id],
                 ['academic_year_id', $academic_year->id]
             ])
-            ->orderByRaw('FIELD(standard_id,' . $standard . ')')
+            ->orderByRaw(SiteHelper::standardOrderSql($standards))
             ->orderBy('section_id')
             ->get();
         }

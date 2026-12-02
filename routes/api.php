@@ -2,6 +2,8 @@
 
 use App\Http\Controllers\Api\TagoreMobileController;
 
+Route::post('/v1/tagore/crm/telephony/{accountId}/{token}', [\App\Http\Controllers\Tagore\CrmTelephonyController::class, 'webhook'])->whereNumber('accountId')->where('token', '[A-Za-z0-9]+')->middleware('throttle:120,1')->name('tagore.crm.telephony.webhook');
+
 @include('teacherapi.php');
 
 Route::post('/parent/login', 'Api\TokenController@issueToken');
@@ -275,7 +277,7 @@ Route::get('/get/state/{id}','Api\UserprofileController@state');
 
 Route::get('/get/city/{id}','Api\UserprofileController@city');
 
-Route::get('/events/show/details/{id}','Api\EventsController@showdetails');
+Route::get('/events/show/details/{id}', 'Api\EventsController@show')->whereNumber('id')->middleware('auth:sanctum');
 
 //Testing Purpose start
 

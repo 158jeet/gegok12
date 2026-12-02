@@ -5,7 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Tagore Administration</title>
     <style>
-        body{font-family:system-ui,-apple-system,sans-serif;background:#f5f7f9;color:#17202a;margin:0}.wrap{max-width:1200px;margin:auto;padding:24px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px}.card{background:#fff;border:1px solid #e4e8ec;border-radius:14px;padding:20px;box-shadow:0 2px 8px #00000008}.wide{grid-column:1/-1}h1,h2{margin-top:0}label{display:block;font-size:13px;font-weight:600;margin:10px 0 5px}input,select{width:100%;box-sizing:border-box;padding:10px;border:1px solid #ccd3da;border-radius:8px}button{margin-top:12px;padding:10px 15px;border:0;border-radius:8px;background:#17202a;color:white;font-weight:600;cursor:pointer}.msg{padding:12px;background:#eaf7ee;border-radius:8px;margin-bottom:16px}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:10px;border-bottom:1px solid #edf0f2}.muted{color:#68737d;font-size:13px}@media(max-width:650px){.wrap{padding:14px}table{display:block;overflow:auto;white-space:nowrap}}
+        body{font-family:system-ui,-apple-system,sans-serif;background:#f5f7f9;color:#17202a;margin:0}.wrap{max-width:1200px;margin:auto;padding:24px}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:18px}.card{background:#fff;border:1px solid #e4e8ec;border-radius:14px;padding:20px;box-shadow:0 2px 8px #00000008}.wide{grid-column:1/-1}h1,h2{margin-top:0}label{display:block;font-size:13px;font-weight:600;margin:10px 0 5px}input,select,textarea{width:100%;box-sizing:border-box;padding:10px;border:1px solid #ccd3da;border-radius:8px;font:inherit}button{margin-top:12px;padding:10px 15px;border:0;border-radius:8px;background:#17202a;color:white;font-weight:600;cursor:pointer}.msg{padding:12px;background:#eaf7ee;border-radius:8px;margin-bottom:16px}table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:10px;border-bottom:1px solid #edf0f2}.muted{color:#68737d;font-size:13px}@media(max-width:650px){.wrap{padding:14px}table{display:block;overflow:auto;white-space:nowrap}}
+        .permission-role{border:1px solid #e4e8ec;border-radius:10px;padding:14px;margin:12px 0;background:#fbfcfd}.permission-role summary{font-weight:750;cursor:pointer}.permission-group{border:1px solid #e8edf1;border-radius:8px;padding:10px;margin:12px 0}.permission-group legend{font-weight:700;padding:0 6px}.permission-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px}.permission-grid label{display:flex;align-items:flex-start;gap:8px;padding:8px;border:1px solid #edf0f2;border-radius:7px;background:white;font-weight:500}.permission-grid input{width:auto;margin:2px 0 0}.permission-grid small{display:block;color:#68737d;font-size:11px;font-weight:400}.permission-role input[type=text]{max-width:100%}
     </style>
 <link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261029-ui10' }}"></head>
 <body class="tg-app">
@@ -39,10 +40,18 @@
     </tbody></table></div></section>
     <div class="grid">
         <section class="card">
-            <h2>Tagore Group</h2>
-            <strong>{{ $group?->name ?? 'Not configured' }}</strong>
-            <p class="muted">Code: {{ $group?->code ?? '—' }}</p>
-            <p class="muted">The group is the top-level boundary for institutions and future reporting.</p>
+            <h2>Tagore Group profile</h2>
+            <p class="muted">Code: {{ $group?->code ?? '—' }} · Global Owner-managed identity and contact details.</p>
+            <form method="post" action="{{ route('tagore.admin.group.update') }}">
+                @csrf
+                @method('PATCH')
+                <label>Group name</label><input name="name" maxlength="150" required value="{{ old('name', $group?->name) }}">
+                <label>Legal name</label><input name="legal_name" maxlength="190" value="{{ old('legal_name', $group?->legal_name) }}">
+                <label>Group email</label><input type="email" name="email" maxlength="190" value="{{ old('email', $group?->email) }}">
+                <label>Phone</label><input name="phone" maxlength="50" value="{{ old('phone', $group?->phone) }}">
+                <label>Address</label><textarea name="address" rows="3" maxlength="2000">{{ old('address', $group?->address) }}</textarea>
+                <button type="submit">Save group profile</button>
+            </form>
         </section>
 
         <section class="card">
@@ -65,9 +74,27 @@
         </section>
 
         <section class="card wide">
-            <h2>Institutions</h2>
-            <div class="table-responsive"><table><thead><tr><th>Code</th><th>Name</th><th>Type</th><th>GegoK12 school</th><th>Status</th></tr></thead><tbody>
-            @forelse($institutions as $i)<tr><td>{{ $i->code }}</td><td>{{ $i->display_name }}</td><td>{{ $i->type }}</td><td>{{ $i->school_name }}</td><td>{{ $i->status }}</td></tr>@empty<tr><td colspan="5">No institutions configured.</td></tr>@endforelse
+            <h2>Institution portfolio & controls</h2>
+            <p class="muted">Edit institute display details or suspend/reactivate access without deleting student, fee or academic records. At least one institution must remain active.</p>
+            <div class="table-responsive"><table><thead><tr><th>Code</th><th>Institution details</th><th>GegoK12 school</th><th>Save</th></tr></thead><tbody>
+            @forelse($institutionRegistry as $i)
+                <tr>
+                    <td>{{ $i->code }}</td>
+                    <td>
+                        <form id="institution-update-{{ $i->id }}" method="post" action="{{ route('tagore.admin.institutions.update', $i->id) }}">
+                            @csrf
+                            @method('PATCH')
+                            <label>Display name</label><input name="display_name" maxlength="150" required value="{{ $i->display_name }}">
+                            <label>Type</label><input name="type" maxlength="50" value="{{ $i->type }}">
+                            <label>Status</label><select name="status"><option value="active" @selected($i->status === 'active')>Active</option><option value="inactive" @selected($i->status === 'inactive')>Suspended</option></select>
+                        </form>
+                    </td>
+                    <td>{{ $i->school_name }}</td>
+                    <td><button type="submit" form="institution-update-{{ $i->id }}">Save</button></td>
+                </tr>
+            @empty
+                <tr><td colspan="4">No institutions configured.</td></tr>
+            @endforelse
             </tbody></table></div>
         </section>
 
@@ -94,6 +121,55 @@
                 <button>Save role assignment</button>
             </form>
             <p class="muted">Institution assignment is mandatory in practice for non-owner operational roles.</p>
+        </section>
+
+        <section class="card wide">
+            <h2>Roles & permissions</h2>
+            <p class="muted">Create custom staff roles and tune module-level permissions. The global Owner role is locked and always retains full authority.</p>
+            <details class="permission-role">
+                <summary>Create a custom role</summary>
+                <form method="post" action="{{ route('tagore.admin.roles.store') }}">
+                    @csrf
+                    <label>Role name</label><input type="text" name="name" maxlength="100" required placeholder="e.g. Hostel Superintendent">
+                    <label>Role code</label><input type="text" name="code" maxlength="60" required pattern="[A-Za-z][A-Za-z0-9_]*" placeholder="e.g. HOSTEL_SUPERINTENDENT">
+                    <label>Description</label><input type="text" name="description" maxlength="500" placeholder="Responsibilities and access boundary">
+                    @foreach($permissionsByModule as $module => $modulePermissions)
+                        <fieldset class="permission-group">
+                            <legend>{{ ucfirst($module) }}</legend>
+                            <div class="permission-grid">
+                                @foreach($modulePermissions as $permission)
+                                    @if(!in_array($permission->code, ['user.manage', 'scope.manage'], true))
+                                        <label><input type="checkbox" name="permissions[]" value="{{ $permission->id }}"> <span>{{ $permission->action }}<small>{{ $permission->description ?: $permission->code }}</small></span></label>
+                                    @endif
+                                @endforeach
+                            </div>
+                        </fieldset>
+                    @endforeach
+                    <button type="submit">Create custom role</button>
+                </form>
+            </details>
+            @foreach($rolesList->where('code', '!=', 'OWNER') as $role)
+                <details class="permission-role">
+                    <summary>{{ $role->name }} · {{ $role->code }}</summary>
+                    <form method="post" action="{{ route('tagore.admin.roles.permissions', $role->id) }}">
+                        @csrf
+                        @method('PATCH')
+                        @foreach($permissionsByModule as $module => $modulePermissions)
+                            <fieldset class="permission-group">
+                                <legend>{{ ucfirst($module) }}</legend>
+                                <div class="permission-grid">
+                                    @foreach($modulePermissions as $permission)
+                                        @if(!in_array($permission->code, ['user.manage', 'scope.manage'], true))
+                                            <label><input type="checkbox" name="permissions[]" value="{{ $permission->id }}" @checked(in_array((int) $permission->id, $rolePermissionIds[$role->id] ?? [], true))> <span>{{ $permission->action }}<small>{{ $permission->description ?: $permission->code }}</small></span></label>
+                                        @endif
+                                    @endforeach
+                                </div>
+                            </fieldset>
+                        @endforeach
+                        <button type="submit">Save {{ $role->name }} permissions</button>
+                    </form>
+                </details>
+            @endforeach
         </section>
 
         <section class="card">

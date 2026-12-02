@@ -3,6 +3,7 @@
 return [
     'name' => env('TAGORE_APP_NAME', 'TagoreK12'),
     'group_code' => env('TAGORE_GROUP_CODE', 'TAGORE'),
+    'school_ids' => env('TAGORE_SCHOOL_IDS', ''),
     'prototype' => (bool) env('TAGORE_PROTOTYPE', true),
     'payment_gateway' => env('TAGORE_PAYMENT_GATEWAY', null),
     'mail_profiles_json' => env('TAGORE_MAIL_PROFILES_JSON', ''),

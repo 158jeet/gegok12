@@ -22,7 +22,7 @@ Set-Location $Root
 
 if (-not (Test-Path '.env.school')) {
     Copy-Item 'deploy\windows\.env.production.example' '.env.school'
-    Write-Host "Created .env.school. Fill DB_PASSWORD and TAGORE_DB_ROOT_PASSWORD, then run this script again." -ForegroundColor Yellow
+    Write-Host "Created .env.school. Fill DB_PASSWORD, TAGORE_DB_ROOT_PASSWORD, TAGORE_SCHOOL_IDS (first bootstrap), and the TAGORE_OWNER_* values, then run this script again." -ForegroundColor Yellow
     exit 2
 }
 
@@ -97,6 +97,42 @@ Invoke-Compose @('up', '-d', '--build', 'db', 'redis')
 
 Write-Host "[Tagore] Initializing Laravel in an isolated one-off container..." -ForegroundColor Cyan
 Invoke-Compose @('run', '--rm', 'app', 'sh', '-lc', 'test -d /var/www/html/storage/framework/views && test -d /var/www/html/storage/framework/cache/data && test -d /var/www/html/storage/framework/sessions && test -d /var/www/html/bootstrap/cache && echo "[Tagore] Laravel storage paths OK" && php artisan migrate --force && php artisan optimize:clear')
+
+function Get-EnvValue([string]$Name, [string]$Text) {
+    $match = [regex]::Match($Text, "(?m)^$([regex]::Escape($Name))=(.*)$")
+    if (-not $match.Success) { return "" }
+    return $match.Groups[1].Value.Trim().Trim('"').Trim("'")
+}
+
+$tagoreSchoolIds = Get-EnvValue 'TAGORE_SCHOOL_IDS' $envText
+if ($tagoreSchoolIds) {
+    $env:TAGORE_SCHOOL_IDS = $tagoreSchoolIds
+} else {
+    Remove-Item Env:TAGORE_SCHOOL_IDS -ErrorAction SilentlyContinue
+}
+
+Write-Host "[Tagore] Creating the production-safe institution and role registry..." -ForegroundColor Cyan
+Invoke-Compose @('run', '--rm', '-e', 'TAGORE_SCHOOL_IDS', 'app', 'php', 'artisan', 'db:seed', '--class=TagorePrototypeSeeder', '--force')
+
+Write-Host "[Tagore] Installing default daily operational audit templates..." -ForegroundColor Cyan
+Invoke-Compose @('run', '--rm', 'app', 'php', 'artisan', 'db:seed', '--class=TagoreOperationalAuditTemplateSeeder', '--force')
+
+$env:TAGORE_OWNER_EMAIL = Get-EnvValue 'TAGORE_OWNER_EMAIL' $envText
+$env:TAGORE_OWNER_NAME = Get-EnvValue 'TAGORE_OWNER_NAME' $envText
+$env:TAGORE_OWNER_PASSWORD = Get-EnvValue 'TAGORE_OWNER_PASSWORD' $envText
+
+Write-Host "[Tagore] Ensuring exactly one group-wide Owner account..." -ForegroundColor Cyan
+Invoke-Compose @('run', '--rm', '-e', 'TAGORE_OWNER_EMAIL', '-e', 'TAGORE_OWNER_NAME', '-e', 'TAGORE_OWNER_PASSWORD', 'app', 'php', 'artisan', 'tagore:owner:bootstrap')
+
+Remove-Item Env:TAGORE_OWNER_EMAIL -ErrorAction SilentlyContinue
+Remove-Item Env:TAGORE_OWNER_NAME -ErrorAction SilentlyContinue
+Remove-Item Env:TAGORE_OWNER_PASSWORD -ErrorAction SilentlyContinue
+if ($envText -match '(?m)^TAGORE_OWNER_PASSWORD=.+$') {
+    $envText = $envText -replace '(?m)^TAGORE_OWNER_PASSWORD=.*$', 'TAGORE_OWNER_PASSWORD='
+    Set-Content '.env.school' $envText -NoNewline
+    Write-Host "[Tagore] Cleared the one-time Owner bootstrap password from .env.school." -ForegroundColor Cyan
+}
+Remove-Item Env:TAGORE_SCHOOL_IDS -ErrorAction SilentlyContinue
 
 Write-Host "[Tagore] Starting application and queue worker from the same verified image..." -ForegroundColor Cyan
 Invoke-Compose @('up', '-d', 'app', 'worker')

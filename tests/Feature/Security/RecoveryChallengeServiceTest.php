@@ -98,6 +98,38 @@ class RecoveryChallengeServiceTest extends TestCase
         ));
     }
 
+    public function test_final_consumption_requires_the_issuing_ip_address(): void
+    {
+        $user = $this->makeUser();
+        $service = app(RecoveryChallengeService::class);
+        $issued = $service->issue($user, RecoveryChallengeService::API_PASSWORD_RESET, '203.0.113.10');
+
+        $this->assertTrue($service->verify(
+            $user,
+            RecoveryChallengeService::API_PASSWORD_RESET,
+            $issued['code'],
+            '203.0.113.10'
+        ));
+
+        DB::transaction(function () use ($service, $user, $issued) {
+            $this->assertFalse($service->consumeVerified(
+                $user,
+                RecoveryChallengeService::API_PASSWORD_RESET,
+                $issued['code'],
+                '198.51.100.20'
+            ));
+        });
+
+        DB::transaction(function () use ($service, $user, $issued) {
+            $this->assertTrue($service->consumeVerified(
+                $user,
+                RecoveryChallengeService::API_PASSWORD_RESET,
+                $issued['code'],
+                '203.0.113.10'
+            ));
+        });
+    }
+
     public function test_expired_challenge_is_rejected(): void
     {
         $user = $this->makeUser();

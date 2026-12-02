@@ -57,10 +57,11 @@ class ApiPasswordRecoveryTest extends TestCase
         $code = null;
         $this->fakeRecoveryDelivery($code);
 
-        $this->postJson('/api/password/reset', [
-            'mobile_no' => $user->mobile_no,
-            'usergroup' => User::PARENT_USERGROUP_ID,
-        ])->assertOk()->assertJson(['success' => true]);
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.25'])
+            ->postJson('/api/password/reset', [
+                'mobile_no' => $user->mobile_no,
+                'usergroup' => User::PARENT_USERGROUP_ID,
+            ])->assertOk()->assertJson(['success' => true]);
 
         $this->assertNotNull($code);
         $this->assertSame(1, $user->fresh()->tokens()->count(), 'Tokens must not be revoked before OTP proof.');
@@ -72,22 +73,24 @@ class ApiPasswordRecoveryTest extends TestCase
         $this->assertNotSame($code, $challenge->code_hash);
         $this->assertTrue(Hash::check($code, $challenge->code_hash));
 
-        $this->postJson('/api/password/store', [
-            'mobile_no' => $user->mobile_no,
-            'usergroup' => User::PARENT_USERGROUP_ID,
-            'password' => $code,
-        ])->assertOk()->assertJson(['success' => true]);
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.25'])
+            ->postJson('/api/password/store', [
+                'mobile_no' => $user->mobile_no,
+                'usergroup' => User::PARENT_USERGROUP_ID,
+                'password' => $code,
+            ])->assertOk()->assertJson(['success' => true]);
 
         $this->assertSame(1, (int) $user->fresh()->is_reset);
         $this->assertNotNull(DB::table('recovery_challenges')->where('user_id', $user->id)->value('verified_at'));
 
-        $this->postJson('/api/reset/change/password', [
-            'mobile_no' => $user->mobile_no,
-            'usergroup' => User::PARENT_USERGROUP_ID,
-            'oldpassword' => $code,
-            'newpassword' => 'NewSecurePass123',
-            'confirmpassword' => 'NewSecurePass123',
-        ])->assertOk()->assertJson(['success' => true]);
+        $this->withServerVariables(['REMOTE_ADDR' => '198.51.100.25'])
+            ->postJson('/api/reset/change/password', [
+                'mobile_no' => $user->mobile_no,
+                'usergroup' => User::PARENT_USERGROUP_ID,
+                'oldpassword' => $code,
+                'newpassword' => 'NewSecurePass123',
+                'confirmpassword' => 'NewSecurePass123',
+            ])->assertOk()->assertJson(['success' => true]);
 
         $user->refresh();
         $this->assertTrue(Hash::check('NewSecurePass123', $user->password));

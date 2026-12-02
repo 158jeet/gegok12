@@ -3,10 +3,12 @@ function localDateTime(value) {
   const timeZone = process.env.TIMEZONE || 'Asia/Kolkata';
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
-    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
   }).formatToParts(value);
   const fields = Object.fromEntries(parts.map(part => [part.type, part.value]));
-  return `${fields.year}-${fields.month}-${fields.day}T${fields.hour}:${fields.minute}:${fields.second}`;
+  // Playwright's datetime-local fill expects minute precision. The form accepts
+  // minute values even when step=1, so avoid browser-specific seconds parsing.
+  return `${fields.year}-${fields.month}-${fields.day}T${fields.hour}:${fields.minute}`;
 }
 const path = require('path');
 
@@ -153,4 +155,83 @@ test.describe('New ERP acceptance slices', () => {
     await expect(page.getByRole('heading', { name: 'Exam submitted successfully' })).toBeVisible();
     await expect(page.getByText('1.00 / 1.00')).toBeVisible();
   });
+
+  test('Owner can build, edit and reorder institution website sections', async ({ page }) => {
+    const title = 'Website Builder QA ' + Date.now();
+    const slug = 'website-builder-qa-' + String(Date.now()).slice(-9);
+    await signInAs(page, 'owner');
+    const response = await page.goto('/tagore/website', { waitUntil: 'domcontentloaded' });
+    expect(response.status()).toBe(200);
+
+    await expect(page.getByRole('heading', { name: 'Institution media library' })).toBeVisible();
+    await page.locator('#website-site-institution').selectOption({ index: 0 });
+    await page.getByRole('button', { name: 'Create / open website workspace' }).click();
+    await expect(page.getByRole('heading', { name: 'Page editor' })).toBeVisible();
+    await page.locator('select[name="site_id"]').selectOption({ index: 0 });
+    await page.locator('input[name="title"]').fill(title);
+    await page.locator('input[name="slug"]').fill(slug);
+
+    await page.locator('#tg-section-type').selectOption('hero');
+    await page.getByRole('button', { name: 'Add section' }).click();
+    await expect(page.locator('.tg-builder-card')).toHaveCount(1);
+    await page.locator('.tg-builder-card').nth(0).getByLabel('Heading').fill('Admissions at Tagore');
+    await page.locator('.tg-builder-card').nth(0).getByLabel('Introduction').fill('A supportive, future-ready learning environment.');
+
+    await page.locator('#tg-section-type').selectOption('feature');
+    await page.getByRole('button', { name: 'Add section' }).click();
+    await expect(page.locator('.tg-builder-card')).toHaveCount(2);
+    await page.locator('.tg-builder-card').nth(1).getByRole('button', { name: '↑ Move up' }).click();
+    await expect(page.locator('.tg-builder-card').nth(0).locator('.tg-builder-title')).toContainText('Feature');
+    await page.locator('.tg-builder-card').nth(0).getByLabel('Feature heading').fill('Why families choose Tagore');
+    await page.locator('.tg-builder-card').nth(0).getByLabel('Description').fill('Academic excellence, care and practical skills.');
+
+    await page.getByRole('button', { name: 'Save draft' }).click();
+    await expect(page.getByRole('status')).toContainText(/saved/i);
+    await expect(page.getByText(title)).toBeVisible();
+    await expect(page.getByText('/' + slug, { exact: false })).toBeVisible();
+    const pageRow = page.locator('tr').filter({ hasText: title });
+    const [preview] = await Promise.all([page.waitForEvent('popup'), pageRow.getByRole('link', { name: 'Preview' }).click()]);
+    await expect(preview.getByRole('heading', { name: 'Why families choose Tagore' })).toBeVisible();
+    await expect(preview.getByText('Academic excellence, care and practical skills.')).toBeVisible();
+    await preview.close();
+  });
+  test('Owner can open the integrated CRM and cloud calling workspace', async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', error => errors.push(error.message));
+    await signInAs(page, 'owner');
+
+    const crmResponse = await page.goto('/tagore/crm', { waitUntil: 'domcontentloaded' });
+    expect(crmResponse.status()).toBe(200);
+    await expect(page.getByRole('heading', { name: 'CRM Growth Workspace' })).toBeVisible();
+    for (const heading of [
+      'Opportunity pipeline',
+      'Accounts / organisations',
+      'Contacts / decision makers',
+      'Create opportunity',
+      'Create marketing campaign',
+      'Create task / follow-up',
+      'Open customer support case',
+      'Campaign performance',
+      'Task queue',
+    ]) {
+      await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+    }
+
+    await page.getByRole('link', { name: 'Cloud calling' }).click();
+    await expect(page).toHaveURL(/\/tagore\/crm\/telephony/);
+    await expect(page.getByRole('heading', { name: 'CRM · Cloud calling' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Connect Exotel' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Assign calling agents' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Recent calls' })).toBeVisible();
+    expect(errors).toEqual([]);
+  });
+
+  test('student cannot access CRM growth or telephony administration', async ({ page }) => {
+    await signInAs(page, 'student');
+    const crm = await page.goto('/tagore/crm', { waitUntil: 'commit' });
+    expect(crm.status()).toBe(403);
+    const telephony = await page.goto('/tagore/crm/telephony', { waitUntil: 'commit' });
+    expect(telephony.status()).toBe(403);
+  });
+
 });

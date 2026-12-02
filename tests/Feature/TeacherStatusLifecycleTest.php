@@ -11,6 +11,7 @@ use App\Models\User;
 use App\Models\School;
 use App\Models\Userprofile;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 
 /**
  * TeacherStatusLifecycleTest
@@ -42,7 +43,10 @@ class TeacherStatusLifecycleTest extends TestCase
         parent::setUp();
 
         // Create a school
-        $this->school = School::factory()->create();
+        $this->school = School::factory()->create([
+            'name' => 'Teacher Lifecycle ' . Str::uuid(),
+            'slug' => 'teacher-lifecycle-' . Str::uuid(),
+        ]);
 
         // Create a teacher with active status
         $this->teacher = User::factory()

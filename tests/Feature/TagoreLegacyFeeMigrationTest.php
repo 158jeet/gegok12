@@ -41,6 +41,11 @@ class TagoreLegacyFeeMigrationTest extends TestCase
         }
     }
 
+    public function test_manual_student_mapping_transaction_captures_batch_id_for_row_updates(): void
+    {
+        $controller = file_get_contents(base_path('app/Http/Controllers/Tagore/LegacyStudentMappingController.php'));
+        $this->assertStringContainsString('use ($batch, $row, $data, $userId, $key, $batchId)', $controller);
+    }
     public function test_import_routes_use_the_safety_service(): void
     {
         $routes = file_get_contents(base_path('routes/tagore.php'));

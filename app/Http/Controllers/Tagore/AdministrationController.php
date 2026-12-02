@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Tagore;
 
 use App\Http\Controllers\Controller;
 use App\Models\User;
+use App\Services\Tagore\AuditService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -28,11 +29,12 @@ class AdministrationController extends Controller
             ->orderBy('s.name')
             ->get(['s.id', 's.name']);
 
-        $institutions = DB::table('tagore_institutions as i')
+        $institutionRegistry = DB::table('tagore_institutions as i')
             ->join('schools as s', 's.id', '=', 'i.school_id')
-            ->where('i.status', 'active')
+            ->whereNull('i.deleted_at')
             ->orderBy('i.display_name')
             ->get(['i.id', 'i.code', 'i.display_name', 'i.type', 'i.status', 's.id as school_id', 's.name as school_name']);
+        $institutions = $institutionRegistry->where('status', 'active')->values();
 
         $years = DB::table('academic_years as ay')
             ->join('schools as s', 's.id', '=', 'ay.school_id')
@@ -41,6 +43,11 @@ class AdministrationController extends Controller
             ->get(['ay.id', 'ay.school_id', 'ay.name', 'ay.start_date', 'ay.end_date', 'ay.status', 'i.id as institution_id', 'i.display_name as institution']);
 
         $rolesList = DB::table('tagore_roles')->where('status', 'active')->orderBy('name')->get(['id', 'name', 'code', 'description']);
+        $permissions = DB::table('tagore_permissions')->orderBy('module')->orderBy('action')->get(['id', 'module', 'action', 'code', 'description']);
+        $permissionsByModule = $permissions->groupBy('module');
+        $rolePermissionIds = DB::table('tagore_role_permissions')->get(['role_id', 'permission_id'])
+            ->groupBy('role_id')
+            ->map(fn ($items) => $items->pluck('permission_id')->map(fn ($id) => (int) $id)->all());
         $departments = DB::table('tagore_departments as d')->join('tagore_institutions as i','i.id','=','d.institution_id')->where('d.status','active')->where('i.status','active')->orderBy('i.display_name')->orderBy('d.name')->get(['d.id','d.name','d.code','d.institution_id','i.school_id','i.display_name as institution']);
         $staff = DB::table('users as u')->join('schools as s','s.id','=','u.school_id')->whereNull('u.deleted_at')->whereIn('u.school_id',$institutions->pluck('school_id')->all())->orderBy('u.name')->limit(500)->get(['u.id','u.name','u.email','u.school_id','s.name as school_name']);
         $assignments = DB::table('tagore_user_roles as ur')
@@ -50,9 +57,9 @@ class AdministrationController extends Controller
             ->where('ur.status', 'active')
             ->orderBy('u.name')
             ->limit(250)
-            ->get(['ur.id', 'u.id as user_id', 'u.name', 'u.email', 'r.name as role_name', 'r.code as role_code', 'i.display_name as institution']);
+            ->get(['ur.id', 'ur.status as status', 'u.id as user_id', 'u.name', 'u.email', 'r.name as role_name', 'r.code as role_code', 'i.display_name as institution']);
 
-        return view('tagore.administration', compact('group', 'institutions', 'availableSchools', 'years', 'rolesList', 'assignments', 'departments', 'staff'));
+        return view('tagore.administration', compact('group', 'institutions', 'institutionRegistry', 'availableSchools', 'years', 'rolesList', 'permissionsByModule', 'rolePermissionIds', 'assignments', 'departments', 'staff'));
     }
 
     public function storeUser(Request $request)
@@ -87,6 +94,7 @@ class AdministrationController extends Controller
                 'email' => strtolower(trim($data['email'])),
                 'mobile_no' => $data['mobile_no'] ?? null,
                 'password' => Hash::make($password),
+                'auth_version' => 1,
                 'email_verified' => 1,
                 'email_verified_at' => now(),
                 'status' => 'active',
@@ -128,6 +136,7 @@ class AdministrationController extends Controller
             $target->tokens()->delete();
             DB::table('users')->where('id', $userId)->update([
                 'password' => Hash::make($password),
+                'auth_version' => DB::raw('auth_version + 1'),
                 'remember_token' => null,
                 'updated_at' => now(),
             ]);
@@ -139,6 +148,7 @@ class AdministrationController extends Controller
                 'created_at' => now(),
             ]);
         });
+        app(\App\Services\Security\AccountSessionRevoker::class)->revoke($userId);
         return back()->with('issued_credentials', [
             'name' => $user->name,
             'email' => $user->email,
@@ -153,14 +163,24 @@ class AdministrationController extends Controller
         $data=$request->validate(['status'=>['required','in:active,disabled']]);
         abort_if((int)$userId===(int)$request->user()->id,422,'You cannot disable your own account.');
         abort_unless(DB::table('users')->where('id',$userId)->whereNull('deleted_at')->exists(),404);
-        DB::transaction(function () use ($request, $userId, $data) {
+        $changed = DB::transaction(function () use ($request, $userId, $data) {
             $target = User::query()->whereKey($userId)->whereNull('deleted_at')->lockForUpdate()->firstOrFail();
-            if ($data['status'] === 'disabled') {
-                $target->tokens()->delete();
+            $nextStatus = $data['status'] === 'disabled' ? 'inactive' : 'active';
+            $updates = ['status' => $nextStatus, 'updated_at' => now()];
+            if ($target->status !== $nextStatus) {
+                $updates['remember_token'] = null;
+                $updates['auth_version'] = DB::raw('auth_version + 1');
+                if ($nextStatus === 'inactive') {
+                    $target->tokens()->delete();
+                }
             }
-            DB::table('users')->where('id',$userId)->update(['status'=>$data['status']==='disabled'?'inactive':'active','remember_token'=>null,'updated_at'=>now()]);
+            DB::table('users')->where('id', $userId)->update($updates);
             DB::table('tagore_user_admin_audits')->insert(['actor_id'=>$request->user()->id,'target_user_id'=>$userId,'action'=>$data['status']==='active'?'enabled':'disabled','metadata'=>null,'created_at'=>now()]);
+            return $target->status !== $nextStatus;
         });
+        if ($changed) {
+            app(\App\Services\Security\AccountSessionRevoker::class)->revoke($userId);
+            }
         return back()->with('success','User account status updated.');
     }
 
@@ -189,6 +209,87 @@ class AdministrationController extends Controller
             'updated_at' => now(),
         ]);
         return back()->with('success', 'Institution added.');
+    }
+
+    public function updateGroup(Request $request, AuditService $audit)
+    {
+        $this->owner($request);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:150'],
+            'legal_name' => ['nullable', 'string', 'max:190'],
+            'email' => ['nullable', 'email', 'max:190'],
+            'phone' => ['nullable', 'string', 'max:50'],
+            'address' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        $group = DB::table('tagore_groups')->where('code', 'TAGORE')->first();
+        abort_unless($group, 404);
+
+        $old = [
+            'name' => $group->name,
+            'legal_name' => $group->legal_name,
+            'email' => $group->email,
+            'phone' => $group->phone,
+            'address' => $group->address,
+        ];
+        $new = [
+            'name' => trim($data['name']),
+            'legal_name' => $data['legal_name'] ?? null,
+            'email' => $data['email'] ?? null,
+            'phone' => $data['phone'] ?? null,
+            'address' => $data['address'] ?? null,
+        ];
+
+        DB::transaction(function () use ($request, $audit, $group, $old, $new): void {
+            DB::table('tagore_groups')->where('id', $group->id)->update($new + ['updated_at' => now()]);
+            $audit->record($request, 'group.settings.updated', 'TagoreGroup', (int) $group->id, null, $old, $new);
+        });
+
+        return back()->with('success', 'Group profile and contact settings updated.');
+    }
+
+    public function updateInstitution(Request $request, int $institutionId, AuditService $audit)
+    {
+        $this->owner($request);
+        $data = $request->validate([
+            'display_name' => ['required', 'string', 'max:150'],
+            'type' => ['nullable', 'string', 'max:50'],
+            'status' => ['required', 'in:active,inactive'],
+        ]);
+
+        DB::transaction(function () use ($request, $audit, $institutionId, $data): void {
+            $institution = DB::table('tagore_institutions')
+                ->where('id', $institutionId)
+                ->whereNull('deleted_at')
+                ->lockForUpdate()
+                ->first(['id', 'status', 'display_name', 'type']);
+            abort_unless($institution, 404);
+
+            if ($data['status'] === 'inactive' && $institution->status === 'active') {
+                $activeCount = DB::table('tagore_institutions')
+                    ->where('status', 'active')
+                    ->whereNull('deleted_at')
+                    ->lockForUpdate()
+                    ->count();
+                abort_if($activeCount <= 1, 422, 'At least one active institution must remain in the Tagore Group.');
+            }
+
+            $old = [
+                'display_name' => $institution->display_name,
+                'type' => $institution->type,
+                'status' => $institution->status,
+            ];
+            $new = [
+                'display_name' => trim($data['display_name']),
+                'type' => $data['type'] ?? null,
+                'status' => $data['status'],
+            ];
+
+            DB::table('tagore_institutions')->where('id', $institutionId)->update($new + ['updated_at' => now()]);
+            $audit->record($request, 'institution.settings.updated', 'TagoreInstitution', $institutionId, $institutionId, $old, $new);
+        });
+
+        return back()->with('success', 'Institution settings updated. Existing student and finance records were preserved.');
     }
 
     public function storeAcademicYear(Request $request)
@@ -303,6 +404,97 @@ class AdministrationController extends Controller
             ]);
         });
         return back()->with('success', 'Role assignment saved.');
+    }
+
+    public function storeRole(Request $request, AuditService $audit)
+    {
+        $this->owner($request);
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100'],
+            'code' => ['required', 'string', 'max:60', 'regex:/^[A-Za-z][A-Za-z0-9_]*$/'],
+            'description' => ['nullable', 'string', 'max:500'],
+            'permissions' => ['required', 'array', 'min:1'],
+            'permissions.*' => ['required', 'integer', 'distinct', 'exists:tagore_permissions,id'],
+        ]);
+
+        $code = strtoupper(trim($data['code']));
+        abort_if($code === 'OWNER' || DB::table('tagore_roles')->where('code', $code)->exists(), 422,
+            'Role code is reserved or already exists.');
+        $permissionIds = collect($data['permissions'])->map(fn ($id) => (int) $id)->unique()->sort()->values()->all();
+        $this->assertNonOwnerPermissions($permissionIds);
+
+        DB::transaction(function () use ($request, $audit, $data, $code, $permissionIds): void {
+            $roleId = DB::table('tagore_roles')->insertGetId([
+                'name' => trim($data['name']),
+                'code' => $code,
+                'description' => $data['description'] ?? null,
+                'is_system' => false,
+                'status' => 'active',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            DB::table('tagore_role_permissions')->insert(array_map(
+                fn ($permissionId) => ['role_id' => $roleId, 'permission_id' => $permissionId],
+                $permissionIds
+            ));
+
+            $audit->record($request, 'role.created', 'TagoreRole', (int) $roleId, null, null, [
+                'name' => trim($data['name']),
+                'code' => $code,
+                'permission_ids' => $permissionIds,
+            ]);
+        });
+
+        return back()->with('success', 'Custom role created with the selected permissions.');
+    }
+
+    public function updateRolePermissions(Request $request, int $roleId, AuditService $audit)
+    {
+        $this->owner($request);
+        $role = DB::table('tagore_roles')->where('id', $roleId)->where('status', 'active')->first(['id', 'code']);
+        abort_unless($role, 404);
+        abort_if($role->code === 'OWNER', 422, 'The global Owner permissions are protected and cannot be changed.');
+
+        $data = $request->validate([
+            'permissions' => ['required', 'array', 'min:1'],
+            'permissions.*' => ['required', 'integer', 'distinct', 'exists:tagore_permissions,id'],
+        ]);
+        $permissionIds = collect($data['permissions'])->map(fn ($id) => (int) $id)->unique()->sort()->values()->all();
+        $this->assertNonOwnerPermissions($permissionIds);
+
+        DB::transaction(function () use ($request, $audit, $roleId, $permissionIds): void {
+            $oldPermissionIds = DB::table('tagore_role_permissions')
+                ->where('role_id', $roleId)
+                ->orderBy('permission_id')
+                ->pluck('permission_id')
+                ->map(fn ($id) => (int) $id)
+                ->all();
+
+            DB::table('tagore_role_permissions')->where('role_id', $roleId)->delete();
+            DB::table('tagore_role_permissions')->insert(array_map(
+                fn ($permissionId) => ['role_id' => $roleId, 'permission_id' => $permissionId],
+                $permissionIds
+            ));
+
+            $audit->record($request, 'role.permissions.updated', 'TagoreRole', $roleId, null,
+                ['permission_ids' => $oldPermissionIds],
+                ['permission_ids' => $permissionIds]
+            );
+        });
+
+        return back()->with('success', 'Role permissions updated and audited.');
+    }
+
+    private function assertNonOwnerPermissions(array $permissionIds): void
+    {
+        $restrictedPermission = DB::table('tagore_permissions')
+            ->whereIn('code', ['user.manage', 'scope.manage'])
+            ->whereIn('id', $permissionIds)
+            ->exists();
+
+        abort_unless(!$restrictedPermission, 422,
+            'User and scope administration permissions are reserved for the protected Owner account.');
     }
 
     private function owner(Request $request): void

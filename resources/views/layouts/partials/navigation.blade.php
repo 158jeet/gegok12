@@ -101,9 +101,9 @@
                                             </li>
                                             @if(Auth::user()->isImpersonating())
                                             <li class="hover:bg-gray-200">
-                                                <a href="{{url('/teacher/impersonate/stop')}}" class="text-sm  no-underline text-black px-3">
+                                                <form method="POST" action="{{ route('impersonate.stop') }}">@csrf<button type="submit" class="text-sm no-underline text-black flex px-2 py-1 border-0 bg-transparent">
                                                     <span>Stop Impersonating</span>
-                                                </a>
+                                                </button></form>
                                             </li>
                                             @else
                                             <li class="hover:bg-gray-200">

@@ -216,15 +216,24 @@ class SiteHelper
         });
     }
     /**
-     * Get the list of standard links for a school.
+     * Build portable SQL ordering for a list of standard IDs.
+     * IDs are cast to integers before being interpolated.
+     */
+    public static function standardOrderSql(array $standardIds): string
+    {
+        $cases = [];
+        foreach (array_values($standardIds) as $position => $standardId) {
+            $cases[] = 'WHEN ' . (int) $standardId . ' THEN ' . $position;
+        }
+
+        return 'CASE standard_id ' . implode(' ', $cases) . ' ELSE ' . count($cases) . ' END';
+    }
+
+    /**
+     * Fetches standards and sections mapped for the current academic year.
+     * Results are cached per school and ordered by configured standard order.
      *
-     * Fetches standards and sections mapped for the
-     * current academic year and returns them as a
-     * resource collection ordered by standard and section.
-     *
-     * Results are cached per school.
-     *
-     * @param int|string $school_id School identifier
+     * @param int|string $school_id
      * @return \Illuminate\Support\Collection|null
      */
     public static function getStandardLinkList($school_id)
@@ -234,8 +243,7 @@ class SiteHelper
         return Cache::remember($standardLinkCacheKey, env('CACHE_TIME'), function () use ($school_id, $academic_year) {
             $standards = Standard::where('school_id', $school_id)->active()->orderBy('order')->pluck('id')->toArray();
             if (count($standards) > 0) {
-                $standard = implode(' ,', $standards);
-                $standardLink = StandardLink::where([['school_id', $school_id], ['academic_year_id', $academic_year->id]])->orderByRaw('FIELD(standard_id,' . $standard . ')')->orderBy('section_id')->groupBy(['standard_id', 'section_id'])->get();
+                $standardLink = StandardLink::where([['school_id', $school_id], ['academic_year_id', $academic_year->id]])->orderByRaw(self::standardOrderSql($standards))->orderBy('section_id')->groupBy(['standard_id', 'section_id'])->get();
                 return StandardLinkResource::collection($standardLink);
             }
         });
