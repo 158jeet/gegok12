@@ -28,6 +28,27 @@ class AuthorizationGateRegressionTest extends TestCase
         $this->assertFalse(Gate::forUser($actor)->allows('member', $otherSchoolMember));
     }
 
+    public function test_parent_member_gate_allows_only_linked_children_in_same_school_including_legacy_null_school_links(): void
+    {
+        $school = School::factory()->create();
+        $parent = User::factory()->for($school)->create(['usergroup_id' => User::PARENT_USERGROUP_ID]);
+        $child = User::factory()->for($school)->create(['usergroup_id' => User::STUDENT_USERGROUP_ID]);
+        $unlinkedStudent = User::factory()->for($school)->create(['usergroup_id' => User::STUDENT_USERGROUP_ID]);
+
+        DB::table('student_parent_links')->insert([
+            'school_id' => null,
+            'parent_id' => $parent->id,
+            'student_id' => $child->id,
+            'status' => true,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $gate = Gate::forUser($parent);
+        $this->assertTrue($gate->allows('member', $child));
+        $this->assertFalse($gate->allows('member', $unlinkedStudent));
+    }
+
     public function test_legacy_user_policy_denies_unscoped_model_abilities_by_default(): void
     {
         $school = School::factory()->create();

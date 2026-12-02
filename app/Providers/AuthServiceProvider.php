@@ -7,6 +7,7 @@ use Laravel\Airlock\PersonalAccessToken;
 use Illuminate\Support\Facades\Gate;
 use App\Policies\ApiTokenPolicy;
 use App\Models\Plan;
+use App\Services\LegacySchoolScopeService;
 
 class AuthServiceProvider extends ServiceProvider
 {
@@ -53,7 +54,7 @@ class AuthServiceProvider extends ServiceProvider
       });
 
       Gate::define('member', function ($user, $member) {
-        return $user->school_id == $member->school_id;
+        return app(LegacySchoolScopeService::class)->canAccessMember($user, $member);
       });
 
       Gate::define('academic', function ($user, $academic) {

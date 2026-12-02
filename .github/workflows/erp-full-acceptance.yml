@@ -2,7 +2,7 @@ name: ERP Full Acceptance Convergence
 
 on:
   push:
-    branches: [main, 'integration/erp-7day', 'release/**', 'dev/server-workspace-2026-10-09']
+    branches: [main, 'integration/erp-7day', 'release/**', 'dev/server-workspace-2026-10-09', 'feature/website-cms-foundation-20261128']
     paths-ignore:
       - 'docs/**'
       - '*.md'
