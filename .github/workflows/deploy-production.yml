@@ -172,8 +172,10 @@ jobs:
             }
             docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml exec -T app php artisan about
             if ($LASTEXITCODE -ne 0) { throw 'Laravel health check failed.' }
-            $status = & curl.exe -k -sS -o NUL -w "%{http_code}" --connect-timeout 10 --max-time 30 https://127.0.0.1/login
-            if ($LASTEXITCODE -ne 0 -or $status -ne '200') { throw "Local HTTPS login smoke test failed: HTTP $status" }
+            # Windows host loopback is not published by this Docker Desktop port-forwarding setup.
+            # Test Nginx's own HTTPS listener here; the separate hosted job checks the public IP.
+            docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml exec -T web sh -lc 'wget -T 10 -qO /dev/null --no-check-certificate https://127.0.0.1/login'
+            if ($LASTEXITCODE -ne 0) { throw 'Nginx container-local HTTPS login smoke test failed.' }
             Write-Host 'Production deployment smoke tests passed.'
           } finally { Pop-Location }
   public-smoke:
