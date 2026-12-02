@@ -9,7 +9,8 @@ return new class extends Migration {
     {
         Schema::create('tagore_login_attempts', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('user_id')->nullable()->constrained('users')->nullOnDelete();
+            $table->unsignedInteger('user_id')->nullable();
+            $table->foreign('user_id')->references('id')->on('users')->nullOnDelete();
             $table->foreignId('institution_id')->nullable()->constrained('tagore_institutions')->nullOnDelete();
             $table->char('identifier_hash', 64)->nullable();
             $table->string('event_type', 20)->default('failed');
