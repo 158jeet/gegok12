@@ -248,5 +248,18 @@
       </tbody></table>
     </div>
   </section>
+
+  <section class="tg-section">
+    <div class="tg-card tg-hostel-table-wrap" style="padding:16px">
+      <div class="tg-section-head"><div><h3>Hostel activity audit</h3><p>Append-only record of who performed each resident, mess, laundry, safety and maintenance action.</p></div></div>
+      <table class="tg-hostel-table"><thead><tr><th>Time</th><th>Actor</th><th>Action</th><th>Record</th><th>Reference</th></tr></thead><tbody>
+      @forelse($events as $event)
+        <tr><td>{{ $event->occurred_at }}</td><td>{{ $event->actor_name }}</td><td>{{ ucwords(strtolower(str_replace('_',' ',$event->event_type))) }}</td><td>{{ ucwords(str_replace('_',' ',$event->subject_type)) }}</td><td>#{{ $event->subject_id }}</td></tr>
+      @empty
+        <tr><td colspan="5" class="tg-hostel-empty">No activity recorded yet. New actions will appear here with actor and timestamp.</td></tr>
+      @endforelse
+      </tbody></table>
+    </div>
+  </section>
 </div></div>
 @endsection
