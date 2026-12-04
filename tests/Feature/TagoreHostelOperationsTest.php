@@ -242,7 +242,21 @@ class TagoreHostelOperationsTest extends TestCase
     public function test_roll_call_is_upserted_and_outpass_requires_independent_approval(): void
     {
         $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
-        $principal = User::query()->where('email', 'principal@tagore-demo.local')->firstOrFail();
+        $warden = User::factory()->create([
+            'school_id' => $owner->school_id,
+            'name' => 'Hostel QA Warden',
+            'email' => 'hostel-warden-' . bin2hex(random_bytes(5)) . '@tagore-demo.local',
+        ]);
+        $wardenRoleId = DB::table('tagore_roles')->where('code', 'WARDEN')->value('id');
+        $this->assertNotNull($wardenRoleId);
+        DB::table('tagore_user_roles')->insert([
+            'user_id' => $warden->id,
+            'role_id' => $wardenRoleId,
+            'institution_id' => DB::table('tagore_institutions')->where('school_id', $owner->school_id)->where('status', 'active')->value('id'),
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
         $institution = DB::table('tagore_institutions')
             ->where('school_id', $owner->school_id)->where('status', 'active')->first();
         $this->assertNotNull($institution);
@@ -307,7 +321,7 @@ class TagoreHostelOperationsTest extends TestCase
             'decision' => 'approved',
         ])->assertStatus(422);
 
-        $this->actingAs($principal)->patch(route('tagore.hostel.outpasses.decision', $outpass->id), [
+        $this->actingAs($warden)->patch(route('tagore.hostel.outpasses.decision', $outpass->id), [
             'decision' => 'approved',
             'decision_notes' => 'Approved by institution principal.',
         ])->assertRedirect();
@@ -315,7 +329,7 @@ class TagoreHostelOperationsTest extends TestCase
         $this->assertDatabaseHas('tagore_hostel_outpasses', [
             'id' => $outpass->id,
             'status' => 'approved',
-            'decided_by' => $principal->id,
+            'decided_by' => $warden->id,
         ]);
         $this->assertDatabaseHas('tagore_hostel_allocations', [
             'id' => $allocationId,
