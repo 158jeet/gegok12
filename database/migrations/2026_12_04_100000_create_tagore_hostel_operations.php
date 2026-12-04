@@ -86,7 +86,7 @@ return new class extends Migration {
             $table->unsignedInteger('recorded_by');
             $table->foreign('recorded_by')->references('id')->on('users')->cascadeOnDelete();
             $table->timestamps();
-            $table->index(['institution_id', 'status', 'collected_at']);
+            $table->index(['institution_id', 'status', 'collected_at'], 'tagore_hostel_laundry_status_idx');
         });
 
         Schema::create('tagore_hostel_incidents', function (Blueprint $table) {
