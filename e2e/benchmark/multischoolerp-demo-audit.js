@@ -1,0 +1,191 @@
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('@playwright/test');
+
+const BASE = new URL(process.env.DEMO_BASE_URL || 'https://demo.multischoolerp.com');
+const ROLES = [
+  { key: 'platform-owner', slug: 'superadmin', label: 'Platform Owner' },
+  { key: 'branch-admin', slug: 'branchadmin', label: 'Branch Admin' },
+  { key: 'school-admin', slug: 'schooladmin', label: 'School Admin' },
+  { key: 'teacher', slug: 'teacher', label: 'Teacher' },
+  { key: 'accountant', slug: 'accountant', label: 'Accountant' },
+  { key: 'parent', slug: 'parent', label: 'Student / Parent' },
+];
+const MAX_PAGES = Math.max(1, Number(process.env.DEMO_AUDIT_MAX_PAGES_PER_ROLE || 30));
+const DELAY = Math.max(0, Number(process.env.DEMO_AUDIT_DELAY_MS || 650));
+const OUT = path.resolve(__dirname, '..', 'benchmark-output');
+const SHOTS = path.join(OUT, 'screenshots');
+fs.mkdirSync(SHOTS, { recursive: true });
+
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const safeName = value => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 65) || 'page';
+
+function safeInternalUrl(href) {
+  try {
+    const u = new URL(href, BASE);
+    if (u.origin !== BASE.origin || !['http:', 'https:'].includes(u.protocol)) return null;
+    if (/\.(?:png|jpe?g|gif|svg|webp|pdf|zip|xlsx?|docx?|mp4|mp3|css|js|woff2?)(?:$|\?)/i.test(u.pathname)) return null;
+    if (/(?:logout|signout|delete|destroy|remove|force-delete|download|export|print|payment|checkout|razorpay|stripe)/i.test(u.pathname)) return null;
+    if (u.pathname === '/' || u.pathname.startsWith('/demo-login/')) return null;
+    u.hash = '';
+    return u;
+  } catch { return null; }
+}
+
+async function inspectPage(page, role, index) {
+  return page.evaluate(({ role, index }) => {
+    const text = el => (el?.innerText || el?.textContent || '').replace(/\s+/g, ' ').trim().slice(0, 500);
+    const labelFor = el => {
+      if (el.labels?.length) return [...el.labels].map(x => text(x)).join(' ');
+      const wrapping = el.closest('label');
+      if (wrapping) return text(wrapping);
+      return el.getAttribute('aria-label') || el.getAttribute('placeholder') || '';
+    };
+    const fields = [...document.querySelectorAll('input,select,textarea')]
+      .filter(el => !['hidden','submit','button','image'].includes((el.type || '').toLowerCase()))
+      .map(el => ({
+        tag: el.tagName.toLowerCase(), type: el.type || null, name: el.name || null,
+        id: el.id || null, label: labelFor(el), placeholder: el.placeholder || null,
+        required: !!el.required, disabled: !!el.disabled,
+        options: el.tagName === 'SELECT' ? [...el.options].slice(0, 40).map(o => ({ label: text(o), value: o.value })) : undefined,
+      }));
+    const links = [...document.querySelectorAll('a[href]')].map(a => ({
+      text: text(a), href: a.href, title: a.title || null,
+      aria: a.getAttribute('aria-label') || null,
+    })).filter(x => x.href);
+    const buttons = [...document.querySelectorAll('button,[role="button"],input[type="submit"]')]
+      .map(el => ({ text: text(el), type: el.type || null, aria: el.getAttribute('aria-label') || null, disabled: !!el.disabled }));
+    const tables = [...document.querySelectorAll('table')].map(table => ({
+      caption: text(table.querySelector('caption')),
+      headers: [...table.querySelectorAll('thead th')].map(text),
+      rows: table.querySelectorAll('tbody tr').length,
+      sample: [...table.querySelectorAll('tbody tr')].slice(0, 3).map(row => text(row)),
+    }));
+    const headings = [...document.querySelectorAll('h1,h2,h3,h4')].map(el => ({ level: el.tagName.toLowerCase(), text: text(el) })).filter(x => x.text);
+    const nav = [...document.querySelectorAll('nav,aside,[role="navigation"]')].map(text).filter(Boolean);
+    const cards = [...document.querySelectorAll('.card,[class*="card"],[class*="stat"],[class*="widget"],[class*="dashboard"]')]
+      .map(el => text(el)).filter(x => x.length > 8).slice(0, 80);
+    return {
+      role, index, url: location.href, title: document.title,
+      viewport: { width: innerWidth, height: innerHeight, documentWidth: document.documentElement.scrollWidth, documentHeight: document.documentElement.scrollHeight },
+      horizontalOverflow: document.documentElement.scrollWidth > innerWidth + 2,
+      headings, nav: nav.slice(0, 15), links, buttons, fields, tables, cards,
+      bodyText: text(document.body).slice(0, 16000),
+      forms: [...document.forms].map(form => ({ action: form.action, method: (form.method || 'get').toUpperCase(), fields: [...form.elements].map(el => ({ name: el.name || null, type: el.type || el.tagName.toLowerCase(), required: !!el.required })).slice(0, 80) })),
+    };
+  }, { role, index });
+}
+
+async function main() {
+  const browser = await chromium.launch({ headless: true });
+  const results = [];
+  try {
+    for (const role of ROLES) {
+      const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, ignoreHTTPSErrors: false });
+      const page = await context.newPage();
+      page.setDefaultNavigationTimeout(25000);
+      const consoleErrors = [];
+      const failedResponses = [];
+      page.on('console', msg => { if (msg.type() === 'error') consoleErrors.push(msg.text().slice(0, 500)); });
+      page.on('pageerror', err => consoleErrors.push(String(err).slice(0, 500)));
+      page.on('response', res => { if (res.status() >= 400) failedResponses.push({ status: res.status(), url: res.url() }); });
+      const queue = [];
+      const visited = new Set();
+      const roleResult = { role: role.label, slug: role.slug, pages: [], errors: [], consoleErrors, failedResponses };
+      try {
+        const entry = new URL('/demo-login/' + role.slug, BASE).href;
+        const response = await page.goto(entry, { waitUntil: 'domcontentloaded' });
+        await page.waitForTimeout(1300);
+        if (response && response.status() >= 400) throw new Error('Quick demo entry returned HTTP ' + response.status());
+        queue.push(page.url());
+        while (queue.length && roleResult.pages.length < MAX_PAGES) {
+          const target = queue.shift();
+          const parsed = new URL(target);
+          const key = parsed.pathname + parsed.search;
+          if (visited.has(key)) continue;
+          visited.add(key);
+          try {
+            const res = await page.goto(target, { waitUntil: 'domcontentloaded', timeout: 25000 });
+            await page.waitForTimeout(DELAY);
+            const record = await inspectPage(page, role.label, roleResult.pages.length + 1);
+            record.httpStatus = res ? res.status() : null;
+            record.screenshot = path.relative(OUT, path.join(SHOTS, role.key + '-' + String(roleResult.pages.length + 1).padStart(2,'0') + '-' + safeName(new URL(page.url()).pathname) + '.png'));
+            await page.screenshot({ path: path.join(OUT, record.screenshot), fullPage: true, animations: 'disabled', timeout: 15000 }).catch(e => roleResult.errors.push('Screenshot: ' + String(e).slice(0,250)));
+            roleResult.pages.push(record);
+            for (const link of record.links) {
+              const u = safeInternalUrl(link.href);
+              if (!u) continue;
+              const linkKey = u.pathname + u.search;
+              if (!visited.has(linkKey) && !queue.some(q => { const x = new URL(q); return x.pathname + x.search === linkKey; })) queue.push(u.href);
+            }
+            if (record.url.includes('/login') && !record.url.includes('/demo-login/')) {
+              roleResult.errors.push('Session returned to login while crawling ' + key);
+            }
+          } catch (error) {
+            roleResult.errors.push(target + ': ' + String(error).slice(0, 500));
+          }
+          await sleep(DELAY);
+        }
+        roleResult.visitedCount = visited.size;
+        roleResult.pagesQueuedButNotVisited = queue.length;
+      } catch (error) {
+        roleResult.errors.push('Role entry failed: ' + String(error).slice(0, 1000));
+      } finally {
+        results.push(roleResult);
+        await context.close();
+      }
+      console.log(role.label + ': inspected ' + roleResult.pages.length + ' pages; errors=' + roleResult.errors.length + '; consoleErrors=' + roleResult.consoleErrors.length);
+    }
+  } finally {
+    await browser.close();
+  }
+
+  const summary = {
+    source: BASE.origin,
+    auditMode: 'read-only GET navigation; no forms submitted; no write actions clicked',
+    generatedAt: new Date().toISOString(),
+    roles: results.map(r => ({
+      role: r.role, entry: '/demo-login/' + r.slug, pagesInspected: r.pages.length,
+      pageTitles: r.pages.map(p => ({ url: p.url, title: p.title, headings: p.headings })),
+      errors: r.errors, consoleErrors: r.consoleErrors.slice(0, 30),
+      failedResponses: r.failedResponses.slice(0, 60),
+      forms: r.pages.flatMap(p => p.forms.map(f => ({ page: p.url, ...f }))),
+      notificationsIndicators: r.pages.flatMap(p => p.links.concat(p.buttons).filter(x => /notification|notice|message|alert|reminder|inbox|announcement|communication/i.test((x.text || '') + ' ' + (x.href || '') + ' ' + (x.aria || ''))).map(x => ({ page: p.url, ...x }))),
+      pages: r.pages,
+    })),
+  };
+  fs.writeFileSync(path.join(OUT, 'audit.json'), JSON.stringify(summary, null, 2));
+  const lines = [
+    '# MultiSchoolERP v3.8 live demo — automated role audit',
+    '',
+    '- Source: ' + BASE.origin,
+    '- Mode: read-only browser navigation; no forms submitted and no write actions clicked.',
+    '- Generated: ' + summary.generatedAt,
+    '- Roles: ' + results.length,
+    '- Total pages inspected: ' + results.reduce((n, r) => n + r.pages.length, 0),
+    '',
+    '## Role coverage',
+    '',
+    '| Role | Pages inspected | Forms | Tables | Overflow pages | Console errors | Audit errors |',
+    '|---|---:|---:|---:|---:|---:|---:|',
+  ];
+  for (const r of results) {
+    const pages = r.pages;
+    lines.push('| ' + r.role + ' | ' + pages.length + ' | ' + pages.reduce((n,p)=>n+p.forms.length,0) + ' | ' + pages.reduce((n,p)=>n+p.tables.length,0) + ' | ' + pages.filter(p=>p.horizontalOverflow).length + ' | ' + r.consoleErrors.length + ' | ' + r.errors.length + ' |');
+  }
+  for (const r of results) {
+    lines.push('', '## ' + r.role, '');
+    if (r.errors.length) lines.push('**Crawl errors:** ' + r.errors.join('; '), '');
+    for (const p of r.pages) {
+      lines.push('### ' + (p.title || p.url), '', '- URL: ' + p.url, '- HTTP: ' + p.httpStatus, '- Screenshot: ' + p.screenshot, '- Headings: ' + p.headings.map(h=>h.text).join(' / '), '- Forms: ' + p.forms.length + '; fields: ' + p.fields.length + '; tables: ' + p.tables.length, '- Horizontal overflow: ' + p.horizontalOverflow, '- Navigation links: ' + p.links.length, '- Actions/buttons: ' + p.buttons.map(b=>b.text).filter(Boolean).slice(0,25).join(' | '), '');
+      if (p.fields.length) lines.push('**Fields:** ' + p.fields.map(f => [f.label || f.name || f.id || f.type, f.required ? '(required)' : ''].filter(Boolean).join(' ')).join('; '), '');
+      if (p.tables.length) lines.push('**Tables:** ' + p.tables.map(t => t.headers.join(', ') + ' (' + t.rows + ' rows)').join('; '), '');
+      if (p.bodyText) lines.push('<details><summary>Visible page text</summary>', '', p.bodyText, '', '</details>', '');
+    }
+  }
+  lines.push('', '## Limitations', '', '- The crawler follows same-origin links only and caps each role at ' + MAX_PAGES + ' pages.', '- It does not submit forms, trigger payment/approval/delete/export actions, or inspect private server databases.', '- Screens and routes hidden behind unexpanded client-side menus may require additional interaction-specific tests.', '- Public demo availability and session behaviour can change; evidence records the observed session only.');
+  fs.writeFileSync(path.join(OUT, 'audit-summary.md'), lines.join('\n'));
+  console.log('Audit complete. Total pages: ' + results.reduce((n, r) => n + r.pages.length, 0));
+}
+
+main().catch(error => { console.error(error); process.exitCode = 1; });
