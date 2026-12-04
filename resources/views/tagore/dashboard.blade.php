@@ -130,6 +130,31 @@
     <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Fee outstanding</span><span class="tg-kpi-icon">₹</span></div><div class="tg-kpi-value">₹{{ number_format($erp['fee_outstanding'],0) }}</div><div class="tg-kpi-meta">Pending, partial & overdue</div></div>
     <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Active work</span><span class="tg-kpi-icon">✓</span></div><div class="tg-kpi-value">{{ number_format($erp['active_tasks']) }}</div><div class="tg-kpi-meta">{{ $erp['pending_leave'] }} leave requests pending</div></div>
   </section>
+  @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty())
+  <section class="tg-section tg-two" aria-label="School attendance performance">
+    <div class="tg-card" style="padding:18px">
+      <div class="tg-section-head"><div><h3>Attendance today</h3><p>Live attendance-register entries for your permitted institution or assigned classes</p></div><span class="tg-status {{ $erp['attendance_rate_today'] === null ? 'warning' : ($erp['attendance_rate_today'] >= 90 ? 'success' : 'warning') }}">{{ $erp['attendance_rate_today'] === null ? 'No records' : $erp['attendance_rate_today'].'%' }}</span></div>
+      @if($erp['attendance_rate_today'] !== null)
+        <div style="display:flex;align-items:baseline;gap:10px;margin:12px 0"><strong style="font-size:34px;letter-spacing:-.04em">{{ number_format($erp['attendance_rate_today'],1) }}%</strong><span class="tg-list-meta">{{ number_format($erp['attendance_present_today']) }} present of {{ number_format($erp['attendance_total_today']) }} session entries</span></div>
+        <div style="height:10px;background:var(--tg-line);border-radius:99px;overflow:hidden"><div style="height:100%;width:{{ min(100,max(0,$erp['attendance_rate_today'])) }}%;background:var(--tg-accent,#2563eb);border-radius:99px"></div></div>
+      @else
+        <div class="tg-empty"><strong>No attendance has been recorded today</strong><span>The metric will populate after teachers or authorised staff submit the attendance register.</span></div>
+      @endif
+    </div>
+    <div class="tg-card" style="padding:18px">
+      <div class="tg-section-head"><div><h3>Attendance trend</h3><p>Daily present-session percentage · last {{ $analyticsDays }} days</p></div><span class="tg-list-meta">Source: attendance register</span></div>
+      <div class="tg-list">
+        @foreach($erp['attendance_trend'] as $day)
+          <div class="tg-list-item" style="gap:12px">
+            <span class="tg-list-meta" style="min-width:78px">{{ \Carbon\Carbon::parse($day->day)->format('D, d M') }}</span>
+            <div style="flex:1;min-width:60px;height:8px;background:var(--tg-line);border-radius:99px;overflow:hidden"><div style="height:100%;width:{{ $day->rate === null ? 0 : min(100,max(0,$day->rate)) }}%;background:var(--tg-accent,#2563eb);border-radius:99px"></div></div>
+            <strong style="min-width:52px;text-align:right;font-size:12px">{{ $day->rate === null ? '—' : number_format($day->rate,1).'%' }}</strong>
+          </div>
+        @endforeach
+      </div>
+    </div>
+  </section>
+  @endif
   @else
   <section class="tg-card" style="padding:20px;margin-bottom:18px">
     <div class="tg-section-head"><div><h2>Your student workspace</h2><p>Your account is signed in. Use the student portal for classes, assignments, homework and results.</p></div><a class="tg-btn primary" href="{{ url('/student/dashboard') }}">Open student portal →</a><a class="tg-btn" href="{{ route('tagore.results.student', auth()->id()) }}">My published results</a></div>
