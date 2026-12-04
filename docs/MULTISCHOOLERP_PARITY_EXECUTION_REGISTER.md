@@ -36,9 +36,10 @@ The main branch currently exposes authenticated routes for:
 - Learning centre, documents, payroll, inventory, transport/GPS, communication, security/visitors/gate passes, support tickets, usage/performance reports.
 - Institution website workspaces, media upload, page drafts/publishing, navigation/footer/theme settings, signed preview and sitemap.
 - Biometric device registry and employee mapping.
+- Dedicated hostel operations workspace in this candidate: room capacity, institution-bound resident allocation, check-out, morning/evening/night roll call, independently approved outpasses, mess menus and meal attendance, laundry tickets, incident handling, maintenance tracking and append-only activity events.
 - Operational audit/alert foundations and generic operations records for payroll, inventory, expense, transport, hostel, alumni, visitor, gate pass, survey, notifications, documents, courses, content, custom reports, social, website, store, fee plans, integrations, automation and creatives.
 
-**Important limitation:** the generic operations controller currently models several areas as field lists and institution-scoped CRUD. This is a useful foundation, but is not equivalent to complete inventory purchasing, hostel resident management, library circulation, asset lifecycle, canteen POS or other transactional workflows.
+**Important limitation:** the generic operations controller still models several areas as field lists and institution-scoped CRUD. The dedicated hostel workspace in this candidate now covers core resident and daily hostel workflows, but does not yet provide parent-facing hostel summaries, hostel-fee ledger automation, mess stock consumption/wastage, vendor procurement for mess, or real device integrations. The generic inventory and asset foundations also require workflow-level acceptance.
 
 ## Parity register
 
@@ -65,7 +66,7 @@ Status vocabulary:
 | Inventory | Vendors, purchase orders, goods receipt, stock movements, reorder | Partial | Verify PO approval, GRN, stock ledger, issue/return, reorder alerts, stock valuation and audit |
 | Assets | Asset register, assignment, depreciation, maintenance, disposal | Partial | Separate fixed assets from consumables; assignment, depreciation schedule, maintenance and disposal approval |
 | Transport | Routes, vehicles, drivers, trips, GPS, boarding | Partial | Verify guardian-facing live location, route attendance, vehicle compliance, breakdown/maintenance and trip event alerts |
-| Hostel | Rooms, capacity, allocation, resident lifecycle, attendance, outpass, mess, laundry | Partial | Replace generic CRUD-only hostel records with capacity-enforced room/bed allocation, check-in/out, roll call, outpass approvals, mess menu/consumption, stock, laundry, incidents, maintenance and hostel fee ledger |
+| Hostel | Rooms, capacity, allocation, resident lifecycle, attendance, outpass, mess, laundry | Partial — dedicated workflow added in this candidate | Capacity-enforced room/bed allocation, same-institution student checks, single active allocation, check-out, three-session roll call, independent outpass approval, mess menu/meal attendance, laundry tickets, incident/maintenance registers and append-only activity events; remaining: parent portal, hostel-fee ledger automation, mess stock consumption/wastage and real acceptance |
 | Campus safety | Visitors, gate passes, approvals, incident evidence | Partial | QR/OTP visitor check-in/out, emergency contact, incident workflow, audit and access controls |
 | Communications | Notice board, push, SMS/email/WhatsApp, delivery analytics | Partial | Real provider adapters, consent/opt-out, retries, delivery receipts, DLT templates and channel-cost reporting |
 | Parent / student apps | Fees, attendance, homework, marks, notices, chat, offline sync | Partial | Build/release and test full parent/teacher/student experiences, multi-child account, offline sync conflict handling and push notification delivery |
@@ -99,7 +100,7 @@ Test each module with synthetic records across at least two institutions:
 - Student: own learning, timetable, homework, exams and results only.
 - Cashier: collection, receipt and due workflows; cannot edit fee masters or approve own exceptions.
 - Fee Editor: controlled adjustments with approval/audit.
-- Warden / Hostel Superintendent / Mess Incharge: assigned hostel/boarding/mess scope.
+- Warden / Hostel Superintendent / Mess Incharge: assigned hostel/boarding/mess scope, outpass approval, roll call, laundry, incident and maintenance responsibilities.
 - Transport Incharge: assigned routes, vehicles, drivers and trip evidence.
 
 ## Delivery gates
