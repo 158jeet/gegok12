@@ -206,11 +206,11 @@ test.describe('Tagore ERP human-style authenticated UI', () => {
     });
     expect(styles.navDisplay).toBe('flex');
     expect(styles.navGap).toBeGreaterThanOrEqual(8);
-    expect(styles.labelColor).toBe('rgb(213, 222, 234)');
-    expect(styles.inputBackground).toBe('rgb(17, 26, 36)');
-    expect(styles.inputColor).toBe('rgb(237, 242, 247)');
-    expect(styles.userBackground).toBe('rgb(26, 34, 45)');
-    expect(styles.userColor).toBe('rgb(237, 242, 247)');
+    expect(styles.labelColor).toBe('rgb(82, 97, 120)');
+    expect(styles.inputBackground).toBe('rgb(255, 255, 255)');
+    expect(styles.inputColor).toBe('rgb(29, 45, 69)');
+    expect(styles.userBackground).toBe('rgb(255, 255, 255)');
+    expect(styles.userColor).toBe('rgb(36, 54, 80)');
   });
 
   test('fee editor has a visible authorized entry point while coordinator fee management stays hidden', async ({ page }) => {
@@ -511,7 +511,7 @@ test.describe('Tagore ERP human-style authenticated UI', () => {
     await expect(page.getByText('Active work', { exact: true })).toHaveCount(0);
   });
 
-  test('mobile dashboard navigation and search match the dark theme and remain usable', async ({ page }) => {
+  test('mobile dashboard navigation and search match the light theme and remain usable', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await authenticate(page, 'parent');
 
@@ -524,9 +524,9 @@ test.describe('Tagore ERP human-style authenticated UI', () => {
 
     const nav = page.locator('.tg-mobile-nav');
     await expect(nav).toBeVisible();
-    await expect(nav).toHaveCSS('background-color', 'rgba(26, 34, 45, 0.97)');
-    await expect(nav.getByRole('link', { name: /Children/ })).toHaveCSS('color', 'rgb(192, 202, 215)');
-    await expect(nav.locator('b').first()).toHaveCSS('color', 'rgb(83, 223, 168)');
+    await expect(nav).toHaveCSS('background-color', 'rgba(255, 255, 255, 0.97)');
+    await expect(nav.getByRole('link', { name: /Children/ })).toHaveCSS('color', 'rgb(83, 97, 118)');
+    await expect(nav.locator('b').first()).toHaveCSS('color', 'rgb(49, 95, 218)');
 
     const dimensions = await page.evaluate(() => ({
       viewport: document.documentElement.clientWidth,

@@ -608,7 +608,7 @@ body.tagore-ui.tagore-inner button[type=submit],
 body.tagore-ui.tagore-inner input[type=submit]{
   background:#315fda!important;border-color:#315fda!important;color:#fff!important
 }
-body.tagore-ui.tagore-inner table,body.tagore-ui.tagore-inner body.tg-app table.table,body.tagore-ui table.table{
+body.tagore-ui.tagore-inner table,body.tagore-ui.tagore-inner table.table{
   background:#fff!important;color:#243650!important;border:1px solid #e5eaf1!important;
   border-radius:12px!important
 }
@@ -791,3 +791,5 @@ body.tagore-ui.tagore-inner .table-responsive,body.tagore-ui.tagore-inner .tg-ta
 body.tg-app .tg-card,body.tg-app .card,body.tg-app .panel,body.tg-app .well,body.tg-app .box{background:#fff!important;color:#243650!important;border:1px solid #e4eaf2!important;border-radius:16px!important;box-shadow:0 5px 22px rgba(24,42,72,.045)!important}
 body.tg-app .tg-card h1,body.tg-app .tg-card h2,body.tg-app .tg-card h3,body.tg-app .tg-card h4,body.tg-app .tg-card strong{color:#1b2b43!important}
 body.tg-app .tg-card p,body.tg-app .tg-card small,body.tg-app .tg-card label,body.tg-app .tg-card .muted{color:#64748b!important}
+
+html body.tg-app,html body.tagore-ui,html body:not(.tagore-ui):not(.tg-app){background:#f4f7fb!important;color:#17243a!important;color-scheme:light!important}

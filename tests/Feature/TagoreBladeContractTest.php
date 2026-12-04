@@ -53,6 +53,7 @@ class TagoreBladeContractTest extends TestCase
         $this->assertStringContainsString("request()->is('tagore/*') ? 'tagore-workspace' : ''", $layout);
         $this->assertStringNotContainsString('tagore-inner-polish.css', $layout);
         $this->assertStringContainsString('--tg-bg:#f4f7fb', $stylesheet);
+        $this->assertStringContainsString('html body.tg-app,html body.tagore-ui', $stylesheet);
         $this->assertStringContainsString('body.tagore-ui.tagore-inner', $stylesheet);
         $this->assertStringContainsString('body.tagore-workspace #app>main>.sidebar', $stylesheet);
         $this->assertStringContainsString('body.tagore-workspace #app>main>.tagore-content', $stylesheet);
