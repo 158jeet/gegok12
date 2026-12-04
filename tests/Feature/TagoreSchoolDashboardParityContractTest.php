@@ -46,6 +46,20 @@ class TagoreSchoolDashboardParityContractTest extends TestCase
             'tagore.transport.index',
             'tagore.operations.index',
             'tagore.hostel.index',
+            'tagore.hostel.rooms.store',
+            'tagore.hostel.allocations.store',
+            'tagore.hostel.allocations.checkout',
+            'tagore.hostel.roll-call.store',
+            'tagore.hostel.outpasses.store',
+            'tagore.hostel.outpasses.decision',
+            'tagore.hostel.mess.menu',
+            'tagore.hostel.mess.attendance',
+            'tagore.hostel.laundry.store',
+            'tagore.hostel.laundry.update',
+            'tagore.hostel.incidents.store',
+            'tagore.hostel.incidents.update',
+            'tagore.hostel.maintenance.store',
+            'tagore.hostel.maintenance.update',
             'tagore.biometric.index',
             'tagore.security.index',
             'tagore.communication.index',
@@ -65,7 +79,7 @@ class TagoreSchoolDashboardParityContractTest extends TestCase
         }
     }
 
-    public function test_hostel_module_link_is_institution_operations_not_a_new_global_admin_surface(): void
+    public function test_hostel_module_link_is_role_scoped_not_a_new_global_admin_surface(): void
     {
         $view = File::get(resource_path('views/tagore/dashboard.blade.php'));
 
