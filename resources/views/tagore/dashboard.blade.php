@@ -487,7 +487,7 @@
           <a class="tg-module" href="{{ route('tagore.transport.index') }}"><b>Transport & GPS</b><span>Vehicles, routes, trips, GPS and student boarding</span></a>
           @endif
           @if($roles->intersect(['OWNER','PRINCIPAL','HOSTEL','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE'])->isNotEmpty())
-          <a class="tg-module" href="{{ route('tagore.operations.index',['module'=>'hostel']) }}"><b>Hostel & boarding</b><span>Hostel, room, bed and resident operations workspace</span></a>
+          <a class="tg-module" href="{{ route('tagore.hostel.index') }}"><b>Hostel & boarding</b><span>Resident lifecycle, roll call, outpasses, mess, laundry and maintenance</span></a>
           @endif
           @if($roles->intersect(['OWNER','PRINCIPAL','HR','ACCOUNTS'])->isNotEmpty())
           <a class="tg-module" href="{{ route('tagore.biometric.index') }}"><b>Biometric devices</b><span>Institution device registry and employee mappings</span></a>
