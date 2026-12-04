@@ -21,8 +21,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          for i in {1..60}; do
-            run_json=$(gh run list --workflow "ERP CI" --branch main --limit 10 --json databaseId,headSha,status,conclusion)
+          # ERP CI includes backend, frontend, Docker and browser acceptance and can
+          # legitimately take longer than the old 10-minute polling window.
+          for i in {1..240}; do
+            run_json=$(gh run list --workflow "ERP CI" --branch main --limit 20 --json databaseId,headSha,status,conclusion)
             current=$(echo "$run_json" | jq -r --arg sha "$GITHUB_SHA" '.[] | select(.headSha == $sha) | @base64' | head -n1 || true)
             if [ -n "$current" ]; then
               run=$(echo "$current" | base64 --decode)
@@ -36,7 +38,7 @@ jobs:
             fi
             sleep 10
           done
-          echo "Timed out waiting for ERP CI for $GITHUB_SHA"
+          echo "Timed out after 40 minutes waiting for ERP CI for $GITHUB_SHA"
           exit 1
       - uses: actions/checkout@v4
         with:
@@ -50,8 +52,6 @@ jobs:
           gradle-version: '8.9'
       - name: Prepare Android client
         env:
-          # The Android API interface declares paths beginning with api/, so use the site root.
-          # Do not ship a test APK pointed at example.invalid or duplicate /api/api paths.
           TAGORE_API_BASE_URL: 'https://59.90.66.12/'
         run: bash scripts/mobile/prepare-tagore-android.sh
       - name: Build APK
