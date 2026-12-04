@@ -68,6 +68,6 @@ class TagoreDashboardAttendanceTest extends TestCase
             ->assertOk()
             ->assertSee('Attendance today')
             ->assertSee('Attendance trend')
-            ->assertSee('attendance-register');
+            ->assertSee('attendance register');
     }
 }
