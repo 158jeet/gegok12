@@ -412,7 +412,7 @@
   </section>
   @endif
 
-  @if(!$roles->contains('STUDENT'))
+  @if(!$roles->contains('STUDENT') && !$roles->contains('PARENT'))
   <section class="tg-section" aria-label="Full school module directory">
     <div class="tg-section-head">
       <div><span class="tg-eyebrow">School workspace · role-scoped</span><h2>All school operations</h2><p>One connected workspace for academics, students, finance, people and campus services. Your active role controls which modules are available.</p></div>
