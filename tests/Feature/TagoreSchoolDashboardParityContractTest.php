@@ -19,6 +19,8 @@ class TagoreSchoolDashboardParityContractTest extends TestCase
         $this->assertStringContainsString('Campus & facilities', $view);
         $this->assertStringContainsString('Communication & digital services', $view);
         $this->assertStringContainsString('Governance & intelligence', $view);
+        $this->assertStringContainsString('Attendance today', $view);
+        $this->assertStringContainsString('Attendance trend', $view);
         $this->assertStringContainsString("\$roles->intersect(", $view);
     }
 
