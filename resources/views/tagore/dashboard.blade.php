@@ -413,6 +413,132 @@
   @endif
 
   @if(!$roles->contains('STUDENT'))
+  <section class="tg-section" aria-label="Full school module directory">
+    <div class="tg-section-head">
+      <div><span class="tg-eyebrow">School workspace · role-scoped</span><h2>All school operations</h2><p>One connected workspace for academics, students, finance, people and campus services. Your active role controls which modules are available.</p></div>
+      <span class="tg-status success">Live module directory</span>
+    </div>
+    <div class="tg-two">
+      <div class="tg-card" style="padding:18px">
+        <div class="tg-section-head"><div><h3>Academics & learning</h3><p>Teaching, assessment and academic delivery</p></div></div>
+        <div class="tg-module-grid">
+          @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty())
+          <a class="tg-module" href="{{ route('tagore.examinations.index') }}"><b>Examinations & results</b><span>Exam setup, marks entry, moderation and published results</span></a>
+          <a class="tg-module" href="{{ route('tagore.cbt.index') }}"><b>Online examinations</b><span>Candidate tests, timed attempts and results</span></a>
+          <a class="tg-module" href="{{ route('tagore.learning.index') }}"><b>Learning centre</b><span>Courses, learning content, enrolment and progress</span></a>
+          <a class="tg-module" href="{{ route('tagore.diary.index') }}"><b>Daily diary</b><span>Class updates and parent-facing school communication</span></a>
+          @endif
+          @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR'])->isNotEmpty())
+          <a class="tg-module" href="{{ route('tagore.students.promotion.index') }}"><b>Student lifecycle</b><span>Academic-year promotion and student progression</span></a>
+          @endif
+          @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty())
+          <a class="tg-module" href="{{ route('tagore.fieldwork.studio') }}"><b>Forms & fieldwork</b><span>Build forms, launch campaigns and review submissions</span></a>
+          @endif
+        </div>
+      </div>
+      <div class="tg-card" style="padding:18px">
+        <div class="tg-section-head"><div><h3>Students, admissions & growth</h3><p>Enquiries through enrolment and family engagement</p></div></div>
+        <div class="tg-module-grid">
+          @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CASHIER','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty())
+          <a class="tg-module" href="{{ route('tagore.admissions.index') }}"><b>Admissions pipeline</b><span>Lead assignment, follow-ups, conversion and family linking</span></a>
+          <a class="tg-module" href="{{ route('tagore.crm.index') }}"><b>CRM & relationships</b><span>Accounts, contacts, opportunities, campaigns and cases</span></a>
+          <a class="tg-module" href="{{ route('tagore.crm.telephony.index') }}"><b>Calling workspace</b><span>Click-to-call, agent setup and call dispositions</span></a>
+          @endif
+          @if($roles->contains('PARENT'))
+          <a class="tg-module" href="{{ route('tagore.parent.dashboard') }}"><b>Family portal</b><span>All linked children, school updates and fee obligations</span></a>
+          @endif
+          @if($roles->contains('STUDENT'))
+          <a class="tg-module" href="{{ url('/student/dashboard') }}"><b>Student portal</b><span>Learning, assignments and published results</span></a>
+          @endif
+        </div>
+      </div>
+      <div class="tg-card" style="padding:18px">
+        <div class="tg-section-head"><div><h3>Finance & workforce</h3><p>Collections, controls, payroll and staff services</p></div></div>
+        <div class="tg-module-grid">
+          @if($roles->intersect(['OWNER','PRINCIPAL','ACCOUNTS'])->isNotEmpty())
+          <a class="tg-module" href="{{ route('tagore.fees.manage') }}"><b>Fee management</b><span>Fee structures, demands, assignments and bulk generation</span></a>
+          <a class="tg-module" href="{{ route('tagore.fees.accounts') }}"><b>Accounts & collection</b><span>Counter payments, receipts, reconciliation and refunds</span></a>
+          <a class="tg-module" href="{{ route('tagore.fees.import') }}"><b>Fee import & migration</b><span>Legacy fee imports, mapping and reconciliation</span></a>
+          @endif
+          @if($roles->contains('CASHIER'))
+          <a class="tg-module" href="{{ route('tagore.cashier.index') }}"><b>Cashier desk</b><span>Daily counter, partial collections and due reminders</span></a>
+          @endif
+          @if($roles->contains('FEE_EDITOR'))
+          <a class="tg-module" href="{{ route('tagore.fees.editor') }}"><b>Fee editor</b><span>Controlled fee adjustments and year closure</span></a>
+          @endif
+          @if($roles->intersect(['OWNER','ACCOUNTS','HR'])->isNotEmpty())
+          <a class="tg-module" href="{{ route('tagore.payroll.index') }}"><b>Payroll & HR finance</b><span>Payroll runs, approvals, payment status and payslips</span></a>
+          @endif
+          @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','HR','TEACHER'])->isNotEmpty())
+          <a class="tg-module" href="{{ route('tagore.staff.self') }}"><b>My staff workspace</b><span>Personal leave and staff actions</span></a>
+          @endif
+          @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR'])->isNotEmpty())
+          <a class="tg-module" href="{{ route('tagore.staff.leave') }}"><b>People & leave approvals</b><span>Review institutional staff requests</span></a>
+          @endif
+        </div>
+      </div>
+      <div class="tg-card" style="padding:18px">
+        <div class="tg-section-head"><div><h3>Campus & facilities</h3><p>Physical operations, safety and infrastructure</p></div></div>
+        <div class="tg-module-grid">
+          @if($roles->intersect(['OWNER','PRINCIPAL','ACCOUNTS','MESS_INCHARGE','HOSTEL_SUPERINTENDENT'])->isNotEmpty())
+          <a class="tg-module" href="{{ route('tagore.inventory.index') }}"><b>Inventory & purchasing</b><span>Vendors, stock, purchase orders, receipts and assets</span></a>
+          @endif
+          @if($roles->intersect(['OWNER','PRINCIPAL','TRANSPORT','TRANSPORT_INCHARGE'])->isNotEmpty())
+          <a class="tg-module" href="{{ route('tagore.transport.index') }}"><b>Transport & GPS</b><span>Vehicles, routes, trips, GPS and student boarding</span></a>
+          @endif
+          @if($roles->intersect(['OWNER','PRINCIPAL','HOSTEL','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE'])->isNotEmpty())
+          <a class="tg-module" href="{{ route('tagore.operations.index',['module'=>'hostel']) }}"><b>Hostel & boarding</b><span>Hostel, room, bed and resident operations workspace</span></a>
+          @endif
+          @if($roles->intersect(['OWNER','PRINCIPAL','HR','ACCOUNTS'])->isNotEmpty())
+          <a class="tg-module" href="{{ route('tagore.biometric.index') }}"><b>Biometric devices</b><span>Institution device registry and employee mappings</span></a>
+          @endif
+          @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','HOSTEL_SUPERINTENDENT','WARDEN'])->isNotEmpty())
+          <a class="tg-module" href="{{ route('tagore.security.index') }}"><b>Campus security</b><span>Visitor records, gate passes and approvals</span></a>
+          @endif
+          @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','ACCOUNTS','HR','TRANSPORT','TRANSPORT_INCHARGE','HOSTEL','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE','TEACHER'])->isNotEmpty())
+          <a class="tg-module" href="{{ route('tagore.operations.index') }}"><b>Operations hub</b><span>Cross-campus workflows and operational records</span></a>
+          @endif
+        </div>
+      </div>
+      <div class="tg-card" style="padding:18px">
+        <div class="tg-section-head"><div><h3>Communication & digital services</h3><p>Keep families, staff and websites connected</p></div></div>
+        <div class="tg-module-grid">
+          @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR'])->isNotEmpty())
+          <a class="tg-module" href="{{ route('tagore.communication.index') }}"><b>Communications</b><span>Campaigns, templates, delivery and messaging budgets</span></a>
+          @endif
+          @if($roles->intersect(['OWNER','PRINCIPAL'])->isNotEmpty())
+          <a class="tg-module" href="{{ route('tagore.website.index') }}"><b>Website CMS</b><span>Institution websites, media, navigation and publishing</span></a>
+          @endif
+          @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER','HR','ACCOUNTS'])->isNotEmpty())
+          <a class="tg-module" href="{{ route('tagore.documents.index') }}"><b>Documents & records</b><span>Institution documents, versions and controlled downloads</span></a>
+          @endif
+          @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','ACCOUNTS'])->isNotEmpty())
+          <a class="tg-module" href="{{ route('tagore.support.index') }}"><b>Support desk</b><span>Tickets, replies and issue ownership</span></a>
+          @endif
+        </div>
+      </div>
+      <div class="tg-card" style="padding:18px">
+        <div class="tg-section-head"><div><h3>Governance & intelligence</h3><p>Visibility, accountability and platform oversight</p></div></div>
+        <div class="tg-module-grid">
+          @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','ACCOUNTS'])->isNotEmpty())
+          <a class="tg-module" href="{{ route('tagore.reports.index') }}"><b>Reports & analytics</b><span>Operational reports and decision support</span></a>
+          @endif
+          @if($roles->intersect(['OWNER','ACCOUNTS'])->isNotEmpty())
+          <a class="tg-module" href="{{ route('tagore.reports.usage') }}"><b>Usage & sign-in analytics</b><span>Institution activity and account access patterns</span></a>
+          @endif
+          @if($roles->contains('OWNER'))
+          <a class="tg-module" href="{{ route('tagore.platform.index') }}"><b>Platform services</b><span>Integrations, automation and platform controls</span></a>
+          <a class="tg-module" href="{{ route('tagore.performance') }}"><b>Performance monitor</b><span>Application performance and runtime signals</span></a>
+          <a class="tg-module" href="{{ route('tagore.admin') }}"><b>Group administration</b><span>Institutions, users, roles and access assignments</span></a>
+          <a class="tg-module" href="{{ route('tagore.academic.structure') }}"><b>Academic setup</b><span>Academic years, streams and sections</span></a>
+          @endif
+        </div>
+      </div>
+    </div>
+  </section>
+  @endif
+
+  @if(!$roles->contains('STUDENT'))
   <section class="tg-section tg-two">
     <div class="tg-card" style="padding:18px">
       <div class="tg-section-head"><div><h2>Institutions</h2><p>Your Tagore Group operating units</p></div></div>
