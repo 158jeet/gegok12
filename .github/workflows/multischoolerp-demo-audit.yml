@@ -1,0 +1,59 @@
+name: MultiSchoolERP Live Demo — Read-only Benchmark Audit
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/multischoolerp-demo-audit.yml"
+      - "e2e/benchmark/multischoolerp-demo-audit.js"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: multischoolerp-demo-audit
+  cancel-in-progress: true
+
+jobs:
+  inspect-public-demo:
+    name: Inspect public Quick Demo roles and screens
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: e2e/package-lock.json
+      - name: Install Playwright dependencies
+        working-directory: e2e
+        run: npm ci
+      - name: Install Chromium
+        working-directory: e2e
+        run: npx playwright install --with-deps chromium
+      - name: Crawl public Quick Demo role workspaces (read-only)
+        working-directory: e2e
+        env:
+          DEMO_BASE_URL: https://demo.multischoolerp.com
+          DEMO_AUDIT_MAX_PAGES_PER_ROLE: "30"
+          DEMO_AUDIT_DELAY_MS: "650"
+        run: node benchmark/multischoolerp-demo-audit.js
+      - name: Publish audit summary
+        if: always()
+        shell: bash
+        run: |
+          if [ -f e2e/benchmark-output/audit-summary.md ]; then
+            cat e2e/benchmark-output/audit-summary.md >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "## MultiSchoolERP audit" >> "$GITHUB_STEP_SUMMARY"
+            echo "The crawler did not produce a summary. Inspect job logs." >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload screenshots and structured audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: multischoolerp-live-demo-audit-${{ github.run_id }}
+          path: e2e/benchmark-output/
+          if-no-files-found: warn
+          retention-days: 30
