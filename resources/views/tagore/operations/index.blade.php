@@ -2,7 +2,7 @@
 
 @extends('layouts.app')
 @section('base-content')
-<link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261029-ui11' }}">
+<link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261204-ui-refresh1' }}">
 <style>
 .tg-operations-switcher{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin:0 0 16px;padding:14px 16px;border:1px solid var(--tg-line);border-radius:14px;background:var(--tg-surface)}
 .tg-operations-switcher-copy{min-width:180px}

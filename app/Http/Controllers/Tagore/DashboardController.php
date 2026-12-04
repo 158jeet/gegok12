@@ -148,6 +148,15 @@ class DashboardController extends Controller
                 ->orderByDesc('e.occurred_at')
                 ->limit(8)
                 ->get(['e.event_type','e.occurred_at','ai.template_code','i.display_name as institution','u.name as actor']);
+            $recentSignIns = DB::table('tagore_login_events as e')
+                ->join('users as u', 'u.id', '=', 'e.user_id')
+                ->leftJoin('tagore_institutions as i', 'i.id', '=', 'e.institution_id')
+                ->where(function ($query) use ($ownerInstitutionIds) {
+                    $query->whereIn('e.institution_id', $ownerInstitutionIds)->orWhereNull('e.institution_id');
+                })
+                ->orderByDesc('e.login_at')
+                ->limit(10)
+                ->get(['e.login_at', 'u.name', 'i.display_name as institution']);
 
             $portfolio = $institutions->map(function ($institution) use ($studentCounts, $staffCounts, $feeTotals, $leadCounts, $taskCounts, $auditByInstitution, $alertsByInstitution) {
                 $fees = $feeTotals->get($institution->id);
@@ -212,6 +221,7 @@ class DashboardController extends Controller
                 'critical_alerts' => $criticalAlerts,
                 'priority_alerts' => $priorityAlerts,
                 'recent_activity' => $recentActivity,
+                'recent_sign_ins' => $recentSignIns,
                 'collection_rate' => $groupBilled > 0 ? round(($erp['fee_collected'] / $groupBilled) * 100, 1) : 0,
                 'database' => $platformHealth['database'],
                 'platform_health' => $platformHealth,

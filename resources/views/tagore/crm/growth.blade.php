@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>CRM Growth Workspace · Tagore ERP</title>
-<link rel="stylesheet" href="{{ asset('tagore-erp.css') }}">
+<link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261204-ui-refresh1' }}">
 <style>
 .crm-wrap{max-width:1500px;margin:auto;padding:24px 18px 48px;color:var(--tg-ink,#172536)}
 .crm-head{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:20px}

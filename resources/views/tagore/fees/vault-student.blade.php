@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fee Vault · {{ $student->name }}</title><link rel="stylesheet" href="{{ asset('tagore-erp.css') }}"></head>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Fee Vault · {{ $student->name }}</title><link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261204-ui-refresh1' }}"></head>
 <body><main class="tg-shell">
 <header class="tg-topbar"><div class="tg-brand"><div class="tg-logo">T</div><div><strong>TagoreK12</strong><span>Original financial archive</span></div></div><div class="tg-user">Owner-only</div></header>
 <nav class="tg-nav"><a href="{{ route('tagore.fees.vault') }}">← Vault search</a><a href="{{ route('tagore.dashboard') }}">ERP Home</a></nav>

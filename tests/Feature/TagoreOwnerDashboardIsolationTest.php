@@ -48,10 +48,27 @@ class TagoreOwnerDashboardIsolationTest extends TestCase
                 ->assertDontSee('Open fee ledger')
                 ->assertDontSee('Open group reports')
                 ->assertDontSee('Messaging budget alerts')
-                ->assertDontSee('Communication deliveries');
+                ->assertDontSee('Communication deliveries')
+                ->assertDontSee('Recent sign-ins');
         }
 
         $owner = User::query()->where('email', 'owner@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
+        $teacher = User::query()->findOrFail($teacherId);
+        $institutionId = (int) DB::table('tagore_user_roles')
+            ->where('user_id', $teacherId)
+            ->where('status', 'active')
+            ->value('institution_id');
+        DB::table('tagore_login_events')->insert([
+            'user_id' => $teacherId,
+            'institution_id' => $institutionId ?: null,
+            'session_fingerprint' => hash('sha256', 'owner-dashboard-sign-in-acceptance'),
+            'ip_address' => '192.0.2.10',
+            'user_agent' => 'Tagore dashboard acceptance test',
+            'login_at' => now()->subMinutes(4),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
         $this->actingAs($owner)
             ->get(route('tagore.dashboard'))
             ->assertOk()
@@ -69,6 +86,8 @@ class TagoreOwnerDashboardIsolationTest extends TestCase
             ->assertSee('Open group reports')
             ->assertSee('Manage institutions')
             ->assertSee('Communication deliveries')
-            ->assertSee('Messaging budget alerts');
+            ->assertSee('Messaging budget alerts')
+            ->assertSee('Recent sign-ins')
+            ->assertSee($teacher->name);
     }
 }

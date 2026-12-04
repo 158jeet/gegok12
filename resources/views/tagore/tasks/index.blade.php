@@ -59,7 +59,7 @@ body.tg-app .shell a{font-weight:650}
   body.tg-app .shell>table th,
   body.tg-app .shell>table td{max-width:70vw}
 }
-</style><link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261029-ui8' }}"></head><body class="tg-app"><div class="shell">
+</style><link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261204-ui-refresh1' }}"></head><body class="tg-app"><div class="shell">
 <header class="task-hero">
   <div>
     <a class="task-back" href="{{ route('tagore.dashboard') }}">Back to dashboard</a>

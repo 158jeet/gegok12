@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Accounts & fee collection · Tagore ERP</title>
 <link rel="icon" type="image/webp" href="{{ asset('uploads/tgi-logo.webp') }}">
-<link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261128-accounts-ui2' }}">
+<link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261204-ui-refresh1' }}">
 <style>
 .tg-accounts-tools{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 12px}
 .tg-accounts-tools input{max-width:360px;min-width:180px}

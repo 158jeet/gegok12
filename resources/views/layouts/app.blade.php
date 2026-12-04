@@ -16,13 +16,12 @@
         <link rel="stylesheet" href="{{ asset('css/olympiad-registration.css') . '?v=20261026-2' }}">
         @endif
         @if(request()->is('tagore/*') || request()->is('admin/attendance*') || request()->is('teacher/attendance*') || request()->is('admin/feedback*'))
-        <link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261030-core-ui1' }}">
-        <link rel="stylesheet" href="{{ asset('tagore-inner-polish.css') . '?v=20261026-2' }}">
+        <link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261204-ui-refresh1' }}">
         @endif
         <style>
           .tg-app,.tg-shell,.tg-layout,.tg-main,.tg-card,.tg-form,.tg-grid{min-width:0;max-width:100%}
           .tagore-ui .tagore-content{width:100%!important;max-width:100%;min-width:0;box-sizing:border-box}
-          @media(min-width:761px){.tagore-ui .tagore-content{width:calc(100vw - 195px)!important}}
+          @media(min-width:761px){.tagore-ui:not(.tagore-workspace) .tagore-content{width:calc(100vw - 195px)!important}}
           .tg-table-wrap{width:100%!important;max-width:100%!important;min-width:0!important;overflow-x:auto!important;overflow-y:hidden!important;-webkit-overflow-scrolling:touch!important}
           .tg-table-wrap>table{min-width:720px;max-width:none}
           @media(max-width:760px){
@@ -68,7 +67,7 @@
         @endif
 
     </head>
-    <body class="font-primary antialiased min-h-screen overflow-x-hidden {{ (request()->is('tagore/*') || request()->is('admin/attendance*') || request()->is('teacher/attendance*') || request()->is('admin/feedback*')) ? 'tagore-ui' : '' }} {{ request()->is('tagore/dashboard') ? 'tagore-dashboard' : ((request()->is('tagore/*') || request()->is('admin/attendance*') || request()->is('teacher/attendance*') || request()->is('admin/feedback*')) ? 'tagore-inner' : '') }}">
+    <body class="font-primary antialiased min-h-screen overflow-x-hidden {{ (request()->is('tagore/*') || request()->is('admin/attendance*') || request()->is('teacher/attendance*') || request()->is('admin/feedback*')) ? 'tagore-ui' : '' }} {{ request()->is('tagore/*') ? 'tagore-workspace' : '' }} {{ request()->is('tagore/dashboard') ? 'tagore-dashboard' : ((request()->is('tagore/*') || request()->is('admin/attendance*') || request()->is('teacher/attendance*') || request()->is('admin/feedback*')) ? 'tagore-inner' : '') }}">
         <div id="app">
             @yield('base-navigation')
             <main class="flex w-full h-full min-h-screen">

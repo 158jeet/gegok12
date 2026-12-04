@@ -10,6 +10,8 @@
 
 ### 🔧 Setup & Configuration
 
+-   [UI-DESIGN-SYSTEM.md](UI-DESIGN-SYSTEM.md) - Canonical Tagore ERP visual system and dashboard patterns
+-   [OPERATIONS-READINESS-2026-12-04.md](OPERATIONS-READINESS-2026-12-04.md) - Production evidence, verified workflows and operational gaps
 -   [DOCS_README.md](DOCS_README.md) - Complete documentation setup guide
 -   [DOCUMENTATION_SETUP.md](DOCUMENTATION_SETUP.md) - Detailed setup instructions
 -   [phpdoc.xml](../phpdoc.xml) - PHPDocumentor configuration
