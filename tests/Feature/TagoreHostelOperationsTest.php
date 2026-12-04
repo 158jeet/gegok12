@@ -94,7 +94,7 @@ class TagoreHostelOperationsTest extends TestCase
             'check_in' => today()->toDateString(),
         ])->assertStatus(422);
 
-        $this->assertDatabaseCount('tagore_hostel_allocations', 1);
+        $this->assertSame(1, DB::table('tagore_hostel_allocations')->where('room_id', $roomId)->count());
     }
 
     public function test_student_cannot_be_allocated_to_a_different_institution_hostel(): void
@@ -203,8 +203,8 @@ class TagoreHostelOperationsTest extends TestCase
             'status' => 'present',
         ];
         $this->actingAs($owner)->post(route('tagore.hostel.roll-call.store'), $rollCall)->assertRedirect();
-        $this->actingAs($owner)->post(route('tagore.hostel.roll-call.store'), $rollCall + ['status' => 'late'])->assertRedirect();
-        $this->assertDatabaseCount('tagore_hostel_roll_calls', 1);
+        $this->actingAs($owner)->post(route('tagore.hostel.roll-call.store'), array_merge($rollCall, ['status' => 'late']))->assertRedirect();
+        $this->assertSame(1, DB::table('tagore_hostel_roll_calls')->where('student_id', $student->id)->where('attendance_date', today()->toDateString())->count());
         $this->assertDatabaseHas('tagore_hostel_roll_calls', [
             'institution_id' => $institution->id,
             'student_id' => $student->id,
