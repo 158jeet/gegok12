@@ -45,6 +45,7 @@ class TagoreSchoolDashboardParityContractTest extends TestCase
             'tagore.inventory.index',
             'tagore.transport.index',
             'tagore.operations.index',
+            'tagore.hostel.index',
             'tagore.biometric.index',
             'tagore.security.index',
             'tagore.communication.index',
@@ -68,7 +69,7 @@ class TagoreSchoolDashboardParityContractTest extends TestCase
     {
         $view = File::get(resource_path('views/tagore/dashboard.blade.php'));
 
-        $this->assertStringContainsString("route('tagore.operations.index',['module'=>'hostel'])", $view);
+        $this->assertStringContainsString("route('tagore.hostel.index')", $view);
         $this->assertStringContainsString("['OWNER','PRINCIPAL','HOSTEL','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE']", $view);
     }
 }
