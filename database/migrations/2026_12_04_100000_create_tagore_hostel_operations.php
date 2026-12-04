@@ -130,8 +130,24 @@ return new class extends Migration {
         });
     }
 
+        Schema::create('tagore_hostel_events', function (Blueprint $table) {
+            $table->id();
+            $table->foreignId('institution_id')->constrained('tagore_institutions')->cascadeOnDelete();
+            $table->unsignedInteger('actor_user_id');
+            $table->foreign('actor_user_id')->references('id')->on('users')->cascadeOnDelete();
+            $table->string('event_type', 60);
+            $table->string('subject_type', 40);
+            $table->unsignedBigInteger('subject_id');
+            $table->json('payload_json')->nullable();
+            $table->timestamp('occurred_at');
+            $table->index(['institution_id', 'occurred_at'], 'tagore_hostel_events_timeline');
+            $table->index(['subject_type', 'subject_id'], 'tagore_hostel_events_subject');
+            $table->index(['actor_user_id', 'occurred_at'], 'tagore_hostel_events_actor');
+        });
+
     public function down(): void
     {
+        Schema::dropIfExists('tagore_hostel_events');
         Schema::dropIfExists('tagore_hostel_maintenance');
         Schema::dropIfExists('tagore_hostel_incidents');
         Schema::dropIfExists('tagore_hostel_laundry_tickets');
