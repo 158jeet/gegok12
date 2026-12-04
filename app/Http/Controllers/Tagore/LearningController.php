@@ -24,22 +24,14 @@ class LearningController extends Controller
 
     public function room(Request $request)
     {
-        [$roles,$ids]=$this->context($request); abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','HOSTEL'])->isNotEmpty(),403);
-        $d=$request->validate(['institution_id'=>'required|integer','hostel_name'=>'required|string|max:100','room_no'=>'required|string|max:30','beds'=>'required|integer|min:1','fee'=>'numeric|min:0']);
-        abort_unless(in_array((int)$d['institution_id'],$ids,true),403);
-        DB::table('tagore_hostel_rooms')->insert($d+['status'=>'active','created_at'=>now(),'updated_at'=>now()]);
-        return back()->with('success','Hostel room created.');
+        return redirect()->route('tagore.hostel.index')
+            ->with('success', 'Hostel rooms are now managed in the dedicated Hostel & Boarding workspace.');
     }
 
     public function allocate(Request $request)
     {
-        [$roles,$ids]=$this->context($request); abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','HOSTEL'])->isNotEmpty(),403);
-        $d=$request->validate(['room_id'=>'required|integer','student_id'=>'required|integer','bed_no'=>'required|string|max:30','check_in'=>'required|date']);
-        $room=DB::table('tagore_hostel_rooms')->where('id',$d['room_id'])->first(); abort_unless($room && in_array((int)$room->institution_id,$ids,true),403);
-        abort_unless(DB::table('users')->where('id',$d['student_id'])->where('usergroup_id',6)->whereNull('deleted_at')->exists(),422,'Student not found.');
-        abort_if(DB::table('tagore_hostel_allocations')->where('room_id',$room->id)->where('bed_no',$d['bed_no'])->where('status','active')->exists(),422,'That bed is already occupied.');
-        DB::table('tagore_hostel_allocations')->insert($d+['status'=>'active','created_at'=>now(),'updated_at'=>now()]);
-        return back()->with('success','Student allocated to hostel bed.');
+        return redirect()->route('tagore.hostel.index')
+            ->with('success', 'Resident allocation is now managed in the dedicated Hostel & Boarding workspace.');
     }
 
     public function createCourse(Request $request)
