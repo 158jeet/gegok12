@@ -24,7 +24,7 @@ class HostelController extends Controller
 
         $schoolId = DB::table('tagore_institutions')->where('id', $institutionId)->value('school_id');
         $students = DB::table('users')->where('school_id', $schoolId)->where('usergroup_id', 6)
-            ->whereNull('deleted_at')->orderBy('name')->get(['id', 'name']);
+            ->whereNull('deleted_at')->orderBy('name')->limit(1000)->get(['id', 'name']);
 
         $rooms = DB::table('tagore_hostel_rooms as r')
             ->leftJoin('tagore_hostel_allocations as a', function ($join) {
@@ -86,9 +86,9 @@ class HostelController extends Controller
             'rooms' => $rooms->count(),
             'beds' => (int) $rooms->sum('beds'),
             'occupied' => (int) $rooms->sum('occupied_beds'),
-            'pending_outpasses' => $outpasses->where('status', 'pending')->count(),
-            'open_incidents' => $incidents->whereIn('status', ['open', 'investigating'])->count(),
-            'open_maintenance' => $maintenance->whereIn('status', ['open', 'in_progress', 'blocked'])->count(),
+            'pending_outpasses' => DB::table('tagore_hostel_outpasses')->where('institution_id', $institutionId)->where('status', 'pending')->count(),
+            'open_incidents' => DB::table('tagore_hostel_incidents')->where('institution_id', $institutionId)->whereIn('status', ['open', 'investigating'])->count(),
+            'open_maintenance' => DB::table('tagore_hostel_maintenance')->where('institution_id', $institutionId)->whereIn('status', ['open', 'in_progress', 'blocked'])->count(),
         ];
 
         return view('tagore.hostel.index', compact(
@@ -137,7 +137,7 @@ class HostelController extends Controller
 
             $institution = DB::table('tagore_institutions')->where('id', $room->institution_id)->first();
             $data['bed_no'] = trim($data['bed_no']);
-            $student = DB::table('users')->where('id', $data['student_id'])
+            $student = DB::table('users')->where('id', $data['student_id'])->lockForUpdate()
                 ->where('school_id', $institution->school_id)
                 ->where('usergroup_id', 6)->whereNull('deleted_at')->first();
             abort_unless($student, 422, 'Student does not belong to this institution.');
@@ -475,7 +475,7 @@ class HostelController extends Controller
         $userId = (int) $request->user()->id;
         $roles = DB::table('tagore_user_roles as ur')
             ->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
-            ->where('ur.user_id', $userId)->where('ur.status', 'active')
+            ->where('ur.user_id', $userId)->where('ur.status', 'active')->where('r.status', 'active')
             ->pluck('r.code')->unique()->values();
 
         $ids = $roles->contains('OWNER')
