@@ -160,6 +160,85 @@ class TagoreHostelOperationsTest extends TestCase
         ]);
     }
 
+    public function test_mess_laundry_incident_and_maintenance_actions_write_auditable_events(): void
+    {
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
+        $institution = DB::table('tagore_institutions')
+            ->where('school_id', $owner->school_id)->where('status', 'active')->first();
+        $student = User::factory()->create([
+            'school_id' => $institution->school_id,
+            'usergroup_id' => 6,
+            'name' => 'Hostel Audit Student',
+            'email' => 'hostel-audit-' . bin2hex(random_bytes(5)) . '@tagore-demo.local',
+        ]);
+        $roomId = DB::table('tagore_hostel_rooms')->insertGetId([
+            'institution_id' => $institution->id,
+            'hostel_name' => 'Audit QA',
+            'room_no' => 'AUD-01',
+            'beds' => 2,
+            'fee' => 0,
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('tagore_hostel_allocations')->insert([
+            'room_id' => $roomId,
+            'student_id' => $student->id,
+            'bed_no' => '1',
+            'check_in' => today()->toDateString(),
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($owner)->post(route('tagore.hostel.mess.menu'), [
+            'institution_id' => $institution->id,
+            'menu_date' => today()->toDateString(),
+            'meal_slot' => 'dinner',
+            'menu' => 'Dal, rice, vegetables and curd',
+        ])->assertRedirect();
+
+        $this->actingAs($owner)->post(route('tagore.hostel.mess.attendance'), [
+            'institution_id' => $institution->id,
+            'student_id' => $student->id,
+            'meal_date' => today()->toDateString(),
+            'meal_slot' => 'dinner',
+            'status' => 'taken',
+        ])->assertRedirect();
+
+        $this->actingAs($owner)->post(route('tagore.hostel.laundry.store'), [
+            'institution_id' => $institution->id,
+            'student_id' => $student->id,
+            'items_summary' => 'Uniform and bedsheet',
+            'item_count' => 3,
+        ])->assertRedirect();
+
+        $this->actingAs($owner)->post(route('tagore.hostel.incidents.store'), [
+            'institution_id' => $institution->id,
+            'student_id' => $student->id,
+            'incident_at' => now()->toDateTimeString(),
+            'category' => 'Safety',
+            'severity' => 'medium',
+            'description' => 'Synthetic hostel incident record.',
+        ])->assertRedirect();
+
+        $this->actingAs($owner)->post(route('tagore.hostel.maintenance.store'), [
+            'institution_id' => $institution->id,
+            'room_id' => $roomId,
+            'category' => 'Electrical',
+            'priority' => 'normal',
+            'description' => 'Synthetic room maintenance request.',
+        ])->assertRedirect();
+
+        foreach (['MESS_MENU_PUBLISHED', 'MEAL_ATTENDANCE_RECORDED', 'LAUNDRY_TICKET_CREATED', 'INCIDENT_REPORTED', 'MAINTENANCE_REPORTED'] as $eventType) {
+            $this->assertDatabaseHas('tagore_hostel_events', [
+                'institution_id' => $institution->id,
+                'actor_user_id' => $owner->id,
+                'event_type' => $eventType,
+            ]);
+        }
+    }
+
     public function test_roll_call_is_upserted_and_outpass_requires_independent_approval(): void
     {
         $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
