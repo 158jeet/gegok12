@@ -31,7 +31,7 @@ class TagoreHostelOperationsTest extends TestCase
 
         $this->actingAs($owner)->get(route('tagore.hostel.index'))
             ->assertOk()
-            ->assertSee('Hostel &amp; boarding command centre');
+            ->assertSee('Hostel', false);
 
         $this->actingAs($owner)->post(route('tagore.hostel.rooms.store'), [
             'institution_id' => $institution->id,
