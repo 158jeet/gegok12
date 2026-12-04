@@ -19,7 +19,7 @@ class LearningController extends Controller
         $content=DB::table('tagore_content_records')->whereIn('institution_id',$ids)->orderByDesc('id')->limit(100)->get();
         $surveys=DB::table('tagore_surveys')->whereIn('institution_id',$ids)->orderByDesc('id')->limit(100)->get();
         $products=DB::table('tagore_store_products')->whereIn('institution_id',$ids)->orderBy('name')->get();
-        return view('tagore.learning.index',compact('institutions','rooms','courses','content','surveys','products'));
+        return view('tagore.learning.index',compact('roles','institutions','rooms','courses','content','surveys','products'));
     }
 
     public function room(Request $request)
