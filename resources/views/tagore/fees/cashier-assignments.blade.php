@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fee Assignment · Tagore ERP</title>
-<link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261128-cashier-fees1' }}">
+<link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261204-ui-refresh1' }}">
 <style>
 .assign-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .assign-form{display:grid;gap:12px}

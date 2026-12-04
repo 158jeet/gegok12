@@ -12,7 +12,7 @@
 1. Change design tokens and shared component rules in the authoritative stylesheet, not in individual Blade templates.
 2. Use semantic component classes and CSS variables for cards, tables, forms, status badges, navigation, spacing, and responsive behavior.
 3. Keep page-specific layout rules in a separate page stylesheet when necessary; do not embed global design-system rules in Blade `<style>` blocks or inline `style` attributes.
-4. Scope the dark workspace theme to `body.tg-app` so it does not unexpectedly restyle printable receipts, PDF reports, payslips, or transactional email.
+4. Keep the Tagore workspace on one calm, accessible light theme. Scope application styling to `body.tg-app` and `body.tagore-ui.tagore-inner`; never restyle printable receipts, PDF reports, payslips, or transactional email.
 5. Rebuild assets using `npm run build` so `public/tagore-erp.css` stays synchronized with `resources/assets/css/tagore-erp.css`.
 6. After a design change, run Blade rendering and browser acceptance checks at desktop and mobile sizes, including overflow, form controls, tables, contrast, console errors, and key workflow actions.
 
@@ -22,3 +22,7 @@
 - Verify `resources/assets/css/tagore-erp.css` contains the canonical changes before any build.
 - Compare desktop and mobile screenshots across all eight access levels before release.
 - Keep generated CSS/JS changes and UI source changes together in the same reviewed release.
+
+## Owner dashboard reference pattern
+
+Use the MultiSchoolERP superadmin branch overview as a layout reference, not a visual clone: concise group KPIs, institution portfolio cards, a side-by-side institution comparison, visible priority alerts, recent operational activity, and a clearly grouped toolkit. Keep data density progressive: secondary freshness detail is collapsible, while actionable exceptions and institution-level performance remain immediately visible. Reference: https://demo.multischoolerp.com/superadmin/dashboard.

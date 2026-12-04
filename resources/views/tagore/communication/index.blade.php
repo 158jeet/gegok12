@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Communication | TagoreK12</title>
-  <link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261201-comms-cost1' }}">
+  <link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261204-ui-refresh1' }}">
   <style>
     .tg-communication{max-width:1480px;margin:auto;padding:0 28px 60px}
     .tg-table-scroll{width:100%;overflow-x:auto}

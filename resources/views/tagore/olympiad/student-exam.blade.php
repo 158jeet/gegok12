@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>{{ $event->title }} | Exam</title>
-<link rel="stylesheet" href="{{ asset('tagore-erp.css') }}">
+<link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261204-ui-refresh1' }}">
 <style>
 .tg-exam-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .tg-timer{font-size:20px;font-weight:850;font-variant-numeric:tabular-nums;padding:10px 14px;border:1px solid var(--tg-line);border-radius:10px}

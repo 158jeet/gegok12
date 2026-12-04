@@ -1,6 +1,6 @@
 @extends('layouts.app')
 @section('base-content')
-<link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261029-ui10' }}">
+<link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261204-ui-refresh1' }}">
 <div class="tg-app"><div class="tg-shell">
 <header class="tg-topbar"><a class="tg-brand" href="{{ route('tagore.dashboard') }}" style="text-decoration:none"><img class="tg-logo" src="{{ asset('uploads/tgi-logo.webp') }}" alt="Tagore Group of Institutions"><div><strong>Tagore ERP</strong><span>Report Builder</span></div></a><a class="tg-btn" href="{{ route('tagore.reports.usage') }}">Usage analytics</a><a class="tg-btn" href="{{ route('tagore.dashboard') }}">ERP Home</a></header>
 @if(session('success'))<div class="tg-alert success">{{ session('success') }}</div>@endif

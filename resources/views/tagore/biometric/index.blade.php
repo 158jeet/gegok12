@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Biometric devices · Tagore ERP</title>
-<link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261029-ui10' }}">
+<link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261204-ui-refresh1' }}">
 <style>
 .tg-bio{max-width:1200px;margin:28px auto;padding:0 20px 48px;color:#17212b}.tg-bio h1{margin:0;font-size:27px}.tg-bio-muted{color:#687785;font-size:13px}.tg-bio-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px;margin:22px 0}.tg-bio-card{background:#fff;border:1px solid #dce4e9;border-radius:15px;padding:20px;box-shadow:0 6px 20px rgba(15,23,42,.04)}.tg-bio-card h2{font-size:17px;margin:0 0 14px}.tg-bio-field{display:block;margin-bottom:12px}.tg-bio-field span{display:block;font-size:12px;font-weight:700;margin-bottom:5px}.tg-bio-field input,.tg-bio-field select{box-sizing:border-box;width:100%;padding:10px;border:1px solid #cbd5dc;border-radius:8px;font:inherit}.tg-bio-btn{border:0;border-radius:8px;background:#176b53;color:white;font-weight:700;padding:10px 14px;cursor:pointer}.tg-bio-table{width:100%;border-collapse:collapse;font-size:13px}.tg-bio-table th,.tg-bio-table td{text-align:left;padding:10px;border-bottom:1px solid #e5ebef;vertical-align:top}.tg-bio-scroll{overflow-x:auto}.tg-bio-notice{padding:12px;border-radius:9px;background:#eaf7f0;margin:14px 0}.tg-bio-warn{padding:12px;border-radius:9px;background:#fff4db;color:#76500c;margin:14px 0}@media(max-width:760px){.tg-bio-grid{grid-template-columns:1fr}.tg-bio{padding:0 12px 30px}}
 </style>

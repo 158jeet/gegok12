@@ -5,7 +5,7 @@ $formSnapshot = isset($editingPage) && $editingPage ? (json_decode($editingPage-
 $formBlocks = $formSnapshot['content_json'] ?? ($editingPage->content_json ?? '[]');
 $formLocale = $formSnapshot['locale'] ?? ($editingPage->locale ?? 'en');
 @endphp
-<link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261128-cms2' }}"><style>
+<link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261204-ui-refresh1' }}"><style>
 .tg-builder-toolbar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:10px 0}
 .tg-builder-canvas{display:grid;gap:12px;margin:12px 0}
 .tg-builder-card{border:1px solid #d9e2ec;border-radius:14px;padding:14px;background:#fff;cursor:grab}

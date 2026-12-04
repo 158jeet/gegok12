@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Cashier Desk · Tagore ERP</title>
 <link rel="icon" type="image/webp" href="{{ asset('uploads/tgi-logo.webp') }}">
-<link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261128-cashier-desk1' }}">
+<link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261204-ui-refresh1' }}">
 <style>
 .cashier-filter{display:grid;grid-template-columns:repeat(4,minmax(0,1fr)) auto;gap:9px;align-items:end}
 .cashier-filter label{display:grid;gap:5px;color:var(--tg-muted);font-size:12px}

@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="csrf-token" content="{{ csrf_token() }}"><title>CBT Management · Tagore ERP</title><link rel="stylesheet" href="{{ asset('tagore-erp.css') }}">
+<meta name="csrf-token" content="{{ csrf_token() }}"><title>CBT Management · Tagore ERP</title><link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261204-ui-refresh1' }}">
 <style>body{font:15px system-ui;background:#f3f6fb;color:#172033;margin:0}.shell{max-width:1100px;margin:auto;padding:22px 16px}.panel{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:18px;margin:12px 0}input,select,textarea{display:block;width:100%;box-sizing:border-box;padding:10px;margin:6px 0 12px;border:1px solid #cbd5e1;border-radius:7px}button{background:#173b69;color:#fff;border:0;border-radius:7px;padding:10px 14px;cursor:pointer}.muted{color:#64748b}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.item{padding:10px;border-bottom:1px solid #e2e8f0}@media(max-width:700px){.grid{grid-template-columns:1fr}}</style></head>
 <body><main class="shell"><header class="panel"><h1>JEE / NEET CBT Management</h1><a href="{{ route('tagore.dashboard') }}">Back to dashboard</a></header>
 <div id="notice" class="panel muted">Create a question bank, add or import questions, then assemble and publish an exam. Publishing locks the exam questions.</div>

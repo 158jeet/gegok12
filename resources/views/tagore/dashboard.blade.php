@@ -8,7 +8,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Dashboard · Tagore ERP</title><link rel="icon" type="image/webp" href="{{ asset('uploads/tgi-logo.webp') }}"><link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261201-owner-freshness1' }}">
+<title>Dashboard · Tagore ERP</title><link rel="icon" type="image/webp" href="{{ asset('uploads/tgi-logo.webp') }}"><link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261204-ui-refresh1' }}">
 </head>
 <body class="tg-app">
 <div class="tg-shell">
@@ -152,14 +152,15 @@
       <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Collection rate</span><span class="tg-kpi-icon">↗</span></div><div class="tg-kpi-value">{{ $ownerConsole['collection_rate'] }}%</div><div class="tg-kpi-meta">Collected ÷ collected plus outstanding<br><a class="tg-kpi-link" href="{{ route('tagore.reports.index') }}">Open group reports →</a></div></div>
       <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Active institutions</span><span class="tg-kpi-icon">⌂</span></div><div class="tg-kpi-value">{{ $ownerConsole['institutions']->count() }}</div><div class="tg-kpi-meta">{{ number_format($erp['students']) }} students · {{ number_format($erp['staff']) }} staff<br><a class="tg-kpi-link" href="{{ route('tagore.admin') }}">Manage institutions →</a></div></div>
     </div>
-    <div class="tg-card" style="padding:18px;margin-top:14px" aria-label="Group data freshness">
-      <div class="tg-section-head"><div><h3>Data source freshness</h3><p>Latest persisted update per source. Missing rows are shown as unavailable, not healthy.</p></div><span class="tg-list-meta">Checked {{ now()->format('d M Y, H:i') }}</span></div>
+    <details class="tg-card tg-details" style="padding:18px;margin-top:14px" aria-label="Group data freshness">
+      <summary><span>Data source freshness</span><span class="tg-list-meta">Latest persisted update per source · Checked {{ now()->format('d M Y, H:i') }}</span></summary>
       <div class="tg-list">
         @foreach(['institutions' => 'Institution registry', 'students' => 'Student records', 'staff' => 'Staff assignments', 'fees' => 'Fee obligations', 'admissions' => 'Admissions leads', 'tasks' => 'Operational tasks', 'audits' => 'Audit instances', 'alerts' => 'Operational alerts', 'communications' => 'Communication deliveries', 'login_events' => 'User sign-in events'] as $source => $label)
           <div class="tg-list-item"><div><div class="tg-list-title">{{ $label }}</div><div class="tg-list-meta">Latest persisted update</div></div><span class="tg-list-meta">{{ $ownerConsole['freshness'][$source] ? \Carbon\Carbon::parse($ownerConsole['freshness'][$source])->format('d M Y, H:i') : 'No source data' }}</span></div>
         @endforeach
       </div>
-    </div>    <div class="tg-two">
+    </details>
+    <div class="tg-two">
       <div class="tg-card" style="padding:18px">
         <div class="tg-section-head"><div><h3>Institution portfolio</h3><p>Live operating signals by school and institution</p></div><span class="tg-status success">Group view</span></div>
         <div class="tg-module-grid">
@@ -206,6 +207,29 @@
         <p class="tg-list-meta">Global controls are Owner-only. Principals and institution teams retain their assigned institution scope.</p>
       </div>
     </div>
+    <section class="tg-card tg-portfolio-comparison" aria-label="Institution comparison">
+      <div class="tg-section-head"><div><h3>Institution comparison</h3><p>Side-by-side group performance, largest institutions first</p></div><a class="tg-btn" href="{{ route('tagore.reports.index') }}">Open detailed reports</a></div>
+      <div class="tg-table-wrap">
+        <table class="tg-table">
+          <thead><tr><th>Institution</th><th>Students</th><th>Staff</th><th>Collected</th><th>Outstanding</th><th>Audits verified</th><th>Open alerts</th></tr></thead>
+          <tbody>
+            @forelse($ownerConsole['institutions']->sortByDesc('students') as $unit)
+              <tr>
+                <td><strong>{{ $unit->display_name }}</strong></td>
+                <td>{{ number_format($unit->students) }}</td>
+                <td>{{ number_format($unit->staff) }}</td>
+                <td>₹{{ number_format($unit->collected, 0) }}</td>
+                <td>₹{{ number_format($unit->outstanding, 0) }}</td>
+                <td>{{ number_format($unit->audits_verified) }} / {{ number_format($unit->audits_today) }}</td>
+                <td><span class="tg-status {{ $unit->open_alerts ? 'warning' : 'success' }}">{{ number_format($unit->open_alerts) }}</span></td>
+              </tr>
+            @empty
+              <tr><td colspan="7">No active institutions are available for comparison.</td></tr>
+            @endforelse
+          </tbody>
+        </table>
+      </div>
+    </section>
     <div class="tg-two">
       <div class="tg-card" style="padding:18px">
         <div class="tg-section-head"><div><h3>Operational assurance</h3><p>Today's scheduled checks and independent verification</p></div><span class="tg-status {{ $ownerConsole['audit_summary']['failed'] ? 'danger' : ($ownerConsole['audit_summary']['overdue'] ? 'warning' : '') }}">{{ $ownerConsole['audit_summary']['scheduled'] ? 'Daily controls' : 'Not scheduled' }}</span></div>
@@ -243,7 +267,9 @@
           <div class="tg-empty"><strong>No messaging budget thresholds breached</strong><span>Configured institution budgets are checked against this month's charged delivery costs.</span></div>
         @endforelse
       </div>
-    </div><div class="tg-card" style="padding:18px">
+    </div>
+    <div class="tg-two">
+      <div class="tg-card" style="padding:18px">
       <div class="tg-section-head"><div><h3>Recent operational activity</h3><p>Append-only audit events from scheduled assurance workflows</p></div></div>
       <div class="tg-list">
         @forelse($ownerConsole['recent_activity'] as $event)
@@ -254,6 +280,20 @@
         @empty
           <div class="tg-empty"><strong>No audit activity recorded yet</strong><span>Activity appears here as scheduled controls are generated, submitted and independently reviewed.</span></div>
         @endforelse
+      </div>
+      </div>
+      <div class="tg-card" style="padding:18px">
+        <div class="tg-section-head"><div><h3>Recent sign-ins</h3><p>Latest recorded sign-in events across the Tagore Group</p></div></div>
+        <div class="tg-list">
+          @forelse($ownerConsole['recent_sign_ins'] as $signIn)
+            <div class="tg-list-item">
+              <div><div class="tg-list-title">{{ $signIn->name }}</div><div class="tg-list-meta">{{ $signIn->institution ?: 'Group-level account' }}</div></div>
+              <span class="tg-status">{{ \Carbon\Carbon::parse($signIn->login_at)->format('d M, h:i A') }}</span>
+            </div>
+          @empty
+            <div class="tg-empty"><strong>No sign-ins recorded yet</strong><span>New recorded sign-ins will appear here.</span></div>
+          @endforelse
+        </div>
       </div>
     </div>
   </section>

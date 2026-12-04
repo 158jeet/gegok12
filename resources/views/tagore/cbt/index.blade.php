@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="csrf-token" content="{{ csrf_token() }}">
 <title>JEE / NEET CBT · Tagore ERP</title>
-<link rel="stylesheet" href="{{ asset('tagore-erp.css') }}">
+<link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261204-ui-refresh1' }}">
 <style>
 body{margin:0;background:#f3f6fb;color:#172033;font:15px system-ui}.shell{max-width:1100px;margin:auto;padding:22px 16px}.panel{background:#fff;border:1px solid #e2e8f0;border-radius:14px;padding:18px;margin:12px 0}.muted{color:#64748b}.grid{display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:14px}.btn{border:0;border-radius:8px;padding:10px 15px;background:#173b69;color:white;cursor:pointer}.btn.secondary{background:#e8eef6;color:#173b69}.btn:disabled{opacity:.5;cursor:not-allowed}.exam{display:flex;justify-content:space-between;align-items:center;gap:12px}.question{font-size:18px;line-height:1.55;white-space:pre-wrap}.choice{display:flex;gap:10px;padding:12px;border:1px solid #dbe3ee;border-radius:9px;margin:9px 0;cursor:pointer}.choice input{margin-top:4px}.palette{display:grid;grid-template-columns:repeat(5,1fr);gap:7px}.palette button{padding:9px 4px;border:1px solid #cbd5e1;border-radius:7px;background:white;color:#172033}.palette button.current{outline:2px solid #173b69}.palette button.answered{background:#dff5e8}.palette button.review{background:#fff0c2}.hidden{display:none}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}.timer{font-weight:750;font-size:22px;font-variant-numeric:tabular-nums}.error{color:#b42318}@media(max-width:760px){.grid{grid-template-columns:1fr}.exam{align-items:flex-start;flex-direction:column}}
 </style>

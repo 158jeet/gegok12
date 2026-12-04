@@ -2,7 +2,7 @@
 
 @extends('layouts.app')
 @section('base-content')
-<link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261026-ui7' }}">
+<link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261204-ui-refresh1' }}">
 <div class="tg-app"><div class="tg-shell">
 <header class="tg-topbar"><div class="tg-brand"><div class="tg-logo">T</div><div><strong>TagoreK12</strong><span>Platform Services</span></div></div><div style="display:flex;gap:10px;flex-wrap:wrap">@if($roles->contains('OWNER') || $roles->contains('PRINCIPAL'))<a class="tg-btn primary" href="{{ route('tagore.website.index') }}">Website Management</a>@endif<a class="tg-btn" href="{{ route('tagore.dashboard') }}">ERP Home</a></div></header>
 @if(session('success'))<div class="tg-alert success">{{ session('success') }}</div>@endif
