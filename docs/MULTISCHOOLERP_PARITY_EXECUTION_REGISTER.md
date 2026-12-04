@@ -50,12 +50,12 @@ Status vocabulary:
 
 | Domain | Benchmark capability | Tagore status | Required completion / acceptance |
 |---|---|---|---|
-| Dashboard | Modern role-specific school dashboard, KPI cards, trends, quick actions, module directory | Partial | School dashboard module directory and role-aware shortcuts; attendance, fee, admissions and academic trends; drill-downs; responsive desktop/tablet/mobile acceptance |
+| Dashboard | Modern role-specific school dashboard, KPI cards, trends, quick actions, module directory | Partial — module directory and attendance trend added in this candidate | Role-scoped module directory, real attendance KPI/trend for Owner/Principal/Coordinator/assigned Teacher scopes; remaining: fee/admissions/academic trend drill-downs, school-specific quick actions and responsive desktop/tablet/mobile acceptance |
 | Multi-school | Multi-institution command centre, school-level data isolation | Existing | Verify every dashboard/API/export and institution switch under Owner, Accounts and Principal negative-scope tests |
 | Students | 360° profile, family links, history, imports, transfer, withdrawal, promotion/undo | Partial | Verify 360 profile, document timeline, guardian links, bulk import, transfer/withdrawal/re-admission and audited undo |
 | Admissions | Enquiries, pipeline, assignment, conversion, family/student linking | Existing | End-to-end web enquiry to CRM, duplicate detection, source attribution, lead scoring and conversion acceptance |
 | Academics | Academic structure, timetable, substitution, lesson plan, syllabus coverage | Partial | Timetable builder with teacher/room conflict detection, substitution workflow, lesson plans and syllabus completion reports |
-| Attendance | Student/staff attendance, late/absence alerts, biometric and QR | Partial | End-to-end daily registers, corrections/approvals, parent alerts, QR flow and verified device ingestion |
+| Attendance | Student/staff attendance, late/absence alerts, biometric and QR | Partial — real dashboard trend added in this candidate | Role-scoped daily attendance KPI and 7/30/90-day trend; remaining: daily registers, corrections/approvals, parent alerts, QR flow and verified device ingestion |
 | Exams | Offline exams, marks, moderation, report publication, CBT | Existing | Verify grade books, admit cards, report-card templates, section/subject differences, revaluation and bulk exports |
 | Learning | Homework, assignment submission, digital resources, live classes, courses | Partial | Teacher assignment workflow, student/parent submission, grading, late work, class resources and live-class provider setup |
 | Fees | Fee setup, demand, collection, partial family checkout, refunds, reconciliation | Existing | Verify real gateway settlement only after configuration; cash drawer close, bank/UPI settlement, challans, scholarship/discount approvals and family ledger |
