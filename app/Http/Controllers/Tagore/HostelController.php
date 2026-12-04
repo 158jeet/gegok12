@@ -82,6 +82,12 @@ class HostelController extends Controller
             ->orderByDesc('m.created_at')->limit(50)
             ->get(['m.*', 'r.hostel_name', 'r.room_no']);
 
+        $events = DB::table('tagore_hostel_events as e')
+            ->join('users as actor', 'actor.id', '=', 'e.actor_user_id')
+            ->where('e.institution_id', $institutionId)
+            ->orderByDesc('e.occurred_at')->limit(50)
+            ->get(['e.event_type', 'e.subject_type', 'e.subject_id', 'e.payload_json', 'e.occurred_at', 'actor.name as actor_name']);
+
         $stats = [
             'rooms' => $rooms->count(),
             'beds' => (int) $rooms->sum('beds'),
@@ -93,7 +99,7 @@ class HostelController extends Controller
 
         return view('tagore.hostel.index', compact(
             'roles', 'institutions', 'institutionId', 'students', 'rooms', 'allocations',
-            'outpasses', 'rollCalls', 'menus', 'laundry', 'incidents', 'maintenance', 'stats'
+            'outpasses', 'rollCalls', 'menus', 'laundry', 'incidents', 'maintenance', 'events', 'stats'
         ));
     }
 
