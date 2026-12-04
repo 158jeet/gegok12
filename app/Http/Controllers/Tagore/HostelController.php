@@ -30,7 +30,7 @@ class HostelController extends Controller
             ->leftJoin('tagore_hostel_allocations as a', function ($join) {
                 $join->on('a.room_id', '=', 'r.id')->where('a.status', '=', 'active');
             })
-            ->where('r.institution_id', $institutionId)
+            ->where('r.institution_id', $institutionId)->where('r.status', 'active')
             ->groupBy('r.id', 'r.institution_id', 'r.hostel_name', 'r.room_no', 'r.beds', 'r.fee', 'r.status', 'r.created_at', 'r.updated_at')
             ->orderBy('r.hostel_name')->orderBy('r.room_no')
             ->get(['r.*', DB::raw('COUNT(a.id) as occupied_beds')]);
@@ -115,6 +115,7 @@ class HostelController extends Controller
             'fee' => 'nullable|numeric|min:0|max:10000000',
         ]);
         abort_unless(in_array((int) $data['institution_id'], $ids, true), 403);
+        $data['fee'] = $data['fee'] ?? 0;
 
         $roomId = DB::table('tagore_hostel_rooms')->insertGetId($data + [
             'fee' => $data['fee'] ?? 0,
