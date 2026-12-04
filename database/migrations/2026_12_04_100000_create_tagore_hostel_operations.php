@@ -128,7 +128,6 @@ return new class extends Migration {
             $table->timestamps();
             $table->index(['institution_id', 'status', 'priority']);
         });
-    }
 
         Schema::create('tagore_hostel_events', function (Blueprint $table) {
             $table->id();
@@ -144,6 +143,7 @@ return new class extends Migration {
             $table->index(['subject_type', 'subject_id'], 'tagore_hostel_events_subject');
             $table->index(['actor_user_id', 'occurred_at'], 'tagore_hostel_events_actor');
         });
+    }
 
     public function down(): void
     {
