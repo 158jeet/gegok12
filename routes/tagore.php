@@ -37,6 +37,7 @@ use App\Http\Controllers\Tagore\FieldworkFormController;
 use App\Http\Controllers\Tagore\CashierController;
 use App\Http\Controllers\Tagore\PerformanceController;
 use App\Http\Controllers\Tagore\SupportTicketController;
+use App\Http\Controllers\Tagore\HostelController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/tagore/payments/webhook/{gateway}', [OnlinePaymentController::class, 'webhook'])->where('gateway', 'razorpay')->withoutMiddleware([\App\Http\Middleware\VerifyCsrfToken::class]);
@@ -228,6 +229,22 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::post('/examinations/{examId}/moderate', [ExaminationController::class, 'moderate'])->whereNumber('examId')->name('tagore.examinations.moderate');
     Route::post('/examinations/{examId}/publish', [ExaminationController::class, 'publish'])->whereNumber('examId')->name('tagore.examinations.publish');
     Route::post('/examinations/{examId}/withdraw', [ExaminationController::class, 'withdraw'])->whereNumber('examId')->name('tagore.examinations.withdraw');
+    Route::get('/hostel', [HostelController::class, 'index'])->name('tagore.hostel.index');
+    Route::post('/hostel/rooms', [HostelController::class, 'storeRoom'])->name('tagore.hostel.rooms.store');
+    Route::post('/hostel/allocations', [HostelController::class, 'allocate'])->name('tagore.hostel.allocations.store');
+    Route::post('/hostel/allocations/{allocationId}/checkout', [HostelController::class, 'checkout'])->whereNumber('allocationId')->name('tagore.hostel.allocations.checkout');
+    Route::post('/hostel/roll-call', [HostelController::class, 'rollCall'])->name('tagore.hostel.roll-call.store');
+    Route::post('/hostel/outpasses', [HostelController::class, 'storeOutpass'])->name('tagore.hostel.outpasses.store');
+    Route::patch('/hostel/outpasses/{outpassId}/decision', [HostelController::class, 'decideOutpass'])->whereNumber('outpassId')->name('tagore.hostel.outpasses.decision');
+    Route::post('/hostel/mess/menu', [HostelController::class, 'saveMessMenu'])->name('tagore.hostel.mess.menu');
+    Route::post('/hostel/mess/attendance', [HostelController::class, 'recordMeal'])->name('tagore.hostel.mess.attendance');
+    Route::post('/hostel/laundry', [HostelController::class, 'storeLaundry'])->name('tagore.hostel.laundry.store');
+    Route::patch('/hostel/laundry/{ticketId}', [HostelController::class, 'updateLaundry'])->whereNumber('ticketId')->name('tagore.hostel.laundry.update');
+    Route::post('/hostel/incidents', [HostelController::class, 'storeIncident'])->name('tagore.hostel.incidents.store');
+    Route::patch('/hostel/incidents/{incidentId}', [HostelController::class, 'updateIncident'])->whereNumber('incidentId')->name('tagore.hostel.incidents.update');
+    Route::post('/hostel/maintenance', [HostelController::class, 'storeMaintenance'])->name('tagore.hostel.maintenance.store');
+    Route::patch('/hostel/maintenance/{requestId}', [HostelController::class, 'updateMaintenance'])->whereNumber('requestId')->name('tagore.hostel.maintenance.update');
+
     Route::get('/learning', [LearningController::class, 'index'])->name('tagore.learning.index');
     Route::get('/website', [\App\Http\Controllers\Tagore\WebsiteController::class, 'index'])->name('tagore.website.index');
     Route::post('/website/site', [\App\Http\Controllers\Tagore\WebsiteController::class, 'storeSite'])->name('tagore.website.site.store');
