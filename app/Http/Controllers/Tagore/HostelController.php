@@ -110,11 +110,14 @@ class HostelController extends Controller
         ]);
         abort_unless(in_array((int) $data['institution_id'], $ids, true), 403);
 
-        DB::table('tagore_hostel_rooms')->insert($data + [
+        $roomId = DB::table('tagore_hostel_rooms')->insertGetId($data + [
             'fee' => $data['fee'] ?? 0,
             'status' => 'active',
             'created_at' => now(),
             'updated_at' => now(),
+        ]);
+        $this->recordEvent((int) $data['institution_id'], $request, 'ROOM_CREATED', 'room', $roomId, [
+            'hostel_name' => $data['hostel_name'], 'room_no' => $data['room_no'], 'beds' => (int) $data['beds'],
         ]);
 
         return back()->with('success', 'Hostel room created.');
@@ -131,7 +134,7 @@ class HostelController extends Controller
             'check_in' => 'required|date',
         ]);
 
-        DB::transaction(function () use ($data, $ids) {
+        DB::transaction(function () use ($data, $ids, $request) {
             $room = DB::table('tagore_hostel_rooms')->where('id', $data['room_id'])->lockForUpdate()->first();
             abort_unless($room && in_array((int) $room->institution_id, $ids, true) && $room->status === 'active', 403);
 
@@ -153,11 +156,14 @@ class HostelController extends Controller
             abort_if((clone $occupied)->count() >= (int) $room->beds, 422, 'This room has reached its bed capacity.');
             abort_if((clone $occupied)->where('bed_no', trim($data['bed_no']))->exists(), 422, 'That bed is already occupied.');
 
-            DB::table('tagore_hostel_allocations')->insert($data + [
+            $allocationId = DB::table('tagore_hostel_allocations')->insertGetId($data + [
                 'bed_no' => trim($data['bed_no']),
                 'status' => 'active',
                 'created_at' => now(),
                 'updated_at' => now(),
+            ]);
+            $this->recordEvent((int) $room->institution_id, $request, 'RESIDENT_ALLOCATED', 'allocation', $allocationId, [
+                'student_id' => (int) $student->id, 'room_id' => (int) $room->id, 'bed_no' => $data['bed_no'],
             ]);
         });
 
@@ -171,7 +177,7 @@ class HostelController extends Controller
         $allocation = DB::table('tagore_hostel_allocations as a')
             ->join('tagore_hostel_rooms as r', 'r.id', '=', 'a.room_id')
             ->where('a.id', $allocationId)->whereIn('r.institution_id', $ids)
-            ->where('a.status', 'active')->first(['a.id']);
+            ->where('a.status', 'active')->first(['a.id', 'r.institution_id']);
         abort_unless($allocation, 404);
 
         DB::table('tagore_hostel_allocations')->where('id', $allocationId)->update([
@@ -179,6 +185,7 @@ class HostelController extends Controller
             'check_out' => $request->validate(['check_out' => 'nullable|date'])['check_out'] ?? today()->toDateString(),
             'updated_at' => now(),
         ]);
+        $this->recordEvent((int) $allocation->institution_id, $request, 'RESIDENT_CHECKED_OUT', 'allocation', $allocationId);
 
         return back()->with('success', 'Resident checked out and bed released.');
     }
@@ -213,6 +220,12 @@ class HostelController extends Controller
                 'created_at' => now(),
             ]
         );
+        $rollCallId = DB::table('tagore_hostel_roll_calls')->where('institution_id', $data['institution_id'])
+            ->where('student_id', $data['student_id'])->where('attendance_date', $data['attendance_date'])
+            ->where('session', $data['session'])->value('id');
+        $this->recordEvent((int) $data['institution_id'], $request, 'ROLL_CALL_SAVED', 'roll_call', (int) $rollCallId, [
+            'student_id' => (int) $data['student_id'], 'session' => $data['session'], 'status' => $data['status'],
+        ]);
 
         return back()->with('success', 'Hostel roll call saved.');
     }
@@ -232,12 +245,15 @@ class HostelController extends Controller
         abort_unless(in_array((int) $data['institution_id'], $ids, true), 403);
         $allocation = $this->assertResident((int) $data['institution_id'], (int) $data['student_id']);
 
-        DB::table('tagore_hostel_outpasses')->insert($data + [
+        $outpassId = DB::table('tagore_hostel_outpasses')->insertGetId($data + [
             'allocation_id' => $allocation->id,
             'status' => 'pending',
             'requested_by' => $request->user()->id,
             'created_at' => now(),
             'updated_at' => now(),
+        ]);
+        $this->recordEvent((int) $data['institution_id'], $request, 'OUTPASS_REQUESTED', 'outpass', $outpassId, [
+            'student_id' => (int) $data['student_id'], 'status' => 'pending',
         ]);
 
         return back()->with('success', 'Outpass request submitted for approval.');
@@ -264,6 +280,7 @@ class HostelController extends Controller
             'decided_at' => now(),
             'updated_at' => now(),
         ]);
+        $this->recordEvent((int) $outpass->institution_id, $request, 'OUTPASS_DECIDED', 'outpass', $outpassId, ['status' => $data['decision']]);
 
         return back()->with('success', 'Outpass ' . $data['decision'] . '.');
     }
@@ -284,6 +301,9 @@ class HostelController extends Controller
             ['institution_id' => $data['institution_id'], 'menu_date' => $data['menu_date'], 'meal_slot' => $data['meal_slot']],
             ['menu' => trim($data['menu']), 'status' => 'published', 'created_by' => $request->user()->id, 'updated_at' => now(), 'created_at' => now()]
         );
+        $menuId = DB::table('tagore_hostel_mess_menus')->where('institution_id', $data['institution_id'])
+            ->where('menu_date', $data['menu_date'])->where('meal_slot', $data['meal_slot'])->value('id');
+        $this->recordEvent((int) $data['institution_id'], $request, 'MESS_MENU_PUBLISHED', 'mess_menu', (int) $menuId, ['meal_slot' => $data['meal_slot']]);
 
         return back()->with('success', 'Mess menu published.');
     }
@@ -306,6 +326,12 @@ class HostelController extends Controller
             ['institution_id' => $data['institution_id'], 'student_id' => $data['student_id'], 'meal_date' => $data['meal_date'], 'meal_slot' => $data['meal_slot']],
             ['status' => $data['status'], 'recorded_by' => $request->user()->id, 'updated_at' => now(), 'created_at' => now()]
         );
+        $mealId = DB::table('tagore_hostel_meal_attendance')->where('institution_id', $data['institution_id'])
+            ->where('student_id', $data['student_id'])->where('meal_date', $data['meal_date'])
+            ->where('meal_slot', $data['meal_slot'])->value('id');
+        $this->recordEvent((int) $data['institution_id'], $request, 'MEAL_ATTENDANCE_RECORDED', 'meal_attendance', (int) $mealId, [
+            'student_id' => (int) $data['student_id'], 'meal_slot' => $data['meal_slot'], 'status' => $data['status'],
+        ]);
 
         return back()->with('success', 'Meal attendance recorded.');
     }
@@ -323,13 +349,16 @@ class HostelController extends Controller
         abort_unless(in_array((int) $data['institution_id'], $ids, true), 403);
         $this->assertResident((int) $data['institution_id'], (int) $data['student_id']);
 
-        DB::table('tagore_hostel_laundry_tickets')->insert($data + [
+        $ticketId = DB::table('tagore_hostel_laundry_tickets')->insertGetId($data + [
             'ticket_no' => 'LND-' . $data['institution_id'] . '-' . now()->format('ymd') . '-' . Str::upper(Str::random(6)),
             'status' => 'collected',
             'collected_at' => now(),
             'recorded_by' => $request->user()->id,
             'created_at' => now(),
             'updated_at' => now(),
+        ]);
+        $this->recordEvent((int) $data['institution_id'], $request, 'LAUNDRY_TICKET_CREATED', 'laundry_ticket', $ticketId, [
+            'student_id' => (int) $data['student_id'], 'item_count' => (int) $data['item_count'],
         ]);
 
         return back()->with('success', 'Laundry ticket created.');
@@ -348,6 +377,7 @@ class HostelController extends Controller
             'returned_at' => $data['status'] === 'returned' ? now() : $ticket->returned_at,
             'updated_at' => now(),
         ]);
+        $this->recordEvent((int) $ticket->institution_id, $request, 'LAUNDRY_STATUS_CHANGED', 'laundry_ticket', $ticketId, ['status' => $data['status']]);
 
         return back()->with('success', 'Laundry status updated.');
     }
@@ -369,11 +399,14 @@ class HostelController extends Controller
             $this->assertResident((int) $data['institution_id'], (int) $data['student_id']);
         }
 
-        DB::table('tagore_hostel_incidents')->insert($data + [
+        $incidentId = DB::table('tagore_hostel_incidents')->insertGetId($data + [
             'status' => 'open',
             'reported_by' => $request->user()->id,
             'created_at' => now(),
             'updated_at' => now(),
+        ]);
+        $this->recordEvent((int) $data['institution_id'], $request, 'INCIDENT_REPORTED', 'incident', $incidentId, [
+            'student_id' => $data['student_id'] ?? null, 'severity' => $data['severity'],
         ]);
 
         return back()->with('success', 'Hostel incident recorded.');
@@ -397,6 +430,7 @@ class HostelController extends Controller
             'verified_at' => in_array($data['status'], ['resolved', 'closed'], true) ? now() : null,
             'updated_at' => now(),
         ]);
+        $this->recordEvent((int) $incident->institution_id, $request, 'INCIDENT_STATUS_CHANGED', 'incident', $incidentId, ['status' => $data['status']]);
 
         return back()->with('success', 'Incident status updated.');
     }
@@ -418,11 +452,14 @@ class HostelController extends Controller
             abort_unless(DB::table('tagore_hostel_rooms')->where('id', $data['room_id'])->where('institution_id', $data['institution_id'])->exists(), 422, 'Room is outside this institution.');
         }
 
-        DB::table('tagore_hostel_maintenance')->insert($data + [
+        $requestId = DB::table('tagore_hostel_maintenance')->insertGetId($data + [
             'status' => 'open',
             'reported_by' => $request->user()->id,
             'created_at' => now(),
             'updated_at' => now(),
+        ]);
+        $this->recordEvent((int) $data['institution_id'], $request, 'MAINTENANCE_REPORTED', 'maintenance', $requestId, [
+            'room_id' => $data['room_id'] ?? null, 'priority' => $data['priority'],
         ]);
 
         return back()->with('success', 'Maintenance request recorded.');
@@ -442,8 +479,22 @@ class HostelController extends Controller
             'completed_at' => $data['status'] === 'completed' ? now() : null,
             'updated_at' => now(),
         ]);
+        $this->recordEvent((int) $item->institution_id, $request, 'MAINTENANCE_STATUS_CHANGED', 'maintenance', $requestId, ['status' => $data['status']]);
 
         return back()->with('success', 'Maintenance request updated.');
+    }
+
+    private function recordEvent(int $institutionId, Request $request, string $eventType, string $subjectType, int $subjectId, array $payload = []): void
+    {
+        DB::table('tagore_hostel_events')->insert([
+            'institution_id' => $institutionId,
+            'actor_user_id' => $request->user()->id,
+            'event_type' => $eventType,
+            'subject_type' => $subjectType,
+            'subject_id' => $subjectId,
+            'payload_json' => json_encode($payload, JSON_THROW_ON_ERROR),
+            'occurred_at' => now(),
+        ]);
     }
 
     private function assertResident(int $institutionId, int $studentId): object
