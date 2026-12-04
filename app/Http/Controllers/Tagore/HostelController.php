@@ -22,6 +22,10 @@ class HostelController extends Controller
             ->orderBy('display_name')->get(['id', 'display_name']);
         $institutionId = $this->selectedInstitution($request, $ids, $institutions);
 
+        $schoolId = DB::table('tagore_institutions')->where('id', $institutionId)->value('school_id');
+        $students = DB::table('users')->where('school_id', $schoolId)->where('usergroup_id', 6)
+            ->whereNull('deleted_at')->orderBy('name')->get(['id', 'name']);
+
         $rooms = DB::table('tagore_hostel_rooms as r')
             ->leftJoin('tagore_hostel_allocations as a', function ($join) {
                 $join->on('a.room_id', '=', 'r.id')->where('a.status', '=', 'active');
@@ -88,7 +92,7 @@ class HostelController extends Controller
         ];
 
         return view('tagore.hostel.index', compact(
-            'roles', 'institutions', 'institutionId', 'rooms', 'allocations',
+            'roles', 'institutions', 'institutionId', 'students', 'rooms', 'allocations',
             'outpasses', 'rollCalls', 'menus', 'laundry', 'incidents', 'maintenance', 'stats'
         ));
     }
@@ -132,6 +136,7 @@ class HostelController extends Controller
             abort_unless($room && in_array((int) $room->institution_id, $ids, true) && $room->status === 'active', 403);
 
             $institution = DB::table('tagore_institutions')->where('id', $room->institution_id)->first();
+            $data['bed_no'] = trim($data['bed_no']);
             $student = DB::table('users')->where('id', $data['student_id'])
                 ->where('school_id', $institution->school_id)
                 ->where('usergroup_id', 6)->whereNull('deleted_at')->first();
