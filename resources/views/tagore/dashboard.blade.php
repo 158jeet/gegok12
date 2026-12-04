@@ -466,6 +466,8 @@
         <div class="tg-module-grid">
           @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CASHIER','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty())
           <a class="tg-module" href="{{ route('tagore.admissions.index') }}"><b>Admissions pipeline</b><span>Lead assignment, follow-ups, conversion and family linking</span></a>
+          @endif
+          @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty())
           <a class="tg-module" href="{{ route('tagore.crm.index') }}"><b>CRM & relationships</b><span>Accounts, contacts, opportunities, campaigns and cases</span></a>
           <a class="tg-module" href="{{ route('tagore.crm.telephony.index') }}"><b>Calling workspace</b><span>Click-to-call, agent setup and call dispositions</span></a>
           @endif
