@@ -62,8 +62,13 @@ class CashierController extends Controller
 
         $institutions = DB::table('tagore_institutions')->whereIn('id', $institutionIds)
             ->orderBy('display_name')->get(['id', 'display_name']);
+        $activeShift = DB::table('tagore_cashier_shifts')->where('cashier_user_id', $request->user()->id)->where('status', 'open')->first();
+        $recentShifts = DB::table('tagore_cashier_shifts as s')
+            ->join('tagore_institutions as i', 'i.id', '=', 's.institution_id')
+            ->where('s.cashier_user_id', $request->user()->id)->orderByDesc('s.opened_at')->limit(10)
+            ->get(['s.*', 'i.display_name as institution_name']);
 
-        return view('tagore.cashier.index', compact('roles', 'filters', 'summary', 'modeTotals', 'transactions', 'dueStudents', 'institutions'));
+        return view('tagore.cashier.index', compact('roles', 'filters', 'summary', 'modeTotals', 'transactions', 'dueStudents', 'institutions', 'activeShift', 'recentShifts'));
     }
 
     public function sendReminder(Request $request, int $studentId)
@@ -126,6 +131,97 @@ class CashierController extends Controller
         ]);
 
         return back()->with('success', $parents->count() . ' fee reminder(s) sent to linked parent app account(s).');
+    }
+
+
+    public function openShift(Request $request)
+    {
+        [$roles, $institutionIds] = $this->scope($request);
+        abort_unless($roles->contains('CASHIER'), 403);
+        $this->assertCashierPermission($request, 'cashier.shift.open');
+        $data = $request->validate([
+            'institution_id' => ['required', 'integer'],
+            'opening_float' => ['required', 'numeric', 'min:0', 'max:10000000'],
+            'opening_note' => ['nullable', 'string', 'max:1000'],
+        ]);
+        $institutionId = (int) $data['institution_id'];
+        abort_unless(in_array($institutionId, $institutionIds, true), 403);
+
+        $shiftId = DB::transaction(function () use ($request, $data, $institutionId) {
+            $existing = DB::table('tagore_cashier_shifts')->where('cashier_user_id', $request->user()->id)
+                ->where('active_guard', 1)->lockForUpdate()->first();
+            abort_if($existing, 409, 'Close your existing cashier shift before opening another.');
+            $id = DB::table('tagore_cashier_shifts')->insertGetId([
+                'institution_id' => $institutionId, 'cashier_user_id' => $request->user()->id,
+                'opening_float' => round((float) $data['opening_float'], 2),
+                'opening_note' => $data['opening_note'] ?? null, 'opened_at' => now(),
+                'status' => 'open', 'review_status' => 'not_submitted', 'active_guard' => 1,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $this->auditShift($request, $institutionId, 'CASHIER_SHIFT_OPENED', $id, ['opening_float' => round((float) $data['opening_float'], 2)]);
+            return $id;
+        });
+        return back()->with('success', 'Cashier shift #' . $shiftId . ' opened. Collections are now enabled.');
+    }
+
+    public function closeShift(Request $request, int $shiftId)
+    {
+        [$roles, $institutionIds] = $this->scope($request);
+        abort_unless($roles->contains('CASHIER'), 403);
+        $this->assertCashierPermission($request, 'cashier.shift.close');
+        $data = $request->validate([
+            'denominations' => ['required', 'array'],
+            'denominations.500' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'denominations.200' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'denominations.100' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'denominations.50' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'denominations.20' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'denominations.10' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'denominations.5' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'denominations.2' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'denominations.1' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'variance_note' => ['nullable', 'string', 'max:1000'],
+        ]);
+
+        DB::transaction(function () use ($request, $shiftId, $data, $institutionIds) {
+            $shift = DB::table('tagore_cashier_shifts')->where('id', $shiftId)
+                ->where('cashier_user_id', $request->user()->id)->whereIn('institution_id', $institutionIds)
+                ->lockForUpdate()->first();
+            abort_unless($shift && $shift->status === 'open', 404);
+            $denominations = array_map('intval', $data['denominations']);
+            $actualCash = 0.0;
+            foreach ($denominations as $value => $count) $actualCash += ((int) $value) * $count;
+            $cashCollected = (float) DB::table('tagore_payments')->where('cashier_shift_id', $shiftId)
+                ->where('status', 'success')->where('payment_mode', 'cash')->sum('amount');
+            $expectedCash = round((float) $shift->opening_float + $cashCollected, 2);
+            $actualCash = round($actualCash, 2);
+            $variance = round($actualCash - $expectedCash, 2);
+            abort_if(abs($variance) > 0.009 && trim((string) ($data['variance_note'] ?? '')) === '', 422,
+                'A variance explanation is required when counted cash differs from expected cash.');
+
+            DB::table('tagore_cashier_shifts')->where('id', $shiftId)->update([
+                'denominations_json' => json_encode($denominations), 'cash_collected' => round($cashCollected, 2),
+                'expected_cash' => $expectedCash, 'actual_cash' => $actualCash, 'cash_variance' => $variance,
+                'variance_note' => $data['variance_note'] ?? null, 'closed_at' => now(),
+                'status' => 'closed', 'review_status' => 'pending_review', 'active_guard' => null, 'updated_at' => now(),
+            ]);
+            $this->auditShift($request, (int) $shift->institution_id, 'CASHIER_SHIFT_CLOSED', $shiftId, [
+                'cash_collected' => $cashCollected, 'expected_cash' => $expectedCash,
+                'actual_cash' => $actualCash, 'cash_variance' => $variance, 'denominations' => $denominations,
+            ]);
+        });
+        return back()->with('success', 'Shift closed and submitted to Owner / Accounts for review.');
+    }
+
+    private function auditShift(Request $request, int $institutionId, string $action, int $shiftId, array $values): void
+    {
+        DB::table('tagore_audit_events')->insert([
+            'user_id' => $request->user()->id, 'institution_id' => $institutionId,
+            'action' => $action, 'entity_type' => 'tagore_cashier_shifts', 'entity_id' => $shiftId,
+            'old_values_json' => null, 'new_values_json' => json_encode($values),
+            'ip_address' => $request->ip(), 'user_agent' => substr((string) $request->userAgent(), 0, 1000),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
     }
 
     public function export(Request $request): StreamedResponse

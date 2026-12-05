@@ -136,6 +136,12 @@ class TagoreCashierAccessTest extends TestCase
         $this->actingAs($cashier)->get(route('tagore.fees.accounts'))->assertOk()->assertSee('Collect fee')->assertSee('Record payment')->assertDontSee('Reconcile settlement');
         $this->actingAs($cashier)->get(route('tagore.fees.wallet'))->assertOk();
 
+        $this->actingAs($cashier)->post(route('tagore.cashier.shift.open'), [
+            'institution_id' => $institution->id,
+            'opening_float' => 0,
+            'opening_note' => 'Acceptance test opening float',
+        ])->assertRedirect()->assertSessionHas('success');
+
         $this->actingAs($cashier)->post(route('tagore.fees.payment', ['studentId' => $student->id]), [
             'amount' => 35.00,
             'payment_mode' => 'cash',

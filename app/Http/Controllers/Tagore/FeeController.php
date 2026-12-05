@@ -173,7 +173,14 @@ class FeeController extends Controller
             'payment_mode' => ['required', 'in:cash,upi,card,cheque,bank_transfer,other'],
             'reference_number' => ['nullable', 'string', 'max:160'],
         ]);
-        $paymentId = $feeService->recordOfflinePayment($studentId, $student->institution_id, (float) $data['amount'], null, $userId, $data['reference_number'] ?? null, [], $data['payment_mode']);
+        $cashierShiftId = null;
+        if ($roles->contains('CASHIER')) {
+            $cashierShift = DB::table('tagore_cashier_shifts')->where('cashier_user_id', $userId)
+                ->where('institution_id', $student->institution_id)->where('status', 'open')->first();
+            abort_unless($cashierShift, 409, 'Open a cashier shift for this institution before recording a counter payment.');
+            $cashierShiftId = (int) $cashierShift->id;
+        }
+        $paymentId = $feeService->recordOfflinePayment($studentId, $student->institution_id, (float) $data['amount'], null, $userId, $data['reference_number'] ?? null, [], $data['payment_mode'], $cashierShiftId);
         app(FeeReceiptMailer::class)->send($paymentId);
         return back()->with('success', 'Payment recorded successfully.');
     }
