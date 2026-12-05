@@ -108,6 +108,40 @@ class CommunicationController extends Controller
         ));
     }
 
+    public function previewAudience(Request $request)
+    {
+        [$roles, $ids] = $this->context($request);
+        abort_unless($roles->contains('OWNER') || $roles->contains('ACCOUNTS') || $roles->intersect(['PRINCIPAL', 'COORDINATOR'])->isNotEmpty(), 403);
+        $data = $request->validate(['institution_id' => 'required|integer', 'audience_json' => 'required|json']);
+        $institutionId = (int) $data['institution_id'];
+        abort_unless(in_array($institutionId, $ids, true), 403);
+        $audience = json_decode($data['audience_json'], true);
+        abort_unless(is_array($audience) && (!empty($audience['user_ids']) || !empty($audience['usergroup_ids'])), 422, 'Select recipient IDs or user groups.');
+        $schoolId = DB::table('tagore_institutions')->where('id', $institutionId)->value('school_id');
+        abort_unless($schoolId, 422, 'The selected institution is not linked to an active school.');
+        $query = DB::table('users')->whereNull('deleted_at')->where('school_id', $schoolId);
+        $requestedIds = array_values(array_unique(array_filter(array_map('intval', (array) ($audience['user_ids'] ?? [])), fn ($id) => $id > 0)));
+        if (!empty($audience['user_ids'])) {
+            abort_unless($requestedIds !== [], 422, 'Recipient IDs must contain positive user IDs.');
+            $query->whereIn('id', $requestedIds);
+        }
+        $groupIds = array_values(array_unique(array_filter(array_map('intval', (array) ($audience['usergroup_ids'] ?? [])), fn ($id) => $id > 0)));
+        if (!empty($audience['usergroup_ids'])) {
+            abort_unless($groupIds !== [], 422, 'User group IDs must contain positive IDs.');
+            $query->whereIn('usergroup_id', $groupIds);
+        }
+        $count = (clone $query)->count();
+        $matchedIds = $requestedIds ? (clone $query)->whereIn('id', $requestedIds)->count() : null;
+
+        return response()->json([
+            'recipient_count' => $count,
+            'requested_user_ids' => count($requestedIds),
+            'matched_user_ids' => $matchedIds,
+            'excluded_user_ids' => $matchedIds === null ? 0 : max(0, count($requestedIds) - $matchedIds),
+            'institution_id' => $institutionId,
+        ]);
+    }
+
     public function create(Request $request)
     {
         [$roles, $ids] = $this->context($request);
@@ -145,6 +179,20 @@ class CommunicationController extends Controller
         $audience = json_decode($data['audience_json'], true);
         abort_unless(is_array($audience), 422, 'Audience JSON must be an object/array.');
         abort_unless(!empty($audience['user_ids']) || !empty($audience['usergroup_ids']), 422, 'Choose explicit recipient IDs or user groups; blank audiences are blocked.');
+        $schoolId = DB::table('tagore_institutions')->where('id', $institutionId)->value('school_id');
+        abort_unless($schoolId, 422, 'The selected institution is not linked to an active school.');
+        $recipientQuery = DB::table('users')->whereNull('deleted_at')->where('school_id', $schoolId);
+        if (!empty($audience['user_ids'])) {
+            $userIds = array_values(array_unique(array_filter(array_map('intval', (array) $audience['user_ids']), fn ($id) => $id > 0)));
+            abort_unless($userIds !== [], 422, 'Recipient IDs must contain positive user IDs.');
+            $recipientQuery->whereIn('id', $userIds);
+        }
+        if (!empty($audience['usergroup_ids'])) {
+            $groupIds = array_values(array_unique(array_filter(array_map('intval', (array) $audience['usergroup_ids']), fn ($id) => $id > 0)));
+            abort_unless($groupIds !== [], 422, 'User group IDs must contain positive IDs.');
+            $recipientQuery->whereIn('usergroup_id', $groupIds);
+        }
+        abort_if($recipientQuery->count() < 1, 422, 'The selected audience has no active recipients in this institution.');
 
         $status = empty($data['scheduled_at']) ? 'queued' : 'scheduled';
         $id = DB::table('tagore_message_campaigns')->insertGetId([

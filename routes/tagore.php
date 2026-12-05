@@ -291,6 +291,7 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::patch('/security/gatepass/{id}/decide', [SecurityController::class, 'decidePass'])->whereNumber('id')->name('tagore.security.gatepass.decide');
     Route::post('/reports', [ReportController::class, 'save'])->name('tagore.reports.save');
     Route::get('/reports/{id}/export', [ReportController::class, 'export'])->whereNumber('id')->name('tagore.reports.export');
+    Route::post('/communication/audience-preview', [CommunicationController::class, 'previewAudience'])->name('tagore.communication.audience.preview');
     Route::post('/communication/campaign', [CommunicationController::class, 'create'])->name('tagore.communication.create');
     Route::patch('/communication/campaign/{id}/send', [CommunicationController::class, 'send'])->whereNumber('id')->name('tagore.communication.send');
     Route::post('/communication/device', [CommunicationController::class, 'device'])->name('tagore.communication.device');
