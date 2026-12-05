@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Tagore;
 use App\Http\Controllers\Controller;
 use App\Services\Tagore\CommunicationCostService;
 use App\Services\Tagore\CommunicationService;
+use App\Jobs\Tagore\ProcessCommunicationCampaign;
 use App\Services\Tagore\CommunicationTemplateFingerprint;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -162,10 +163,12 @@ class CommunicationController extends Controller
         ]);
 
         if ($status === 'queued') {
-            app(CommunicationService::class)->sendCampaign($id);
+            ProcessCommunicationCampaign::dispatch($id);
         }
 
-        return back()->with('success', 'Communication campaign created (#' . $id . ').');
+        return back()->with('success', $status === 'queued'
+            ? 'Communication campaign queued for delivery (#' . $id . ').'
+            : 'Communication campaign scheduled (#' . $id . ').');
     }
 
     public function send(Request $request, int $id, CommunicationService $service)
@@ -174,8 +177,9 @@ class CommunicationController extends Controller
         abort_unless($roles->contains('OWNER') || $roles->contains('ACCOUNTS') || $roles->intersect(['PRINCIPAL', 'COORDINATOR'])->isNotEmpty(), 403);
         $campaign = DB::table('tagore_message_campaigns')->where('id', $id)->whereIn('institution_id', $ids)->first();
         abort_unless($campaign, 404);
-        $result = $service->sendCampaign($id);
-        return back()->with('success', 'Campaign processed: ' . $result['sent'] . ' sent, ' . $result['failed'] . ' failed.');
+        abort_if(in_array($campaign->status, ['sent', 'failed'], true), 422, 'This campaign is already in a terminal state.');
+        ProcessCommunicationCampaign::dispatch($id);
+        return back()->with('success', 'Campaign queued for background delivery. Track recipient-level status in the campaign report.');
     }
 
     public function saveRate(Request $request, CommunicationCostService $costs)
