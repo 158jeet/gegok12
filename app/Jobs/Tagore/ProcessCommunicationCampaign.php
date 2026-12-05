@@ -22,7 +22,7 @@ class ProcessCommunicationCampaign implements ShouldQueue, ShouldBeUnique
 
     public function __construct(public readonly int $campaignId)
     {
-        $this->onQueue('communications');
+        $this->onQueue('default');
     }
 
     public function uniqueId(): string
