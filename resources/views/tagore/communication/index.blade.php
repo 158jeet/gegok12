@@ -179,7 +179,11 @@
       <label class="tg-field"><span>Channel</span><select name="channel"><option value="email">Email</option><option value="sms">SMS</option><option value="whatsapp">WhatsApp</option><option value="push">Push</option></select></label>
       <label class="tg-field"><span>Approved template</span><select name="template_id"><option value="">No template (email / push only)</option>@foreach($templates->where('status', 'approved') as $template)<option value="{{ $template->id }}">{{ strtoupper($template->channel) }} · {{ $template->name }} · {{ $template->institution_id ? (optional($institutions->firstWhere('id', $template->institution_id))->display_name ?: 'Institution') : 'Group-wide' }}</option>@endforeach</select></label>
       <label class="tg-field"><span>Scheduled at</span><input type="datetime-local" name="scheduled_at"></label>
-      <label class="tg-field" style="grid-column:1/-1"><span>Audience JSON</span><textarea name="audience_json" rows="4" required placeholder='{"user_ids":[101,102]}'></textarea></label>
+      <label class="tg-field" style="grid-column:1/-1"><span>Recipient user IDs (comma-separated)</span><input id="tgAudienceUsers" inputmode="numeric" placeholder="e.g. 101, 102, 103"></label>
+      <label class="tg-field" style="grid-column:1/-1"><span>Recipient group IDs (comma-separated)</span><input id="tgAudienceGroups" inputmode="numeric" placeholder="e.g. 2, 4"></label>
+      <input type="hidden" name="audience_json" id="tgAudienceJson" required>
+      <div class="tg-section-note" id="tgAudiencePreview" role="status" aria-live="polite" style="grid-column:1/-1">Choose user IDs or group IDs, then preview the recipient count before creating a campaign.</div>
+      <button class="tg-btn" type="button" id="tgAudiencePreviewButton">Preview recipients</button>
       <label class="tg-field" style="grid-column:1/-1"><span>Message · freeform email/push only when no template is selected</span><textarea name="message" rows="5"></textarea></label>
       <p class="tg-section-note" style="grid-column:1/-1">SMS and WhatsApp campaigns must use an approved registered template. Template changes after scheduling invalidate the pending campaign and require a new one.</p>
       <button class="tg-btn primary" type="submit">Create / send campaign</button>
@@ -198,5 +202,56 @@
     </tbody></table></div>
   </section>
 </div>
+<script>
+(() => {
+  const form = document.querySelector('form[action="{{ route('tagore.communication.create') }}"]');
+  if (!form) return;
+  const users = document.getElementById('tgAudienceUsers');
+  const groups = document.getElementById('tgAudienceGroups');
+  const payload = document.getElementById('tgAudienceJson');
+  const preview = document.getElementById('tgAudiencePreview');
+  const button = document.getElementById('tgAudiencePreviewButton');
+  const institution = form.querySelector('[name="institution_id"]');
+  const csrf = form.querySelector('[name="_token"]')?.value;
+  const ids = value => [...new Set(value.split(',').map(v => Number(v.trim())).filter(v => Number.isSafeInteger(v) && v > 0))];
+  const build = () => {
+    const audience = {};
+    const userIds = ids(users.value);
+    const groupIds = ids(groups.value);
+    if (userIds.length) audience.user_ids = userIds;
+    if (groupIds.length) audience.usergroup_ids = groupIds;
+    payload.value = JSON.stringify(audience);
+    return audience;
+  };
+  users.addEventListener('input', () => { build(); preview.textContent = 'Audience changed. Preview again before sending.'; });
+  groups.addEventListener('input', () => { build(); preview.textContent = 'Audience changed. Preview again before sending.'; });
+  institution.addEventListener('change', () => { preview.textContent = 'Institution changed. Preview again before sending.'; });
+  button.addEventListener('click', async () => {
+    const audience = build();
+    if (!audience.user_ids && !audience.usergroup_ids) {
+      preview.textContent = 'Enter at least one valid user ID or group ID.';
+      return;
+    }
+    button.disabled = true;
+    preview.textContent = 'Checking institution-scoped recipients…';
+    try {
+      const response = await fetch("{{ route('tagore.communication.audience.preview') }}", {
+        method: 'POST',
+        headers: {'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':csrf},
+        body: JSON.stringify({institution_id: institution.value, audience_json: JSON.stringify(audience)})
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || 'Recipient preview failed.');
+      preview.textContent = result.recipient_count + ' active recipient(s) match this institution.' +
+        (result.excluded_user_ids ? ' ' + result.excluded_user_ids + ' requested user ID(s) are outside this institution or inactive.' : '');
+    } catch (error) {
+      preview.textContent = error.message || 'Unable to preview recipients. Please retry.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+  build();
+})();
+</script>
 </body>
 </html>
