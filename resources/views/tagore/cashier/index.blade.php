@@ -51,6 +51,38 @@
     <p>Daily collections, quick fee counter, family dues and receipts — limited to your assigned institution scope.</p>
     <div class="tg-hero-actions"><a class="tg-btn primary" href="#quick-collect">Collect a fee ↓</a><a class="tg-btn" href="#transactions">Find a receipt ↓</a></div>
   </section>
+  @if($roles->contains('CASHIER'))
+  <section class="tg-section" id="cashier-shift">
+    <div class="tg-section-head"><div><h2>Cash drawer & shift control</h2><p>Counter collections require an open shift. Closing reconciles the cash drawer and sends any variance for finance review.</p></div><span class="tg-status">{{ $activeShift ? 'Shift #' . $activeShift->id . ' open' : 'No open shift' }}</span></div>
+    @if(!$activeShift)
+      <form class="tg-card cashier-filter" method="POST" action="{{ route('tagore.cashier.shift.open') }}" style="padding:14px">
+        @csrf
+        <label>Institution<select name="institution_id" required>@foreach($institutions as $institution)<option value="{{ $institution->id }}">{{ $institution->display_name }}</option>@endforeach</select></label>
+        <label>Opening cash float (₹)<input type="number" name="opening_float" min="0" max="10000000" step="0.01" value="0" required></label>
+        <label style="grid-column:span 2">Opening note<input name="opening_note" maxlength="1000" placeholder="Counter / register handover note"></label>
+        <button class="tg-btn primary cashier-submit" type="submit">Open cashier shift</button>
+      </form>
+    @else
+      <div class="tg-card" style="padding:14px">
+        <div class="tg-grid"><div><span class="tg-kpi-label">Institution</span><strong>{{ $institutions->firstWhere('id',$activeShift->institution_id)->display_name ?? 'Assigned institution' }}</strong></div><div><span class="tg-kpi-label">Opening float</span><strong>₹{{ number_format($activeShift->opening_float,2) }}</strong></div><div><span class="tg-kpi-label">Opened</span><strong>{{ \Carbon\Carbon::parse($activeShift->opened_at)->format('d M Y, h:i A') }}</strong></div></div>
+        <form method="POST" action="{{ route('tagore.cashier.shift.close',$activeShift->id) }}" style="margin-top:14px">
+          @csrf
+          <h3>Count cash by denomination</h3>
+          <div class="cashier-filter" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+            @foreach([500,200,100,50,20,10,5,2,1] as $note)<label>₹{{ $note }} notes / coins<input type="number" min="0" max="100000" step="1" name="denominations[{{ $note }}]" value="0" required></label>@endforeach
+          </div>
+          <label style="display:grid;gap:5px;margin-top:10px">Variance explanation (mandatory if counted cash differs)<input name="variance_note" maxlength="1000" placeholder="Explain shortage / excess if any"></label>
+          <button class="tg-btn primary" type="submit" style="margin-top:12px">Close shift & submit reconciliation</button>
+        </form>
+      </div>
+    @endif
+    @if($recentShifts->isNotEmpty())
+      <div class="tg-card" style="padding:14px;margin-top:12px"><h3>Recent shift history</h3><div class="tg-table-wrap"><table class="table cashier-table"><thead><tr><th>Shift</th><th>Institution</th><th>Opened</th><th>Closed</th><th>Expected</th><th>Counted</th><th>Variance</th><th>Review</th></tr></thead><tbody>
+      @foreach($recentShifts as $shift)<tr><td>#{{ $shift->id }}</td><td>{{ $shift->institution_name }}</td><td>{{ $shift->opened_at }}</td><td>{{ $shift->closed_at ?: 'Open' }}</td><td>₹{{ number_format((float)$shift->expected_cash,2) }}</td><td>₹{{ number_format((float)$shift->actual_cash,2) }}</td><td>₹{{ number_format((float)$shift->cash_variance,2) }}</td><td>{{ str_replace('_',' ',$shift->review_status) }}</td></tr>@endforeach
+      </tbody></table></div></div>
+    @endif
+  </section>
+  @endif
   <section class="tg-grid" aria-label="Cashier performance">
     <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Collected today</span><span class="tg-kpi-icon">₹</span></div><div class="tg-kpi-value">₹{{ number_format($summary['today_total'],2) }}</div><div class="tg-kpi-meta">{{ number_format($summary['today_count']) }} successful collections</div></div>
     <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Collected this month</span><span class="tg-kpi-icon">↗</span></div><div class="tg-kpi-value">₹{{ number_format($summary['month_total'],2) }}</div><div class="tg-kpi-meta">{{ number_format($summary['month_count']) }} successful collections</div></div>
