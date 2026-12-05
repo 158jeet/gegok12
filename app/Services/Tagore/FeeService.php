@@ -171,8 +171,9 @@ class FeeService
         ?string $reference = null,
         array $allocations = [],
         string $paymentMode = 'cash',
+        ?int $cashierShiftId = null,
     ): int {
-        return DB::transaction(function () use ($studentId, $institutionId, $amount, $parentUserId, $createdBy, $reference, $allocations, $paymentMode) {
+        return DB::transaction(function () use ($studentId, $institutionId, $amount, $parentUserId, $createdBy, $reference, $allocations, $paymentMode, $cashierShiftId) {
             $amount = round($amount, 2);
             if ($amount <= 0) throw ValidationException::withMessages(['amount' => 'Payment amount must be greater than zero.']);
             $requested = round(collect($allocations)->sum(fn ($row) => (float) ($row['amount'] ?? 0)), 2);
@@ -183,7 +184,7 @@ class FeeService
             $paymentId = DB::table('tagore_payments')->insertGetId([
                 'receipt_no' => $receiptNo, 'student_id' => $studentId, 'parent_user_id' => $parentUserId,
                 'institution_id' => $institutionId, 'amount' => $amount, 'currency' => 'INR', 'payment_mode' => $paymentMode,
-                'gateway' => 'offline', 'reference_number' => $reference, 'status' => 'success', 'paid_at' => $now,
+                'gateway' => 'offline', 'reference_number' => $reference, 'cashier_shift_id' => $cashierShiftId, 'status' => 'success', 'paid_at' => $now,
                 'notes' => $reference ?: 'Offline payment', 'created_at' => $now, 'updated_at' => $now,
             ]);
 
