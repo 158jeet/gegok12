@@ -55,7 +55,7 @@ class CommunicationQueueTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $this->actingAs($owner)->post(route('tagore.communication.send', $campaignId))
+        $this->actingAs($owner)->patch(route('tagore.communication.send', $campaignId))
             ->assertRedirect()
             ->assertSessionHas('success');
 
