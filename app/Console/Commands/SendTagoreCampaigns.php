@@ -2,7 +2,7 @@
 
 namespace App\Console\Commands;
 
-use App\Services\Tagore\CommunicationService;
+use App\Jobs\Tagore\ProcessCommunicationCampaign;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\DB;
 
@@ -11,7 +11,7 @@ class SendTagoreCampaigns extends Command
     protected $signature = 'tagore:send-campaigns';
     protected $description = 'Deliver due Tagore communication campaigns and recover stale sends.';
 
-    public function handle(CommunicationService $service): int
+    public function handle(): int
     {
         $campaigns = DB::table('tagore_message_campaigns')
             ->where(function ($query) {
@@ -31,8 +31,8 @@ class SendTagoreCampaigns extends Command
 
         foreach ($campaigns as $campaign) {
             try {
-                $result = $service->sendCampaign((int) $campaign->id);
-                $this->line('#' . $campaign->id . ' sent=' . $result['sent'] . ' failed=' . $result['failed']);
+                ProcessCommunicationCampaign::dispatch((int) $campaign->id);
+                $this->line('#' . $campaign->id . ' queued for background delivery');
             } catch (\Throwable $exception) {
                 report($exception);
                 $this->error('#' . $campaign->id . ' failed validation or delivery: ' . $exception->getMessage());
