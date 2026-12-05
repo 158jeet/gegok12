@@ -17,7 +17,7 @@ class ProcessCommunicationCampaign implements ShouldQueue, ShouldBeUnique
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
     public int $tries = 3;
-    public int $timeout = 300;
+    public int $timeout = 110;
     public int $uniqueFor = 3600;
 
     public function __construct(public readonly int $campaignId)
