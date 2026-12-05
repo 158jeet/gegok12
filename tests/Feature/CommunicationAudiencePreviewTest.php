@@ -1,11 +1,11 @@
 <?php
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use App\\Models\\User;
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
-use Illuminate\\Support\\Facades\\DB;
-use Tests\\TestCase;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
 
 class CommunicationAudiencePreviewTest extends TestCase
 {
@@ -55,13 +55,13 @@ class CommunicationAudiencePreviewTest extends TestCase
     {
         $owner = User::query()->where('email', 'owner@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
         $institution = DB::table('tagore_institutions')->where('school_id', $owner->school_id)->where('status', 'active')->firstOrFail();
-        $foreignUser = User::factory()->create(['school_id' => $owner->school_id + 999]);
+        $foreignUserId = 2147483000;
 
         $this->actingAs($owner)->post(route('tagore.communication.create'), [
             'institution_id' => $institution->id,
             'title' => 'Out of institution audience',
             'channel' => 'email',
-            'audience_json' => json_encode(['user_ids' => [(int) $foreignUser->id]]),
+            'audience_json' => json_encode(['user_ids' => [$foreignUserId]]),
             'message' => 'This must not be sent across institution boundaries.',
         ])->assertStatus(422);
 
