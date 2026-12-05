@@ -1,0 +1,115 @@
+# MultiSchoolERP parity register — Tagore ERP
+
+**Baseline:** `main` at `8ae9fe0075a8804450303ed75526530ebacbe920` (4 December 2026)  
+**Production release currently deployed:** `a9cc7c5f4c8939f16ac245e3c17d6ec1066eeaa3`  
+**Benchmark:** MultiSchoolERP v3.8 school portal, public product pages and public documentation.  
+**Purpose:** Track visual and operational parity without confusing a route, menu item, database table or generic CRUD screen with a finished business workflow.
+
+## Non-negotiable Tagore architecture
+
+- One global authority: Platform Owner (the business owner). Do not create additional global administrator accounts.
+- Principals and all other staff remain institution-scoped through active role assignments.
+- Accounts can have group-wide visibility where explicitly assigned; Cashier, Fee Editor, Teacher, Parent, Student, Warden, Mess Incharge and Transport roles retain least privilege.
+- Keep the multi-institution Tagore Group model: CBSE school, RBSE senior secondary, RBSE primary, Vedant coaching, PG College and Hostel.
+- Preserve legacy school data and identity mappings. Use synthetic data for acceptance; never run demo seeders against production.
+- Provider and hardware integrations remain disabled until their real endpoint/model/firmware/credentials are configured and verified.
+- A feature is **Complete** only after backend workflow, authorization, institution isolation, responsive UI, audit trail, negative tests and end-to-end acceptance pass.
+
+## Benchmark evidence
+
+- MultiSchoolERP product overview: https://demo.multischoolerp.com/
+- School dashboard demo entry: https://demo.multischoolerp.com/school/dashboard
+- Product modules and dashboard overview: https://multischoolerp.com/
+- Module guide: https://docs.multischoolerp.com/guide/what-is-this
+- Role permissions: https://docs.multischoolerp.com/school/roles-permissions
+- Optional module setup: https://docs.multischoolerp.com/school/optional-modules
+
+The demo dashboard route redirects unauthenticated visitors to login. The register therefore uses the public product/module documentation and the authenticated route/code inventory, not guessed screenshots or unverified demo data.
+
+## Current Tagore inventory
+
+The main branch currently exposes authenticated routes for:
+- Owner/group dashboard, institution administration, academic structure, role assignment and user administration.
+- Admissions pipeline, CRM accounts/contacts/opportunities/campaigns/cases, click-to-call and call dispositions.
+- Fee structures, demand generation, assignments, bulk generation, import/mapping/reconciliation, cashier counter, receipts, refunds, parent multi-child payments and fee wallet.
+- Offline examination setup, marks entry, moderation, publishing, online CBT question banks/exams/attempts/analytics, Olympiad and daily diary.
+- Learning centre, documents, payroll, inventory, transport/GPS, communication, security/visitors/gate passes, support tickets, usage/performance reports.
+- Institution website workspaces, media upload, page drafts/publishing, navigation/footer/theme settings, signed preview and sitemap.
+- Biometric device registry and employee mapping.
+- Dedicated hostel operations workspace in this candidate: room capacity, institution-bound resident allocation, check-out, morning/evening/night roll call, independently approved outpasses, mess menus and meal attendance, laundry tickets, incident handling, maintenance tracking and append-only activity events.
+- Operational audit/alert foundations and generic operations records for payroll, inventory, expense, transport, hostel, alumni, visitor, gate pass, survey, notifications, documents, courses, content, custom reports, social, website, store, fee plans, integrations, automation and creatives.
+
+**Important limitation:** the generic operations controller still models several areas as field lists and institution-scoped CRUD. The dedicated hostel workspace in this candidate now covers core resident and daily hostel workflows, but does not yet provide parent-facing hostel summaries, hostel-fee ledger automation, mess stock consumption/wastage, vendor procurement for mess, or real device integrations. The generic inventory and asset foundations also require workflow-level acceptance.
+
+## Parity register
+
+Status vocabulary:
+- **Existing:** a dedicated route/controller/workflow is present; still requires end-to-end acceptance.
+- **Partial:** foundation exists but the complete business lifecycle, integration, or UI is not yet proven.
+- **Gap / verify:** no complete dedicated workflow was established from the inspected main-branch route/controller inventory. Search legacy routes before adding duplicate modules.
+
+| Domain | Benchmark capability | Tagore status | Required completion / acceptance |
+|---|---|---|---|
+| Dashboard | Modern role-specific school dashboard, KPI cards, trends, quick actions, module directory | Partial — module directory and attendance trend added in this candidate | Role-scoped module directory, real attendance KPI/trend for Owner/Principal/Coordinator/assigned Teacher scopes; remaining: fee/admissions/academic trend drill-downs, school-specific quick actions and responsive desktop/tablet/mobile acceptance |
+| Multi-school | Multi-institution command centre, school-level data isolation | Existing | Verify every dashboard/API/export and institution switch under Owner, Accounts and Principal negative-scope tests |
+| Students | 360° profile, family links, history, imports, transfer, withdrawal, promotion/undo | Partial | Verify 360 profile, document timeline, guardian links, bulk import, transfer/withdrawal/re-admission and audited undo |
+| Admissions | Enquiries, pipeline, assignment, conversion, family/student linking | Existing | End-to-end web enquiry to CRM, duplicate detection, source attribution, lead scoring and conversion acceptance |
+| Academics | Academic structure, timetable, substitution, lesson plan, syllabus coverage | Partial | Timetable builder with teacher/room conflict detection, substitution workflow, lesson plans and syllabus completion reports |
+| Attendance | Student/staff attendance, late/absence alerts, biometric and QR | Partial — real dashboard trend added in this candidate | Role-scoped daily attendance KPI and 7/30/90-day trend; remaining: daily registers, corrections/approvals, parent alerts, QR flow and verified device ingestion |
+| Exams | Offline exams, marks, moderation, report publication, CBT | Existing | Verify grade books, admit cards, report-card templates, section/subject differences, revaluation and bulk exports |
+| Learning | Homework, assignment submission, digital resources, live classes, courses | Partial | Teacher assignment workflow, student/parent submission, grading, late work, class resources and live-class provider setup |
+| Fees | Fee setup, demand, collection, partial family checkout, refunds, reconciliation | Existing | Verify real gateway settlement only after configuration; cash drawer close, bank/UPI settlement, challans, scholarship/discount approvals and family ledger |
+| Cashier | Daily counter, due queue, partial payments, receipts, reminders | Existing | End-to-end cashier opening/closing, payment-mode reconciliation, shift audit, receipt reprint/void approval and sibling split checkout |
+| Accounts | Income/expense ledger, bank reconciliation, budget, financial statements | Partial | Double-entry ledger, vouchers, bank reconciliation, budget-vs-actual, Tally/export and period close |
+| Payroll / HR | Staff records, leave, attendance, payroll, payslips, recruitment, appraisals | Partial | Full employee lifecycle, attendance-to-payroll, salary structures, statutory deductions, payslip and payroll approval tests |
+| Library | Catalogue, barcode/ISBN, issue/return, fines, reservations | Gap / verify | Confirm legacy library module route/data model; add dedicated circulation and fine lifecycle if missing |
+| Inventory | Vendors, purchase orders, goods receipt, stock movements, reorder | Partial | Verify PO approval, GRN, stock ledger, issue/return, reorder alerts, stock valuation and audit |
+| Assets | Asset register, assignment, depreciation, maintenance, disposal | Partial | Separate fixed assets from consumables; assignment, depreciation schedule, maintenance and disposal approval |
+| Transport | Routes, vehicles, drivers, trips, GPS, boarding | Partial | Verify guardian-facing live location, route attendance, vehicle compliance, breakdown/maintenance and trip event alerts |
+| Hostel | Rooms, capacity, allocation, resident lifecycle, attendance, outpass, mess, laundry | Partial — dedicated workflow added in this candidate | Capacity-enforced room/bed allocation, same-institution student checks, single active allocation, check-out, three-session roll call, independent outpass approval, mess menu/meal attendance, laundry tickets, incident/maintenance registers and append-only activity events; remaining: parent portal, hostel-fee ledger automation, mess stock consumption/wastage and real acceptance |
+| Campus safety | Visitors, gate passes, approvals, incident evidence | Partial | QR/OTP visitor check-in/out, emergency contact, incident workflow, audit and access controls |
+| Communications | Notice board, push, SMS/email/WhatsApp, delivery analytics | Partial | Real provider adapters, consent/opt-out, retries, delivery receipts, DLT templates and channel-cost reporting |
+| Parent / student apps | Fees, attendance, homework, marks, notices, chat, offline sync | Partial | Build/release and test full parent/teacher/student experiences, multi-child account, offline sync conflict handling and push notification delivery |
+| Driver app | Driver login, trip status, GPS and route mapping | Partial | Dedicated least-privilege driver experience and real-device location/boarding acceptance |
+| Biometric | ZKTeco/eSSL ADMS, two-way sync, agent and punch deduplication | Partial | Confirm exact T304F model/firmware/protocol. Implement authenticated ingestion, replay protection, deduplication, user sync, punch reconciliation and disabled-by-default rollout |
+| Website | Page builder, menus, media, SEO, forms, analytics, custom domain | Partial | Drag-and-drop block editor, safe uploads, public enquiry-to-CRM, SEO metadata, canonical/OG, robots/sitemap, analytics, scheduled publish, rollback and domain/TLS verification |
+| AI / knowledge | Grounded assistant, chatbot, predictive analytics, alert engine | Gap / verify | Build retrieval against permission-filtered Tagore records, source citations, audit, PII controls and no cross-institution leakage; no fabricated AI answers |
+| Surveys / engagement | Surveys, feedback, PTM, creatives, alumni | Partial | Verify response analytics, PTM booking/attendance, approval workflows and alumni engagement |
+| Compliance | Daily audits, evidence, independent verification, alerts | Partial | Finish template scheduling, overdue escalation, anti-fake evidence, alert acknowledgement/resolution and role-specific audit dashboards |
+| Platform services | Apps center, module registry, backups, server health, exports, integrations | Partial | Module enable/disable registry, import/export hub, undo centre, backup/restore telemetry, TLS/disk/container/worker health and integration monitoring |
+
+## Visual acceptance standard
+
+1. Calm, consistent light design system; no legacy dark-panel remnants, random accent colors or fixed-width desktop-only layouts.
+2. Persistent role-aware navigation with clear active state, global search, profile and logout.
+3. Dashboard cards show actual source-backed values, time range and last refresh; never fabricate sample metrics in production.
+4. Charts must have useful date ranges and drill-downs; empty states explain setup requirements.
+5. Quick actions are task-oriented and role-scoped; hide neither authorization failures nor operational warnings.
+6. Mobile layouts support the actual task, not only a compressed desktop menu.
+7. Accessible contrast, keyboard navigation, visible validation, loading/error/success states and sensible table pagination.
+
+## Cross-role operational acceptance
+
+Test each module with synthetic records across at least two institutions:
+- Owner: group-wide read/write and oversight, one global authority only.
+- Accounts: approved group-wide finance scope, no unrestricted identity/security administration.
+- Principal: own institution only, including negative tests against other institutions.
+- Coordinator: assigned operational/academic scope.
+- Teacher: assigned classes/students only; attendance, marks, homework, diary and leave.
+- Parent: linked children only; multiple children, partial dues, payment history and notices.
+- Student: own learning, timetable, homework, exams and results only.
+- Cashier: collection, receipt and due workflows; cannot edit fee masters or approve own exceptions.
+- Fee Editor: controlled adjustments with approval/audit.
+- Warden / Hostel Superintendent / Mess Incharge: assigned hostel/boarding/mess scope, outpass approval, roll call, laundry, incident and maintenance responsibilities.
+- Transport Incharge: assigned routes, vehicles, drivers and trip evidence.
+
+## Delivery gates
+
+- Gate A — Visual: dashboard and module directory responsive; no broken links; role-specific screenshots/Playwright acceptance.
+- Gate B — Workflow: create, update, approve, reject, reverse/cancel where applicable, export, audit and recovery paths.
+- Gate C — Security: institution isolation, least privilege, CSRF, throttling, safe uploads, audit, secrets and privacy checks.
+- Gate D — Data: migrations additive, import preview/reconciliation, no destructive live data changes, backups and tested restore.
+- Gate E — Integration: real provider/hardware configuration tested in a non-production environment before activation.
+- Gate F — Release: exact-head ERP CI, full browser acceptance, production Docker build, backup-first deployment, migrations, health probes and public route smoke tests.
+
+**Release rule:** do not mark the ERP complete based on a passing build or a dashboard screenshot. All critical workflows must pass Gates A–F. Hardware/provider items that require unavailable vendor specifications remain explicitly gated rather than falsely marked complete.

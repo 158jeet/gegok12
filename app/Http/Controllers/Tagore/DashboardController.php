@@ -42,6 +42,8 @@ class DashboardController extends Controller
             'students' => 0, 'staff' => 0, 'fee_outstanding' => 0, 'fee_collected' => 0,
             'admission_leads' => 0, 'pending_leads' => 0, 'active_tasks' => 0, 'overdue_tasks' => 0,
             'pending_leave' => 0, 'departments' => 0,
+            'attendance_total_today' => 0, 'attendance_present_today' => 0, 'attendance_rate_today' => null,
+            'attendance_trend' => collect(),
         ];
         if (!$isParent && !empty($institutionIds)) {
             $schoolIds = DB::table('tagore_institutions')->whereIn('id',$institutionIds)->pluck('school_id');
@@ -55,6 +57,53 @@ class DashboardController extends Controller
             $erp['overdue_tasks'] = DB::table('tagore_tasks')->whereIn('institution_id',$institutionIds)->whereIn('status',['open','in_progress','blocked'])->whereNotNull('due_at')->where('due_at','<',now())->count();
             $erp['pending_leave'] = DB::table('teacher_leave_applications')->whereIn('school_id',$schoolIds)->where('status','pending')->whereNull('deleted_at')->count();
             $erp['departments'] = DB::table('tagore_departments')->whereIn('institution_id',$institutionIds)->where('status','active')->count();
+
+            // Attendance is shown only to roles with school-wide or assigned-class visibility.
+            if ($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty()) {
+                $attendanceBase = DB::table('attendances')
+                    ->whereIn('school_id', $schoolIds)
+                    ->whereNull('deleted_at');
+
+                if ($roles->contains('TEACHER') && $roles->intersect(['OWNER','PRINCIPAL','COORDINATOR'])->isEmpty()) {
+                    $assignedStandards = DB::table('class_teacher_links')
+                        ->whereIn('school_id', $schoolIds)
+                        ->where('teacher_id', $userId)
+                        ->where('status', 1)
+                        ->whereNull('deleted_at')
+                        ->pluck('standardLink_id');
+                    $attendanceBase->whereIn('standardLink_id', $assignedStandards);
+                }
+
+                $todayAttendance = (clone $attendanceBase)->whereDate('date', today())
+                    ->selectRaw('COUNT(*) as total')
+                    ->selectRaw('SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END) as present')
+                    ->first();
+                $erp['attendance_total_today'] = (int) ($todayAttendance->total ?? 0);
+                $erp['attendance_present_today'] = (int) ($todayAttendance->present ?? 0);
+                $erp['attendance_rate_today'] = $erp['attendance_total_today'] > 0
+                    ? round(($erp['attendance_present_today'] / $erp['attendance_total_today']) * 100, 1)
+                    : null;
+
+                $trendRows = (clone $attendanceBase)
+                    ->whereBetween('date', [$analyticsStart, now()->endOfDay()])
+                    ->selectRaw('DATE(date) as day')
+                    ->selectRaw('COUNT(*) as total')
+                    ->selectRaw('SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END) as present')
+                    ->groupBy('day')->get()->keyBy('day');
+
+                $erp['attendance_trend'] = collect(range(0, $analyticsDays - 1))->map(function ($offset) use ($analyticsStart, $trendRows) {
+                    $day = $analyticsStart->copy()->addDays($offset)->format('Y-m-d');
+                    $row = $trendRows->get($day);
+                    $total = (int) ($row->total ?? 0);
+                    $present = (int) ($row->present ?? 0);
+                    return (object) [
+                        'day' => $day,
+                        'total' => $total,
+                        'present' => $present,
+                        'rate' => $total > 0 ? round(($present / $total) * 100, 1) : null,
+                    ];
+                });
+            }
         }
         // The Owner receives a true group-wide platform view. Institution staff
         // continue to see only the institutions assigned to their active role.
