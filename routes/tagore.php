@@ -158,6 +158,8 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::post('/payments/confirm', [OnlinePaymentController::class, 'confirm'])->name('tagore.payments.confirm');
     Route::get('/cashier', [CashierController::class, 'index'])->name('tagore.cashier.index');
     Route::get('/cashier/export', [CashierController::class, 'export'])->name('tagore.cashier.export');
+    Route::post('/cashier/shifts/open', [CashierController::class, 'openShift'])->name('tagore.cashier.shift.open');
+    Route::post('/cashier/shifts/{shiftId}/close', [CashierController::class, 'closeShift'])->whereNumber('shiftId')->name('tagore.cashier.shift.close');
     Route::post('/cashier/students/{studentId}/reminder', [CashierController::class, 'sendReminder'])->whereNumber('studentId')->middleware('throttle:5,1')->name('tagore.cashier.reminder');
     Route::get('/cashier/fees', [FeeManagementController::class, 'cashierAssignments'])->name('tagore.cashier.fees');
     Route::post('/cashier/fees/assignments', [FeeManagementController::class, 'storeAssignment'])->name('tagore.cashier.fees.assign');
