@@ -142,6 +142,69 @@ class CommunicationController extends Controller
         ]);
     }
 
+    public function twilioStatus(Request $request)
+    {
+        $authToken = (string) config('services.twilio.token');
+        abort_unless($authToken !== '', 503, 'Twilio status callbacks are not configured.');
+        $signature = (string) $request->header('X-Twilio-Signature', '');
+        $callbackUrl = rtrim((string) config('app.url'), '/') . '/tagore/communications/twilio/status';
+        $validator = new \\Twilio\\Security\\RequestValidator($authToken);
+        abort_unless($signature !== '' && $validator->validate($signature, $callbackUrl, $request->post()), 403, 'Invalid provider callback signature.');
+
+        $data = $request->validate([
+            'MessageSid' => ['required', 'string', 'max:80'],
+            'MessageStatus' => ['required', 'string', 'max:40'],
+            'ErrorCode' => ['nullable', 'string', 'max:40'],
+            'ErrorMessage' => ['nullable', 'string', 'max:1000'],
+        ]);
+        $delivery = DB::table('tagore_message_deliveries')
+            ->where('provider_reference', $data['MessageSid'])
+            ->whereIn('channel', ['sms', 'whatsapp'])->first();
+        abort_unless($delivery, 404, 'No communication delivery matches this provider message.');
+
+        $providerStatus = strtolower($data['MessageStatus']);
+        $mapped = match ($providerStatus) {
+            'accepted', 'queued', 'sending' => 'sending',
+            'sent' => 'sent',
+            'delivered' => 'delivered',
+            'read' => 'read',
+            'undelivered', 'failed' => 'failed',
+            default => null,
+        };
+        abort_unless($mapped, 422, 'Unsupported Twilio message status.');
+
+        $payload = $request->post();
+        $payloadHash = hash('sha256', json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '');
+        DB::transaction(function () use ($delivery, $providerStatus, $mapped, $data, $payload, $payloadHash): void {
+            $inserted = DB::table('tagore_communication_provider_events')->insertOrIgnore([
+                'provider' => 'twilio', 'provider_reference' => $data['MessageSid'],
+                'provider_status' => $providerStatus, 'payload_hash' => $payloadHash,
+                'payload_json' => json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+                'received_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            if ($inserted !== 1) return;
+
+            $current = DB::table('tagore_message_deliveries')->where('id', $delivery->id)->lockForUpdate()->first();
+            $rank = ['queued' => 0, 'sending' => 1, 'sent' => 2, 'delivered' => 3, 'read' => 4, 'failed' => 4];
+            if (($rank[$mapped] ?? -1) < ($rank[$current->status] ?? -1) || in_array($current->status, ['failed', 'read'], true)) return;
+
+            $updates = ['status' => $mapped, 'updated_at' => now()];
+            if (in_array($mapped, ['delivered', 'read'], true)) $updates['delivered_at'] = $current->delivered_at ?: now();
+            if ($mapped === 'failed') $updates['error'] = trim((string) ($data['ErrorCode'] ?? '') . ' ' . (string) ($data['ErrorMessage'] ?? 'Provider reported delivery failure.'));
+            DB::table('tagore_message_deliveries')->where('id', $delivery->id)->update($updates);
+
+            $counts = DB::table('tagore_message_deliveries')->where('campaign_id', $delivery->campaign_id)
+                ->selectRaw("SUM(CASE WHEN status IN ('sent','delivered','read') THEN 1 ELSE 0 END) as sent_count")
+                ->selectRaw("SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) as failed_count")->first();
+            DB::table('tagore_message_campaigns')->where('id', $delivery->campaign_id)->update([
+                'sent_count' => (int) ($counts->sent_count ?? 0),
+                'failed_count' => (int) ($counts->failed_count ?? 0), 'updated_at' => now(),
+            ]);
+        });
+
+        return response()->json(['ok' => true]);
+    }
+
     public function create(Request $request)
     {
         [$roles, $ids] = $this->context($request);
