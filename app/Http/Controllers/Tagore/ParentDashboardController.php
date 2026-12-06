@@ -40,6 +40,33 @@ class ParentDashboardController extends Controller
 
         $studentIds = $children->pluck('student_id');
 
+        $hostelResidents = DB::table('tagore_hostel_allocations as a')
+            ->join('tagore_hostel_rooms as r', 'r.id', '=', 'a.room_id')
+            ->join('tagore_institutions as i', 'i.id', '=', 'r.institution_id')
+            ->whereIn('a.student_id', $studentIds)
+            ->where('a.status', 'active')
+            ->where('r.status', 'active')
+            ->where('i.status', 'active')
+            ->whereNull('i.deleted_at')
+            ->get(['a.student_id', 'a.bed_no', 'a.check_in', 'r.hostel_name', 'r.room_no', 'i.display_name as institution'])
+            ->keyBy('student_id');
+
+        $hostelRollCalls = DB::table('tagore_hostel_roll_calls')
+            ->whereIn('student_id', $studentIds)
+            ->whereDate('attendance_date', today())
+            ->orderBy('session')
+            ->get(['student_id', 'session', 'status', 'attendance_date', 'remarks'])
+            ->groupBy('student_id');
+
+        $hostelOutpasses = DB::table('tagore_hostel_outpasses')
+            ->whereIn('student_id', $studentIds)
+            ->whereIn('status', ['pending', 'approved', 'checked_out'])
+            ->where(function ($query) { $query->whereNull('expected_return_at')->orWhere('expected_return_at', '>=', now()->subDay()); })
+            ->orderByDesc('departure_at')
+            ->limit(50)
+            ->get(['student_id', 'purpose', 'departure_at', 'expected_return_at', 'status'])
+            ->groupBy('student_id');
+
         $feeSummary = DB::table('tagore_fee_obligations as o')
             ->join('tagore_institutions as i', 'i.id', '=', 'o.institution_id')
             ->whereIn('o.student_id', $studentIds)
@@ -150,7 +177,7 @@ class ParentDashboardController extends Controller
             ];
         });
 
-        return view('tagore.parent-dashboard', compact('cards', 'familySummary', 'feeObligations'));
+        return view('tagore.parent-dashboard', compact('cards', 'familySummary', 'feeObligations', 'hostelResidents', 'hostelRollCalls', 'hostelOutpasses'));
     }
 
     private function roles(int $userId)
