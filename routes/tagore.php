@@ -53,9 +53,9 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::get('/system/performance', [PerformanceController::class, 'index'])->name('tagore.performance');
     Route::get('/dashboard/department/{departmentId}', [DashboardController::class, 'departmentProfile'])->whereNumber('departmentId')->name('tagore.department.profile');
     Route::get('/parent', [ParentDashboardController::class, 'index'])->name('tagore.parent.dashboard');
-    Route::get('/inbox', [\\App\\Http\\Controllers\\Tagore\\InboxController::class, 'index'])->name('tagore.inbox.index');
-    Route::patch('/inbox/{notificationId}/read', [\\App\\Http\\Controllers\\Tagore\\InboxController::class, 'markRead'])->where('notificationId', '[A-Fa-f0-9-]{36}')->name('tagore.inbox.read');
-    Route::post('/inbox/read-all', [\\App\\Http\\Controllers\\Tagore\\InboxController::class, 'markAllRead'])->name('tagore.inbox.read-all');
+    Route::get('/inbox', [\App\Http\Controllers\Tagore\InboxController::class, 'index'])->name('tagore.inbox.index');
+    Route::patch('/inbox/{notificationId}/read', [\App\Http\Controllers\Tagore\InboxController::class, 'markRead'])->where('notificationId', '[A-Fa-f0-9-]{36}')->name('tagore.inbox.read');
+    Route::post('/inbox/read-all', [\App\Http\Controllers\Tagore\InboxController::class, 'markAllRead'])->name('tagore.inbox.read-all');
     Route::post('/payments/family/initiate', [FamilyOnlinePaymentController::class, 'initiate'])->name('tagore.payments.family.initiate');
     Route::post('/payments/family/confirm', [FamilyOnlinePaymentController::class, 'confirm'])->name('tagore.payments.family.confirm');
 
