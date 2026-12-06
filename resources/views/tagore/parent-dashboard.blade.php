@@ -42,7 +42,7 @@
 @foreach($feeObligations as $index=>$obligation)
 <tr data-family-allocation-row>
 <td><input type="checkbox" {{ $obligation->available_amount > 0.009 ? 'checked' : '' }} {{ $obligation->available_amount <= 0.009 ? 'disabled' : '' }} class="family-allocation-toggle" aria-label="Include {{ $obligation->student_name }} fee balance" style="width:auto"></td>
-<td>{{ $obligation->student_name }}<input type="hidden" data-allocation-input name="allocations[{{ $index }}][fee_obligation_id]" value="{{ $obligation->fee_obligation_id }}"></td>
+<td>{{ $obligation->student_name }}<div class="tg-kpi-meta"><a href="{{ route('tagore.fees.due-slip',$obligation->fee_obligation_id) }}">Download due slip</a></div><input type="hidden" data-allocation-input name="allocations[{{ $index }}][fee_obligation_id]" value="{{ $obligation->fee_obligation_id }}"></td>
 <td>{{ $obligation->institution }}</td>
 <td>{{ $obligation->due_date ?: '—' }}</td>
 <td>₹{{ number_format($obligation->outstanding_amount,2) }}</td>
