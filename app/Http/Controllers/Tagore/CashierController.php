@@ -100,7 +100,7 @@ class CashierController extends Controller
                 ->where('o.outstanding_amount', '>', 0)->whereIn('i.id', $institutionIds)
                 ->where(function ($filter) use ($needle) {
                     $filter->where('p.name', 'like', $needle)
-                        ->orWhere('p.phone', 'like', $needle)
+                        ->orWhere('p.mobile_no', 'like', $needle)
                         ->orWhere('p.email', 'like', $needle)
                         ->orWhere('s.name', 'like', $needle)
                         ->orWhere('s.registration_number', 'like', $needle);
@@ -110,7 +110,7 @@ class CashierController extends Controller
             }
             $rows = $query->orderBy('p.name')->orderBy('s.name')->orderBy('o.due_date')
                 ->limit(200)->get([
-                    'p.id as parent_user_id', 'p.name as parent_name', 'p.phone as parent_phone',
+                    'p.id as parent_user_id', 'p.name as parent_name', 'p.mobile_no as parent_phone',
                     's.id as student_id', 's.name as student_name', 's.registration_number',
                     'i.id as institution_id', 'i.display_name as institution_name',
                     'o.id as fee_obligation_id', 'o.due_date', 'o.net_amount', 'o.paid_amount', 'o.outstanding_amount',

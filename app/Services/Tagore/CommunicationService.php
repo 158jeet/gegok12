@@ -235,7 +235,7 @@ class CommunicationService
     {
         return match ($channel) {
             'email' => $user->email,
-            'sms', 'whatsapp' => $user->phone,
+            'sms', 'whatsapp' => $user->mobile_no,
             'push' => 'device-token',
             default => null,
         };
@@ -254,7 +254,7 @@ class CommunicationService
         }
 
         if ($channel === 'sms') {
-            if (!$user->phone) {
+            if (!$user->mobile_no) {
                 throw new \RuntimeException('Recipient has no phone number.');
             }
             $sid = config('services.twilio.sid');
@@ -266,7 +266,7 @@ class CommunicationService
             if (!$from) {
                 throw new \RuntimeException('Twilio sender is not configured.');
             }
-            $phone = $this->normalizePhone((string) $user->phone);
+            $phone = $this->normalizePhone((string) $user->mobile_no);
             $to = $phone;
             $sentMessage = (new TwilioClient($sid, $token))->messages->create($to, ['from' => $from, 'body' => $message, 'statusCallback' => route('tagore.communication.twilio.status')]);
             return [
@@ -276,7 +276,7 @@ class CommunicationService
         }
 
         if ($channel === 'whatsapp') {
-            if (!$user->phone || !$template?->provider_template_id) {
+            if (!$user->mobile_no || !$template?->provider_template_id) {
                 throw new \RuntimeException('Recipient phone and an approved WhatsApp Content SID are required.');
             }
             $sid = config('services.twilio.sid');
@@ -285,7 +285,7 @@ class CommunicationService
             if (!$sid || !$token || !$from) {
                 throw new \RuntimeException('Twilio WhatsApp credentials and sender are not configured.');
             }
-            $phone = $this->normalizePhone((string) $user->phone);
+            $phone = $this->normalizePhone((string) $user->mobile_no);
             $parameters = ['from' => $from, 'contentSid' => $template->provider_template_id, 'statusCallback' => route('tagore.communication.twilio.status')];
             if ($templateVariables !== []) {
                 $parameters['contentVariables'] = json_encode($templateVariables, JSON_UNESCAPED_UNICODE);
