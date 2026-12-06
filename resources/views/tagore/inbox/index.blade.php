@@ -20,7 +20,7 @@
 <section class="inbox-list" aria-label="Notifications">
 @forelse($notifications as $notification)
 <article class="inbox-item {{ $notification->read_at ? '' : 'unread' }}">
-<div><div><strong>@if(!$notification->read_at)<span class="inbox-dot" aria-label="Unread"></span>@endif{{ $notification->display_title }}</strong></div><div class="inbox-meta">{{ \Illuminate\\Support\\Carbon::parse($notification->created_at)->format('d M Y, h:i A') }}</div><div class="inbox-message">{{ $notification->display_message }}</div></div>
+<div><div><strong>@if(!$notification->read_at)<span class="inbox-dot" aria-label="Unread"></span>@endif{{ $notification->display_title }}</strong></div><div class="inbox-meta">{{ \Illuminate\Support\Carbon::parse($notification->created_at)->format('d M Y, h:i A') }}</div><div class="inbox-message">{{ $notification->display_message }}</div></div>
 <div class="inbox-actions">@if($notification->action_url)<a class="tg-btn" href="{{ $notification->action_url }}">Open</a>@endif @if(!$notification->read_at)<form method="POST" action="{{ route('tagore.inbox.read',$notification->id) }}">@csrf @method('PATCH')<button class="tg-btn" type="submit">Mark read</button></form>@else<span class="tg-status">Read</span>@endif</div>
 </article>
 @empty
