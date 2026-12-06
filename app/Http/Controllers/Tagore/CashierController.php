@@ -225,7 +225,7 @@ class CashierController extends Controller
         foreach ($paymentIds as $paymentId) {
             try {
                 $receiptMailer->send((int) $paymentId);
-            } catch (\\Throwable $exception) {
+            } catch (\Throwable $exception) {
                 Log::warning('Family counter payment posted but receipt email could not be sent.', [
                     'payment_id' => $paymentId,
                     'parent_user_id' => $parent->id,
