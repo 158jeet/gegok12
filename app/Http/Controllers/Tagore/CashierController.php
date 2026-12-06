@@ -153,6 +153,8 @@ class CashierController extends Controller
 
         $paymentIds = DB::transaction(function () use ($request, $data, $parent, $selected, $institutionIds, $roles, $feeService) {
             $groups = [];
+            $obligationTotals = [];
+            $installmentTotals = [];
             foreach ($selected as $line) {
                 $studentId = (int) $line['student_id'];
                 $institutionId = (int) $line['institution_id'];
@@ -165,14 +167,16 @@ class CashierController extends Controller
                     ->where('student_id', $studentId)->where('institution_id', $institutionId)->lockForUpdate()->first();
                 abort_unless($obligation && (float) $obligation->outstanding_amount > 0, 422, 'A selected fee obligation is no longer outstanding.');
                 $amount = round((float) $line['amount'], 2);
-                abort_if($amount <= 0 || $amount > (float) $obligation->outstanding_amount + 0.009, 422, 'Selected amount exceeds the current outstanding balance.');
+                $obligationTotals[$obligationId] = round(($obligationTotals[$obligationId] ?? 0) + $amount, 2);
+                abort_if($amount <= 0 || $obligationTotals[$obligationId] > (float) $obligation->outstanding_amount + 0.009, 422, 'Combined family allocations exceed this fee obligation balance.');
 
                 $installmentId = empty($line['fee_installment_id']) ? null : (int) $line['fee_installment_id'];
                 if ($installmentId !== null) {
                     $installment = DB::table('tagore_fee_installments')->where('id', $installmentId)
                         ->where('fee_obligation_id', $obligationId)->lockForUpdate()->first();
                     abort_unless($installment && (float) $installment->outstanding_amount > 0, 422, 'The selected installment is no longer outstanding.');
-                    abort_if($amount > (float) $installment->outstanding_amount + 0.009, 422, 'Amount exceeds the selected installment balance.');
+                    $installmentTotals[$installmentId] = round(($installmentTotals[$installmentId] ?? 0) + $amount, 2);
+                    abort_if($installmentTotals[$installmentId] > (float) $installment->outstanding_amount + 0.009, 422, 'Combined allocations exceed the selected installment balance.');
                 }
 
                 $key = $studentId . ':' . $institutionId;
