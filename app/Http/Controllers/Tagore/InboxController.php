@@ -1,12 +1,12 @@
 <?php
 
-namespace App\\Http\\Controllers\\Tagore;
+namespace App\Http\Controllers\Tagore;
 
-use App\\Http\\Controllers\\Controller;
-use App\\Models\\User;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\View\\View;
+use App\Http\Controllers\Controller;
+use App\Models\User;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
 
 class InboxController extends Controller
 {
