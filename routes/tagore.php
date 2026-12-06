@@ -41,7 +41,7 @@ use App\Http\Controllers\Tagore\HostelController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/tagore/payments/webhook/{gateway}', [OnlinePaymentController::class, 'webhook'])->where('gateway', 'razorpay')->withoutMiddleware([\App\Http\Middleware\VerifyCsrfToken::class]);
-Route::post('/tagore/communications/twilio/status', [\\App\\Http\\Controllers\\Tagore\\CommunicationController::class, 'twilioStatus'])->middleware('throttle:120,1')->withoutMiddleware([\\App\\Http\\Middleware\\VerifyCsrfToken::class])->name('tagore.communication.twilio.status');
+Route::post('/tagore/communications/twilio/status', [\App\Http\Controllers\Tagore\CommunicationController::class, 'twilioStatus'])->middleware('throttle:120,1')->withoutMiddleware([\App\Http\Middleware\VerifyCsrfToken::class])->name('tagore.communication.twilio.status');
 Route::get('/tagore/security/gatepass/verify/{token}', [SecurityController::class, 'verifyPass'])->middleware('throttle:30,1')->name('tagore.security.gatepass.verify');
 
 Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->prefix('tagore')->group(function () {
