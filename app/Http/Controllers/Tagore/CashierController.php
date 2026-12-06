@@ -4,6 +4,9 @@ namespace App\Http\Controllers\Tagore;
 
 use App\Http\Controllers\Controller;
 use App\Events\SinglePushEvent;
+use App\Services\Tagore\FeeService;
+use App\Services\Tagore\FeeReceiptMailer;
+use Illuminate\Support\Facades\Log;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -69,6 +72,166 @@ class CashierController extends Controller
             ->get(['s.*', 'i.display_name as institution_name']);
 
         return view('tagore.cashier.index', compact('roles', 'filters', 'summary', 'modeTotals', 'transactions', 'dueStudents', 'institutions', 'activeShift', 'recentShifts'));
+    }
+
+    public function family(Request $request): View
+    {
+        [$roles, $institutionIds] = $this->scope($request);
+        abort_unless($roles->intersect(['OWNER', 'ACCOUNTS', 'CASHIER'])->isNotEmpty(), 403);
+        if ($this->cashierOnly($roles)) $this->assertCashierPermission($request, 'fee.collect');
+
+        $search = trim((string) $request->query('q', ''));
+        $activeShift = DB::table('tagore_cashier_shifts')
+            ->where('cashier_user_id', $request->user()->id)->where('status', 'open')->first();
+        $rows = collect();
+        if (mb_strlen($search) >= 2) {
+            $needle = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $search) . '%';
+            $query = DB::table('tagore_parent_students as ps')
+                ->join('users as p', 'p.id', '=', 'ps.parent_user_id')
+                ->join('users as s', 's.id', '=', 'ps.student_id')
+                ->join('tagore_institutions as i', 'i.school_id', '=', 's.school_id')
+                ->join('tagore_fee_obligations as o', function ($join) {
+                    $join->on('o.student_id', '=', 's.id')->on('o.institution_id', '=', 'i.id');
+                })
+                ->where('ps.status', 'active')->where('p.usergroup_id', 7)->where('p.status', 'active')
+                ->where('s.usergroup_id', 6)->where('s.status', 'active')
+                ->whereNull('p.deleted_at')->whereNull('s.deleted_at')
+                ->where('i.status', 'active')->whereNull('i.deleted_at')
+                ->where('o.outstanding_amount', '>', 0)->whereIn('i.id', $institutionIds)
+                ->where(function ($filter) use ($needle) {
+                    $filter->where('p.name', 'like', $needle)
+                        ->orWhere('p.phone', 'like', $needle)
+                        ->orWhere('p.email', 'like', $needle)
+                        ->orWhere('s.name', 'like', $needle)
+                        ->orWhere('s.registration_number', 'like', $needle);
+                });
+            if ($this->cashierOnly($roles) && $activeShift) {
+                $query->where('i.id', (int) $activeShift->institution_id);
+            }
+            $rows = $query->orderBy('p.name')->orderBy('s.name')->orderBy('o.due_date')
+                ->limit(200)->get([
+                    'p.id as parent_user_id', 'p.name as parent_name', 'p.phone as parent_phone',
+                    's.id as student_id', 's.name as student_name', 's.registration_number',
+                    'i.id as institution_id', 'i.display_name as institution_name',
+                    'o.id as fee_obligation_id', 'o.due_date', 'o.net_amount', 'o.paid_amount', 'o.outstanding_amount',
+                ]);
+        }
+        $familyParents = $rows->groupBy('parent_user_id');
+        $obligationIds = $rows->pluck('fee_obligation_id')->map(fn ($id) => (int) $id)->all();
+        $installments = $obligationIds
+            ? DB::table('tagore_fee_installments')->whereIn('fee_obligation_id', $obligationIds)
+                ->where('outstanding_amount', '>', 0)->orderBy('due_date')->get()->groupBy('fee_obligation_id')
+            : collect();
+
+        return view('tagore.cashier.family', compact('search', 'familyParents', 'installments', 'activeShift'));
+    }
+
+    public function familyCollect(Request $request, FeeService $feeService, FeeReceiptMailer $receiptMailer)
+    {
+        [$roles, $institutionIds] = $this->scope($request);
+        abort_unless($roles->intersect(['OWNER', 'ACCOUNTS', 'CASHIER'])->isNotEmpty(), 403);
+        if ($this->cashierOnly($roles)) $this->assertCashierPermission($request, 'fee.collect');
+
+        $data = $request->validate([
+            'parent_user_id' => ['required', 'integer'],
+            'payment_mode' => ['required', 'in:cash,upi,card,cheque,bank_transfer,other'],
+            'reference_number' => ['nullable', 'string', 'max:160'],
+            'allocations' => ['required', 'array', 'min:1', 'max:100'],
+            'allocations.*.selected' => ['nullable', 'in:1'],
+            'allocations.*.fee_obligation_id' => ['required', 'integer'],
+            'allocations.*.student_id' => ['required', 'integer'],
+            'allocations.*.institution_id' => ['required', 'integer'],
+            'allocations.*.amount' => ['required', 'numeric', 'min:0.01'],
+            'allocations.*.fee_installment_id' => ['nullable', 'integer'],
+        ]);
+        $parent = DB::table('users')->where('id', (int) $data['parent_user_id'])
+            ->where('usergroup_id', 7)->where('status', 'active')->whereNull('deleted_at')->first();
+        abort_unless($parent, 404, 'Active parent account not found.');
+
+        $selected = collect($data['allocations'])->filter(fn ($row) => (string) ($row['selected'] ?? '') === '1')->values();
+        abort_if($selected->isEmpty(), 422, 'Select at least one child fee obligation to collect.');
+
+        $paymentIds = DB::transaction(function () use ($request, $data, $parent, $selected, $institutionIds, $roles, $feeService) {
+            $groups = [];
+            foreach ($selected as $line) {
+                $studentId = (int) $line['student_id'];
+                $institutionId = (int) $line['institution_id'];
+                $obligationId = (int) $line['fee_obligation_id'];
+                abort_unless(in_array($institutionId, $institutionIds, true), 403);
+                abort_unless(DB::table('tagore_parent_students')->where('parent_user_id', $parent->id)
+                    ->where('student_id', $studentId)->where('status', 'active')->exists(), 403, 'This child is not actively linked to the selected parent.');
+
+                $obligation = DB::table('tagore_fee_obligations')->where('id', $obligationId)
+                    ->where('student_id', $studentId)->where('institution_id', $institutionId)->lockForUpdate()->first();
+                abort_unless($obligation && (float) $obligation->outstanding_amount > 0, 422, 'A selected fee obligation is no longer outstanding.');
+                $amount = round((float) $line['amount'], 2);
+                abort_if($amount <= 0 || $amount > (float) $obligation->outstanding_amount + 0.009, 422, 'Selected amount exceeds the current outstanding balance.');
+
+                $installmentId = empty($line['fee_installment_id']) ? null : (int) $line['fee_installment_id'];
+                if ($installmentId !== null) {
+                    $installment = DB::table('tagore_fee_installments')->where('id', $installmentId)
+                        ->where('fee_obligation_id', $obligationId)->lockForUpdate()->first();
+                    abort_unless($installment && (float) $installment->outstanding_amount > 0, 422, 'The selected installment is no longer outstanding.');
+                    abort_if($amount > (float) $installment->outstanding_amount + 0.009, 422, 'Amount exceeds the selected installment balance.');
+                }
+
+                $key = $studentId . ':' . $institutionId;
+                $groups[$key] ??= ['student_id' => $studentId, 'institution_id' => $institutionId, 'allocations' => []];
+                $groups[$key]['allocations'][] = [
+                    'fee_obligation_id' => $obligationId,
+                    'fee_installment_id' => $installmentId,
+                    'amount' => $amount,
+                ];
+            }
+
+            $ids = [];
+            foreach ($groups as $group) {
+                $shiftId = null;
+                if ($this->cashierOnly($roles)) {
+                    $shift = DB::table('tagore_cashier_shifts')->where('cashier_user_id', $request->user()->id)
+                        ->where('institution_id', $group['institution_id'])->where('status', 'open')->lockForUpdate()->first();
+                    abort_unless($shift, 409, 'Open a cashier shift for each institution before collecting family fees.');
+                    $shiftId = (int) $shift->id;
+                }
+                $amount = round(collect($group['allocations'])->sum('amount'), 2);
+                $ids[] = $feeService->recordOfflinePayment(
+                    $group['student_id'], $group['institution_id'], $amount, (int) $parent->id,
+                    (int) $request->user()->id, $data['reference_number'] ?? null,
+                    $group['allocations'], $data['payment_mode'], $shiftId
+                );
+            }
+
+            DB::table('tagore_audit_events')->insert([
+                'user_id' => $request->user()->id,
+                'institution_id' => (int) $groups[array_key_first($groups)]['institution_id'],
+                'action' => 'FAMILY_COUNTER_CHECKOUT_RECORDED',
+                'entity_type' => 'users',
+                'entity_id' => (int) $parent->id,
+                'old_values_json' => null,
+                'new_values_json' => json_encode(['payment_ids' => $ids, 'child_count' => count($groups), 'payment_mode' => $data['payment_mode']]),
+                'ip_address' => $request->ip(),
+                'user_agent' => substr((string) $request->userAgent(), 0, 1000),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+            return $ids;
+        });
+
+        foreach ($paymentIds as $paymentId) {
+            try {
+                $receiptMailer->send((int) $paymentId);
+            } catch (\\Throwable $exception) {
+                Log::warning('Family counter payment posted but receipt email could not be sent.', [
+                    'payment_id' => $paymentId,
+                    'parent_user_id' => $parent->id,
+                    'exception' => $exception->getMessage(),
+                ]);
+            }
+        }
+
+        return redirect()->route('tagore.cashier.family', ['q' => $parent->name])
+            ->with('success', count($paymentIds) . ' child payment receipt(s) issued in one family checkout.');
     }
 
     public function sendReminder(Request $request, int $studentId)
