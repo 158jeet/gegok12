@@ -23,7 +23,13 @@ class TagoreParentHostelSummaryTest extends TestCase
     public function test_parent_sees_only_linked_child_hostel_allocation_and_daily_roll_call(): void
     {
         $parent = User::query()->where('email', 'parent@tagore-demo.local')->firstOrFail();
-        $link = DB::table('tagore_parent_students')->where('parent_user_id', $parent->id)->where('status', 'active')->first();
+        $link = DB::table('tagore_parent_students as ps')
+            ->join('users as child', 'child.id', '=', 'ps.student_id')
+            ->where('ps.parent_user_id', $parent->id)
+            ->where('ps.status', 'active')
+            ->where('child.status', 'active')
+            ->whereNull('child.deleted_at')
+            ->first(['ps.student_id']);
         $this->assertNotNull($link, 'Seeded parent must have an active linked child.');
         $student = User::query()->where('id', $link->student_id)->whereNull('deleted_at')->firstOrFail();
         $institutionId = (int) DB::table('tagore_institutions')->where('school_id', $student->school_id)->where('status', 'active')->value('id');
@@ -41,7 +47,7 @@ class TagoreParentHostelSummaryTest extends TestCase
         ]);
 
         $this->actingAs($parent)->get(route('tagore.parent.dashboard'))
-            ->assertOk()->assertSee('Hostel & boarding updates')
+            ->assertOk()->assertSee('Hostel & boarding updates', false)
             ->assertSee('Parent Portal QA Hostel')->assertSee('Morning: Present');
     }
 }
