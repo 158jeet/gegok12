@@ -98,7 +98,9 @@
     @endforelse
     </div>
   </section>
+  @if($roles->intersect(['OWNER', 'ACCOUNTS', 'CASHIER'])->isNotEmpty())
   <section class="tg-section"><div class="tg-section-head"><div><h2>Family / sibling counter checkout</h2><p>Search one parent, select dues across linked children and issue a separate receipt for each child in one checkout.</p></div><a class="tg-btn primary" href="{{ route('tagore.cashier.family') }}">Open family checkout</a></div></section>
+  @endif
   <section class="tg-section" id="quick-collect">
     <div class="tg-section-head"><div><h2>Quick collect</h2><p>Search by student name, admission number or student ID. Record a full or partial payment and issue the receipt immediately.</p></div><span class="tg-status">{{ $dueStudents->count() }} matching students</span></div>
     <form class="tg-card cashier-filter" method="GET" action="{{ route('tagore.cashier.index') }}" style="padding:14px">
