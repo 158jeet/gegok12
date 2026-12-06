@@ -5,6 +5,7 @@ namespace App\Services\Tagore;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Twilio\Rest\Client as TwilioClient;
 
@@ -142,6 +143,14 @@ class CommunicationService
                     'error' => null,
                 ]);
                 $sent++;
+                $this->recordInboxNotification(
+                    (int) $deliveryId,
+                    (int) $user->id,
+                    (int) $campaign->id,
+                    (string) $campaign->channel,
+                    (string) ($template?->subject ?: $campaign->title),
+                    $message
+                );
 
                 try {
                     $this->costs->record(
@@ -178,6 +187,48 @@ class CommunicationService
         ]);
 
         return compact('sent', 'failed');
+    }
+
+    private function recordInboxNotification(int $deliveryId, int $userId, int $campaignId, string $channel, string $title, string $message): void
+    {
+        try {
+            DB::transaction(function () use ($deliveryId, $userId, $campaignId, $channel, $title, $message): void {
+                if (DB::table('tagore_communication_inbox_links')->where('delivery_id', $deliveryId)->exists()) {
+                    return;
+                }
+                $notificationId = (string) Str::uuid();
+                DB::table('notifications')->insert([
+                    'id' => $notificationId,
+                    'type' => \App\Notifications\NewMessageNotification::class,
+                    'notifiable_type' => \App\Models\User::class,
+                    'notifiable_id' => $userId,
+                    'data' => json_encode(['data' => [
+                        'title' => $title,
+                        'message' => $message,
+                        'channel' => $channel,
+                        'campaign_id' => $campaignId,
+                        'delivery_id' => $deliveryId,
+                    ]], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    'read_at' => null,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+                DB::table('tagore_communication_inbox_links')->insert([
+                    'delivery_id' => $deliveryId,
+                    'notification_id' => $notificationId,
+                    'user_id' => $userId,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            });
+        } catch (\Throwable $exception) {
+            Log::warning('Communication was sent but its in-app inbox copy could not be stored.', [
+                'campaign_id' => $campaignId,
+                'delivery_id' => $deliveryId,
+                'user_id' => $userId,
+                'exception' => $exception->getMessage(),
+            ]);
+        }
     }
 
     private function destination(string $channel, $user): ?string

@@ -110,6 +110,21 @@ class CashierController extends Controller
                 'message' => $message,
                 'type' => 'private message',
             ]));
+            DB::table('notifications')->insert([
+                'id' => (string) \Illuminate\Support\Str::uuid(),
+                'type' => \App\Notifications\NewMessageNotification::class,
+                'notifiable_type' => \App\Models\User::class,
+                'notifiable_id' => $parent->id,
+                'data' => json_encode(['data' => [
+                    'title' => 'Fee reminder',
+                    'message' => $message,
+                    'url' => '/tagore/parent',
+                    'channel' => 'push',
+                ]], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                'read_at' => null,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
         }
 
         DB::table('tagore_audit_events')->insert([
