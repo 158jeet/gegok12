@@ -1,9 +1,19 @@
 # MultiSchoolERP parity register — Tagore ERP
 
-**Baseline:** `main` at `8ae9fe0075a8804450303ed75526530ebacbe920` (4 December 2026)  
-**Production release currently deployed:** `a9cc7c5f4c8939f16ac245e3c17d6ec1066eeaa3`  
+**Baseline:** `main` at `15cf1cec16e8a6333663577e5fa0eb327eb72f0c` (6 December 2026)  
+**Production release currently deployed:** `15cf1cec16e8a6333663577e5fa0eb327eb72f0c`  
 **Benchmark:** MultiSchoolERP v3.8 school portal, public product pages and public documentation.  
 **Purpose:** Track visual and operational parity without confusing a route, menu item, database table or generic CRUD screen with a finished business workflow.
+
+
+
+## Latest verified release update — 6 December 2026
+
+Production deployment of `15cf1cec16e8a6333663577e5fa0eb327eb72f0c` passed the backup-first deployment workflow, migrations, container health checks and HTTPS login smoke. The separate internet-facing verification passed for the ERP login and the listed TPS/TIER public routes (some initial requests required retry after transient timeouts). ERP CI, full acceptance convergence and testing-release workflows also passed. These results verify the release pipeline and tested workflows; they do not imply every domain in this register is complete.
+
+PR #180 added a private user inbox, institution-scoped communication recipient checks, Twilio status callback verification/deduplication, family/sibling cashier counter checkout, audited fee due slips, parent-facing hostel summary and transport boarding assignment integrity. Continue to treat the remaining items in the matrix as partial until their complete lifecycle and cross-role acceptance is evidenced.
+
+The consolidated workstream and exit criteria are tracked in [Final Completion Programme](research/tagore-erp/FINAL_COMPLETION_PROGRAMME.md).
 
 ## Non-negotiable Tagore architecture
 
