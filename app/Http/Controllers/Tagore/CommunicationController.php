@@ -108,6 +108,103 @@ class CommunicationController extends Controller
         ));
     }
 
+    public function previewAudience(Request $request)
+    {
+        [$roles, $ids] = $this->context($request);
+        abort_unless($roles->contains('OWNER') || $roles->contains('ACCOUNTS') || $roles->intersect(['PRINCIPAL', 'COORDINATOR'])->isNotEmpty(), 403);
+        $data = $request->validate(['institution_id' => 'required|integer', 'audience_json' => 'required|json']);
+        $institutionId = (int) $data['institution_id'];
+        abort_unless(in_array($institutionId, $ids, true), 403);
+        $audience = json_decode($data['audience_json'], true);
+        abort_unless(is_array($audience) && (!empty($audience['user_ids']) || !empty($audience['usergroup_ids'])), 422, 'Select recipient IDs or user groups.');
+        $schoolId = DB::table('tagore_institutions')->where('id', $institutionId)->value('school_id');
+        abort_unless($schoolId, 422, 'The selected institution is not linked to an active school.');
+        $query = DB::table('users')->whereNull('deleted_at')->where('school_id', $schoolId);
+        $requestedIds = array_values(array_unique(array_filter(array_map('intval', (array) ($audience['user_ids'] ?? [])), fn ($id) => $id > 0)));
+        if (!empty($audience['user_ids'])) {
+            abort_unless($requestedIds !== [], 422, 'Recipient IDs must contain positive user IDs.');
+            $query->whereIn('id', $requestedIds);
+        }
+        $groupIds = array_values(array_unique(array_filter(array_map('intval', (array) ($audience['usergroup_ids'] ?? [])), fn ($id) => $id > 0)));
+        if (!empty($audience['usergroup_ids'])) {
+            abort_unless($groupIds !== [], 422, 'User group IDs must contain positive IDs.');
+            $query->whereIn('usergroup_id', $groupIds);
+        }
+        $count = (clone $query)->count();
+        $matchedIds = $requestedIds ? (clone $query)->whereIn('id', $requestedIds)->count() : null;
+
+        return response()->json([
+            'recipient_count' => $count,
+            'requested_user_ids' => count($requestedIds),
+            'matched_user_ids' => $matchedIds,
+            'excluded_user_ids' => $matchedIds === null ? 0 : max(0, count($requestedIds) - $matchedIds),
+            'institution_id' => $institutionId,
+        ]);
+    }
+
+    public function twilioStatus(Request $request)
+    {
+        $authToken = (string) config('services.twilio.token');
+        abort_unless($authToken !== '', 503, 'Twilio status callbacks are not configured.');
+        $signature = (string) $request->header('X-Twilio-Signature', '');
+        $callbackUrl = rtrim((string) config('app.url'), '/') . '/tagore/communications/twilio/status';
+        $validator = new \Twilio\Security\RequestValidator($authToken);
+        abort_unless($signature !== '' && $validator->validate($signature, $callbackUrl, $request->post()), 403, 'Invalid provider callback signature.');
+
+        $data = $request->validate([
+            'MessageSid' => ['required', 'string', 'max:80'],
+            'MessageStatus' => ['required', 'string', 'max:40'],
+            'ErrorCode' => ['nullable', 'string', 'max:40'],
+            'ErrorMessage' => ['nullable', 'string', 'max:1000'],
+        ]);
+        $delivery = DB::table('tagore_message_deliveries')
+            ->where('provider_reference', $data['MessageSid'])
+            ->whereIn('channel', ['sms', 'whatsapp'])->first();
+        abort_unless($delivery, 404, 'No communication delivery matches this provider message.');
+
+        $providerStatus = strtolower($data['MessageStatus']);
+        $mapped = match ($providerStatus) {
+            'accepted', 'queued', 'sending' => 'sending',
+            'sent' => 'sent',
+            'delivered' => 'delivered',
+            'read' => 'read',
+            'undelivered', 'failed' => 'failed',
+            default => null,
+        };
+        abort_unless($mapped, 422, 'Unsupported Twilio message status.');
+
+        $payload = $request->post();
+        $payloadHash = hash('sha256', json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?: '');
+        DB::transaction(function () use ($delivery, $providerStatus, $mapped, $data, $payload, $payloadHash): void {
+            $inserted = DB::table('tagore_communication_provider_events')->insertOrIgnore([
+                'provider' => 'twilio', 'provider_reference' => $data['MessageSid'],
+                'provider_status' => $providerStatus, 'payload_hash' => $payloadHash,
+                'payload_json' => json_encode($payload, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE),
+                'received_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            if ($inserted !== 1) return;
+
+            $current = DB::table('tagore_message_deliveries')->where('id', $delivery->id)->lockForUpdate()->first();
+            $rank = ['queued' => 0, 'sending' => 1, 'sent' => 2, 'delivered' => 3, 'read' => 4, 'failed' => 4];
+            if (($rank[$mapped] ?? -1) < ($rank[$current->status] ?? -1) || in_array($current->status, ['failed', 'read'], true)) return;
+
+            $updates = ['status' => $mapped, 'updated_at' => now()];
+            if (in_array($mapped, ['delivered', 'read'], true)) $updates['delivered_at'] = $current->delivered_at ?: now();
+            if ($mapped === 'failed') $updates['error'] = trim((string) ($data['ErrorCode'] ?? '') . ' ' . (string) ($data['ErrorMessage'] ?? 'Provider reported delivery failure.'));
+            DB::table('tagore_message_deliveries')->where('id', $delivery->id)->update($updates);
+
+            $counts = DB::table('tagore_message_deliveries')->where('campaign_id', $delivery->campaign_id)
+                ->selectRaw("SUM(CASE WHEN status IN ('sent','delivered','read') THEN 1 ELSE 0 END) as sent_count")
+                ->selectRaw("SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) as failed_count")->first();
+            DB::table('tagore_message_campaigns')->where('id', $delivery->campaign_id)->update([
+                'sent_count' => (int) ($counts->sent_count ?? 0),
+                'failed_count' => (int) ($counts->failed_count ?? 0), 'updated_at' => now(),
+            ]);
+        });
+
+        return response()->json(['ok' => true]);
+    }
+
     public function create(Request $request)
     {
         [$roles, $ids] = $this->context($request);
@@ -145,6 +242,20 @@ class CommunicationController extends Controller
         $audience = json_decode($data['audience_json'], true);
         abort_unless(is_array($audience), 422, 'Audience JSON must be an object/array.');
         abort_unless(!empty($audience['user_ids']) || !empty($audience['usergroup_ids']), 422, 'Choose explicit recipient IDs or user groups; blank audiences are blocked.');
+        $schoolId = DB::table('tagore_institutions')->where('id', $institutionId)->value('school_id');
+        abort_unless($schoolId, 422, 'The selected institution is not linked to an active school.');
+        $recipientQuery = DB::table('users')->whereNull('deleted_at')->where('school_id', $schoolId);
+        if (!empty($audience['user_ids'])) {
+            $userIds = array_values(array_unique(array_filter(array_map('intval', (array) $audience['user_ids']), fn ($id) => $id > 0)));
+            abort_unless($userIds !== [], 422, 'Recipient IDs must contain positive user IDs.');
+            $recipientQuery->whereIn('id', $userIds);
+        }
+        if (!empty($audience['usergroup_ids'])) {
+            $groupIds = array_values(array_unique(array_filter(array_map('intval', (array) $audience['usergroup_ids']), fn ($id) => $id > 0)));
+            abort_unless($groupIds !== [], 422, 'User group IDs must contain positive IDs.');
+            $recipientQuery->whereIn('usergroup_id', $groupIds);
+        }
+        abort_if($recipientQuery->count() < 1, 422, 'The selected audience has no active recipients in this institution.');
 
         $status = empty($data['scheduled_at']) ? 'queued' : 'scheduled';
         $id = DB::table('tagore_message_campaigns')->insertGetId([

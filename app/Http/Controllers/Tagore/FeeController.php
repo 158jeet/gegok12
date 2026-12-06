@@ -331,6 +331,34 @@ class FeeController extends Controller
 
         return back()->with('success', 'Verified gateway refund recorded. The affected fee balances are available for a fresh checkout.');
     }
+    public function dueSlip(Request $request, int $obligationId)
+    {
+        $userId = (int) $request->user()->id;
+        $roles = $this->roles($userId);
+        $obligation = DB::table('tagore_fee_obligations as o')
+            ->join('users as u', 'u.id', '=', 'o.student_id')
+            ->join('tagore_institutions as i', 'i.id', '=', 'o.institution_id')
+            ->where('o.id', $obligationId)
+            ->whereNull('u.deleted_at')->where('i.status', 'active')->whereNull('i.deleted_at')
+            ->first(['o.*', 'u.name as student_name', 'u.registration_number', 'i.display_name as institution_name']);
+        abort_unless($obligation, 404);
+        $this->authorizeStudent($userId, (int) $obligation->student_id, (int) $obligation->institution_id, $roles);
+
+        $items = DB::table('tagore_fee_obligation_items')->where('fee_obligation_id', $obligationId)->orderBy('id')->get();
+        $installments = DB::table('tagore_fee_installments')->where('fee_obligation_id', $obligationId)->orderBy('installment_no')->get();
+        DB::table('tagore_audit_events')->insert([
+            'user_id' => $userId, 'institution_id' => $obligation->institution_id,
+            'action' => 'FEE_DUE_SLIP_GENERATED', 'entity_type' => 'tagore_fee_obligations', 'entity_id' => $obligationId,
+            'old_values_json' => null,
+            'new_values_json' => json_encode(['student_id' => $obligation->student_id, 'outstanding_amount' => $obligation->outstanding_amount]),
+            'ip_address' => $request->ip(), 'user_agent' => substr((string) $request->userAgent(), 0, 1000),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $pdf = Pdf::loadView('tagore.fees.due-slip', compact('obligation', 'items', 'installments'));
+        return $pdf->download('tagore-due-slip-'.$obligationId.'.pdf');
+    }
+
     public function receipt(Request $request, int $paymentId)
     {
         $userId = (int) $request->user()->id;
@@ -342,6 +370,20 @@ class FeeController extends Controller
             ->first(['p.*', 'u.name as student', 'i.display_name as institution']);
         abort_unless($payment, 404);
         $this->authorizeStudent($userId, (int) $payment->student_id, (int) $payment->institution_id, $roles);
+
+        DB::table('tagore_audit_events')->insert([
+            'user_id' => $userId,
+            'institution_id' => $payment->institution_id,
+            'action' => 'PAYMENT_RECEIPT_REPRINTED',
+            'entity_type' => 'tagore_payments',
+            'entity_id' => $paymentId,
+            'old_values_json' => null,
+            'new_values_json' => json_encode(['receipt_no' => $payment->receipt_no, 'channel' => 'pdf_download']),
+            'ip_address' => $request->ip(),
+            'user_agent' => substr((string) $request->userAgent(), 0, 1000),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
 
         $allocations = DB::table('tagore_payment_allocations as a')
             ->leftJoin('tagore_fee_obligations as o', 'o.id', '=', 'a.fee_obligation_id')

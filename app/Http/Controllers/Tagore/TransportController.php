@@ -106,6 +106,16 @@ class TransportController extends Controller
         abort_unless($roles->contains('OWNER') || $roles->intersect(['TRANSPORT','TRANSPORT_INCHARGE','PRINCIPAL'])->isNotEmpty(),403);
         $trip=DB::table('tagore_transport_trips')->where('id',$tripId)->whereIn('institution_id',$ids)->first(); abort_unless($trip,404);
         $d=$request->validate(['student_id'=>'required|integer','event_type'=>'required|in:boarded,deboarded','method'=>'nullable|string|max:30']);
+        $student = DB::table('users as u')
+            ->join('tagore_institutions as i', 'i.school_id', '=', 'u.school_id')
+            ->where('u.id', (int) $d['student_id'])
+            ->where('u.usergroup_id', 6)->where('u.status', 'active')->whereNull('u.deleted_at')
+            ->where('i.id', (int) $trip->institution_id)->where('i.status', 'active')->whereNull('i.deleted_at')
+            ->first(['u.id']);
+        abort_unless($student, 422, 'Student is not active in this transport institution.');
+        abort_unless(DB::table('tagore_transport_assignments')
+            ->where('route_id', $trip->route_id)->where('student_id', $student->id)->where('status', 'active')->exists(),
+            422, 'Student is not actively assigned to this trip route.');
         DB::table('tagore_transport_boardings')->insert($d+['trip_id'=>$tripId,'recorded_by'=>$request->user()->id,'recorded_at'=>now(),'created_at'=>now(),'updated_at'=>now()]);
         return response()->json(['ok'=>true]);
     }

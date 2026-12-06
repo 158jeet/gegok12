@@ -5,7 +5,7 @@
 <main class="tg-main">
 @if(session('success'))<div class="tg-card" role="status" style="margin-bottom:14px">{{ session('success') }}</div>@endif
 @if(session('error'))<div class="tg-card" role="alert" style="margin-bottom:14px;border-color:#e5a6a6;color:#9b1c1c">{{ session('error') }}</div>@endif
-<section class="tg-hero"><h1>Your family's school at a glance.</h1><p>Attendance, results, fees and school communication are organised around your children — not around ERP modules.</p><div class="tg-hero-actions"><a class="tg-btn" href="{{ route('tagore.dashboard') }}">ERP home</a><a class="tg-btn" href="{{ route('tagore.diary.index') }}">Open daily diary</a></div></section>
+<section class="tg-hero"><h1>Your family's school at a glance.</h1><p>Attendance, results, fees and school communication are organised around your children — not around ERP modules.</p><div class="tg-hero-actions"><a class="tg-btn" href="{{ route('tagore.dashboard') }}">ERP home</a><a class="tg-btn" href="{{ route('tagore.diary.index') }}">Open daily diary</a><a class="tg-btn primary" href="{{ route('tagore.inbox.index') }}">Messages & notifications</a></div></section>
 @if($cards->isEmpty())
 <div class="tg-card tg-empty"><strong>No children linked yet</strong><span>Ask the school office to link this parent account with the student's school account.</span></div>
 @else
@@ -20,6 +20,19 @@
 <div><div class="tg-kpi-label">Balance remaining</div><strong style="font-size:21px;display:block;margin-top:5px">₹{{ number_format($familySummary->outstanding, 2) }}</strong></div>
 </div>
 </section>
+@if($hostelResidents->isNotEmpty())
+<section class="tg-card" style="margin-bottom:20px" aria-labelledby="hostel-family-heading">
+<div class="tg-section-head"><div><h2 id="hostel-family-heading">Hostel & boarding updates</h2><p>Current resident allocation, today's roll call and recent outpass status for your linked children.</p></div></div>
+<div class="tg-table-wrap"><table><thead><tr><th>Child</th><th>Institution</th><th>Hostel / room</th><th>Today's roll call</th><th>Outpass</th></tr></thead><tbody>
+@foreach($hostelResidents as $studentId=>$resident)
+@php($childCard = $cards->firstWhere('student_id',$studentId))
+<tr><td>{{ $childCard->name ?? 'Linked child' }}</td><td>{{ $resident->institution }}</td><td>{{ $resident->hostel_name }} · {{ $resident->room_no }} / bed {{ $resident->bed_no }}</td>
+<td>@forelse(($hostelRollCalls->get($studentId) ?? collect()) as $roll)<span class="tg-status">{{ ucfirst($roll->session) }}: {{ ucfirst($roll->status) }}</span> @empty<span class="tg-kpi-meta">No roll call recorded today</span>@endforelse</td>
+<td>@forelse(($hostelOutpasses->get($studentId) ?? collect()) as $pass)<span class="tg-status">{{ ucfirst(str_replace('_',' ',$pass->status)) }} · {{ $pass->purpose }}</span><div class="tg-kpi-meta">Expected return {{ \Illuminate\Support\Carbon::parse($pass->expected_return_at)->format('d M, h:i A') }}</div>@empty<span class="tg-kpi-meta">No active outpass</span>@endforelse</td></tr>
+@endforeach
+</tbody></table></div>
+</section>
+@endif
 @if($feeObligations->isNotEmpty())
 <section class="tg-card" style="margin-bottom:20px">
 <div class="tg-section-head"><div><h2>Pay selected fee balances</h2><p>Select any combination of children and edit each amount to make partial payments in one family checkout.</p></div></div>
@@ -29,7 +42,7 @@
 @foreach($feeObligations as $index=>$obligation)
 <tr data-family-allocation-row>
 <td><input type="checkbox" {{ $obligation->available_amount > 0.009 ? 'checked' : '' }} {{ $obligation->available_amount <= 0.009 ? 'disabled' : '' }} class="family-allocation-toggle" aria-label="Include {{ $obligation->student_name }} fee balance" style="width:auto"></td>
-<td>{{ $obligation->student_name }}<input type="hidden" data-allocation-input name="allocations[{{ $index }}][fee_obligation_id]" value="{{ $obligation->fee_obligation_id }}"></td>
+<td>{{ $obligation->student_name }}<div class="tg-kpi-meta"><a href="{{ route('tagore.fees.due-slip',$obligation->fee_obligation_id) }}">Download due slip</a></div><input type="hidden" data-allocation-input name="allocations[{{ $index }}][fee_obligation_id]" value="{{ $obligation->fee_obligation_id }}"></td>
 <td>{{ $obligation->institution }}</td>
 <td>{{ $obligation->due_date ?: '—' }}</td>
 <td>₹{{ number_format($obligation->outstanding_amount,2) }}</td>

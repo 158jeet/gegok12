@@ -41,6 +41,7 @@ use App\Http\Controllers\Tagore\HostelController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/tagore/payments/webhook/{gateway}', [OnlinePaymentController::class, 'webhook'])->where('gateway', 'razorpay')->withoutMiddleware([\App\Http\Middleware\VerifyCsrfToken::class]);
+Route::post('/tagore/communications/twilio/status', [\App\Http\Controllers\Tagore\CommunicationController::class, 'twilioStatus'])->middleware('throttle:120,1')->withoutMiddleware([\App\Http\Middleware\VerifyCsrfToken::class])->name('tagore.communication.twilio.status');
 Route::get('/tagore/security/gatepass/verify/{token}', [SecurityController::class, 'verifyPass'])->middleware('throttle:30,1')->name('tagore.security.gatepass.verify');
 
 Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->prefix('tagore')->group(function () {
@@ -53,6 +54,9 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::get('/system/performance', [PerformanceController::class, 'index'])->name('tagore.performance');
     Route::get('/dashboard/department/{departmentId}', [DashboardController::class, 'departmentProfile'])->whereNumber('departmentId')->name('tagore.department.profile');
     Route::get('/parent', [ParentDashboardController::class, 'index'])->name('tagore.parent.dashboard');
+    Route::get('/inbox', [\App\Http\Controllers\Tagore\InboxController::class, 'index'])->name('tagore.inbox.index');
+    Route::patch('/inbox/{notificationId}/read', [\App\Http\Controllers\Tagore\InboxController::class, 'markRead'])->where('notificationId', '[A-Fa-f0-9-]{36}')->name('tagore.inbox.read');
+    Route::post('/inbox/read-all', [\App\Http\Controllers\Tagore\InboxController::class, 'markAllRead'])->name('tagore.inbox.read-all');
     Route::post('/payments/family/initiate', [FamilyOnlinePaymentController::class, 'initiate'])->name('tagore.payments.family.initiate');
     Route::post('/payments/family/confirm', [FamilyOnlinePaymentController::class, 'confirm'])->name('tagore.payments.family.confirm');
 
@@ -157,6 +161,8 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::post('/child/{studentId}/fees/pay', [OnlinePaymentController::class, 'initiate'])->whereNumber('studentId')->name('tagore.payments.initiate');
     Route::post('/payments/confirm', [OnlinePaymentController::class, 'confirm'])->name('tagore.payments.confirm');
     Route::get('/cashier', [CashierController::class, 'index'])->name('tagore.cashier.index');
+    Route::get('/cashier/family', [CashierController::class, 'family'])->name('tagore.cashier.family');
+    Route::post('/cashier/family/collect', [CashierController::class, 'familyCollect'])->name('tagore.cashier.family.collect');
     Route::get('/cashier/export', [CashierController::class, 'export'])->name('tagore.cashier.export');
     Route::post('/cashier/shifts/open', [CashierController::class, 'openShift'])->name('tagore.cashier.shift.open');
     Route::post('/cashier/shifts/{shiftId}/close', [CashierController::class, 'closeShift'])->whereNumber('shiftId')->name('tagore.cashier.shift.close');
@@ -169,6 +175,7 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::post('/accounts/fees/student/{studentId}/payment', [FeeController::class, 'recordOfflinePayment'])->whereNumber('studentId')->name('tagore.fees.payment');
     Route::post('/accounts/fees/payment/{paymentId}/reconcile', [FeeController::class, 'reconcile'])->whereNumber('paymentId')->name('tagore.fees.reconcile');
     Route::post('/accounts/fees/payment/{paymentId}/refund', [FeeController::class, 'recordVerifiedRefund'])->whereNumber('paymentId')->name('tagore.fees.refund');
+    Route::get('/fees/obligations/{obligationId}/due-slip', [FeeController::class, 'dueSlip'])->whereNumber('obligationId')->name('tagore.fees.due-slip');
     Route::get('/accounts/fees/payment/{paymentId}/receipt', [FeeController::class, 'receipt'])->whereNumber('paymentId')->name('tagore.fees.receipt');
     Route::get('/accounts/fees/manage', [FeeManagementController::class, 'index'])->name('tagore.fees.manage');
     Route::get('/accounts/fees/editor', [FeeEditorController::class, 'index'])->name('tagore.fees.editor');
@@ -291,6 +298,7 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::patch('/security/gatepass/{id}/decide', [SecurityController::class, 'decidePass'])->whereNumber('id')->name('tagore.security.gatepass.decide');
     Route::post('/reports', [ReportController::class, 'save'])->name('tagore.reports.save');
     Route::get('/reports/{id}/export', [ReportController::class, 'export'])->whereNumber('id')->name('tagore.reports.export');
+    Route::post('/communication/audience-preview', [CommunicationController::class, 'previewAudience'])->name('tagore.communication.audience.preview');
     Route::post('/communication/campaign', [CommunicationController::class, 'create'])->name('tagore.communication.create');
     Route::patch('/communication/campaign/{id}/send', [CommunicationController::class, 'send'])->whereNumber('id')->name('tagore.communication.send');
     Route::post('/communication/device', [CommunicationController::class, 'device'])->name('tagore.communication.device');

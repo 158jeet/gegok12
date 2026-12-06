@@ -5,6 +5,7 @@ namespace App\Services\Tagore;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Twilio\Rest\Client as TwilioClient;
 
@@ -142,6 +143,14 @@ class CommunicationService
                     'error' => null,
                 ]);
                 $sent++;
+                $this->recordInboxNotification(
+                    (int) $deliveryId,
+                    (int) $user->id,
+                    (int) $campaign->id,
+                    (string) $campaign->channel,
+                    (string) ($template?->subject ?: $campaign->title),
+                    $message
+                );
 
                 try {
                     $this->costs->record(
@@ -180,11 +189,53 @@ class CommunicationService
         return compact('sent', 'failed');
     }
 
+    private function recordInboxNotification(int $deliveryId, int $userId, int $campaignId, string $channel, string $title, string $message): void
+    {
+        try {
+            DB::transaction(function () use ($deliveryId, $userId, $campaignId, $channel, $title, $message): void {
+                if (DB::table('tagore_communication_inbox_links')->where('delivery_id', $deliveryId)->exists()) {
+                    return;
+                }
+                $notificationId = (string) Str::uuid();
+                DB::table('notifications')->insert([
+                    'id' => $notificationId,
+                    'type' => \App\Notifications\NewMessageNotification::class,
+                    'notifiable_type' => \App\Models\User::class,
+                    'notifiable_id' => $userId,
+                    'data' => json_encode(['data' => [
+                        'title' => $title,
+                        'message' => $message,
+                        'channel' => $channel,
+                        'campaign_id' => $campaignId,
+                        'delivery_id' => $deliveryId,
+                    ]], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+                    'read_at' => null,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+                DB::table('tagore_communication_inbox_links')->insert([
+                    'delivery_id' => $deliveryId,
+                    'notification_id' => $notificationId,
+                    'user_id' => $userId,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+            });
+        } catch (\Throwable $exception) {
+            Log::warning('Communication was sent but its in-app inbox copy could not be stored.', [
+                'campaign_id' => $campaignId,
+                'delivery_id' => $deliveryId,
+                'user_id' => $userId,
+                'exception' => $exception->getMessage(),
+            ]);
+        }
+    }
+
     private function destination(string $channel, $user): ?string
     {
         return match ($channel) {
             'email' => $user->email,
-            'sms', 'whatsapp' => $user->phone,
+            'sms', 'whatsapp' => $user->mobile_no,
             'push' => 'device-token',
             default => null,
         };
@@ -203,7 +254,7 @@ class CommunicationService
         }
 
         if ($channel === 'sms') {
-            if (!$user->phone) {
+            if (!$user->mobile_no) {
                 throw new \RuntimeException('Recipient has no phone number.');
             }
             $sid = config('services.twilio.sid');
@@ -215,9 +266,9 @@ class CommunicationService
             if (!$from) {
                 throw new \RuntimeException('Twilio sender is not configured.');
             }
-            $phone = $this->normalizePhone((string) $user->phone);
+            $phone = $this->normalizePhone((string) $user->mobile_no);
             $to = $phone;
-            $sentMessage = (new TwilioClient($sid, $token))->messages->create($to, ['from' => $from, 'body' => $message]);
+            $sentMessage = (new TwilioClient($sid, $token))->messages->create($to, ['from' => $from, 'body' => $message, 'statusCallback' => route('tagore.communication.twilio.status')]);
             return [
                 'provider_reference' => $sentMessage->sid ?? null,
                 'units' => $this->costs->unitsFor('sms', $message),
@@ -225,7 +276,7 @@ class CommunicationService
         }
 
         if ($channel === 'whatsapp') {
-            if (!$user->phone || !$template?->provider_template_id) {
+            if (!$user->mobile_no || !$template?->provider_template_id) {
                 throw new \RuntimeException('Recipient phone and an approved WhatsApp Content SID are required.');
             }
             $sid = config('services.twilio.sid');
@@ -234,8 +285,8 @@ class CommunicationService
             if (!$sid || !$token || !$from) {
                 throw new \RuntimeException('Twilio WhatsApp credentials and sender are not configured.');
             }
-            $phone = $this->normalizePhone((string) $user->phone);
-            $parameters = ['from' => $from, 'contentSid' => $template->provider_template_id];
+            $phone = $this->normalizePhone((string) $user->mobile_no);
+            $parameters = ['from' => $from, 'contentSid' => $template->provider_template_id, 'statusCallback' => route('tagore.communication.twilio.status')];
             if ($templateVariables !== []) {
                 $parameters['contentVariables'] = json_encode($templateVariables, JSON_UNESCAPED_UNICODE);
             }
