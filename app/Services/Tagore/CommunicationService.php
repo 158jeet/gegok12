@@ -217,7 +217,7 @@ class CommunicationService
             }
             $phone = $this->normalizePhone((string) $user->phone);
             $to = $phone;
-            $sentMessage = (new TwilioClient($sid, $token))->messages->create($to, ['from' => $from, 'body' => $message]);
+            $sentMessage = (new TwilioClient($sid, $token))->messages->create($to, ['from' => $from, 'body' => $message, 'statusCallback' => route('tagore.communication.twilio.status')]);
             return [
                 'provider_reference' => $sentMessage->sid ?? null,
                 'units' => $this->costs->unitsFor('sms', $message),
@@ -235,7 +235,7 @@ class CommunicationService
                 throw new \RuntimeException('Twilio WhatsApp credentials and sender are not configured.');
             }
             $phone = $this->normalizePhone((string) $user->phone);
-            $parameters = ['from' => $from, 'contentSid' => $template->provider_template_id];
+            $parameters = ['from' => $from, 'contentSid' => $template->provider_template_id, 'statusCallback' => route('tagore.communication.twilio.status')];
             if ($templateVariables !== []) {
                 $parameters['contentVariables'] = json_encode($templateVariables, JSON_UNESCAPED_UNICODE);
             }
