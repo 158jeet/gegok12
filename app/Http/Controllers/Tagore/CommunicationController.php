@@ -148,7 +148,7 @@ class CommunicationController extends Controller
         abort_unless($authToken !== '', 503, 'Twilio status callbacks are not configured.');
         $signature = (string) $request->header('X-Twilio-Signature', '');
         $callbackUrl = rtrim((string) config('app.url'), '/') . '/tagore/communications/twilio/status';
-        $validator = new \\Twilio\\Security\\RequestValidator($authToken);
+        $validator = new \Twilio\Security\RequestValidator($authToken);
         abort_unless($signature !== '' && $validator->validate($signature, $callbackUrl, $request->post()), 403, 'Invalid provider callback signature.');
 
         $data = $request->validate([
