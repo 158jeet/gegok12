@@ -1,11 +1,11 @@
 <?php
 
-namespace Tests\\Feature;
+namespace Tests\Feature;
 
-use App\\Models\\User;
-use Illuminate\\Foundation\\Testing\\RefreshDatabase;
-use Illuminate\\Support\\Facades\\DB;
-use Tests\\TestCase;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
 
 class TagoreInboxTest extends TestCase
 {
@@ -15,13 +15,13 @@ class TagoreInboxTest extends TestCase
     {
         $user = User::query()->where('email', 'parent@tagore-demo.local')->firstOrFail();
         $other = User::query()->where('email', 'teacher@tagore-demo.local')->firstOrFail();
-        $ownId = (string) \Illuminate\\Support\\Str::uuid();
-        $otherId = (string) \Illuminate\\Support\\Str::uuid();
+        $ownId = (string) \Illuminate\Support\Str::uuid();
+        $otherId = (string) \Illuminate\Support\Str::uuid();
         $now = now();
 
         DB::table('notifications')->insert([
-            ['id'=>$ownId,'type'=>'App\\Notifications\\NewMessageNotification','notifiable_type'=>User::class,'notifiable_id'=>$user->id,'data'=>json_encode(['data'=>['title'=>'Fee update','message'=>'Installment due']]),'read_at'=>null,'created_at'=>$now,'updated_at'=>$now],
-            ['id'=>$otherId,'type'=>'App\\Notifications\\NewMessageNotification','notifiable_type'=>User::class,'notifiable_id'=>$other->id,'data'=>json_encode(['data'=>['title'=>'Private teacher note','message'=>'Not for parent']]),'read_at'=>null,'created_at'=>$now,'updated_at'=>$now],
+            ['id'=>$ownId,'type'=>'App\Notifications\NewMessageNotification','notifiable_type'=>User::class,'notifiable_id'=>$user->id,'data'=>json_encode(['data'=>['title'=>'Fee update','message'=>'Installment due']]),'read_at'=>null,'created_at'=>$now,'updated_at'=>$now],
+            ['id'=>$otherId,'type'=>'App\Notifications\NewMessageNotification','notifiable_type'=>User::class,'notifiable_id'=>$other->id,'data'=>json_encode(['data'=>['title'=>'Private teacher note','message'=>'Not for parent']]),'read_at'=>null,'created_at'=>$now,'updated_at'=>$now],
         ]);
 
         $this->actingAs($user)->get(route('tagore.inbox.index'))->assertOk()->assertSee('Fee update')->assertDontSee('Private teacher note');
@@ -34,9 +34,9 @@ class TagoreInboxTest extends TestCase
     {
         $user = User::query()->where('email', 'parent@tagore-demo.local')->firstOrFail();
         $other = User::query()->where('email', 'teacher@tagore-demo.local')->firstOrFail();
-        $id = (string) \Illuminate\\Support\\Str::uuid();
+        $id = (string) \Illuminate\Support\Str::uuid();
         DB::table('notifications')->insert([
-            'id'=>$id,'type'=>'App\\Notifications\\NewMessageNotification','notifiable_type'=>User::class,'notifiable_id'=>$other->id,
+            'id'=>$id,'type'=>'App\Notifications\NewMessageNotification','notifiable_type'=>User::class,'notifiable_id'=>$other->id,
             'data'=>json_encode(['data'=>['title'=>'Private note']]),'created_at'=>now(),'updated_at'=>now(),
         ]);
         $this->actingAs($user)->patch(route('tagore.inbox.read',$id))->assertNotFound();
@@ -46,9 +46,9 @@ class TagoreInboxTest extends TestCase
     public function test_user_can_mark_all_of_their_notifications_read(): void
     {
         $user = User::query()->where('email', 'parent@tagore-demo.local')->firstOrFail();
-        $ids = [(string) \Illuminate\\Support\\Str::uuid(),(string) \Illuminate\\Support\\Str::uuid()];
+        $ids = [(string) \Illuminate\Support\Str::uuid(),(string) \Illuminate\Support\Str::uuid()];
         foreach ($ids as $id) DB::table('notifications')->insert([
-            'id'=>$id,'type'=>'App\\Notifications\\NewMessageNotification','notifiable_type'=>User::class,'notifiable_id'=>$user->id,
+            'id'=>$id,'type'=>'App\Notifications\NewMessageNotification','notifiable_type'=>User::class,'notifiable_id'=>$user->id,
             'data'=>json_encode(['data'=>'Test notification']),'created_at'=>now(),'updated_at'=>now(),
         ]);
         $this->actingAs($user)->post(route('tagore.inbox.read-all'))->assertRedirect();
