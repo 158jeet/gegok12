@@ -20,6 +20,19 @@
 <div><div class="tg-kpi-label">Balance remaining</div><strong style="font-size:21px;display:block;margin-top:5px">₹{{ number_format($familySummary->outstanding, 2) }}</strong></div>
 </div>
 </section>
+@if($hostelResidents->isNotEmpty())
+<section class="tg-card" style="margin-bottom:20px" aria-labelledby="hostel-family-heading">
+<div class="tg-section-head"><div><h2 id="hostel-family-heading">Hostel & boarding updates</h2><p>Current resident allocation, today's roll call and recent outpass status for your linked children.</p></div></div>
+<div class="tg-table-wrap"><table><thead><tr><th>Child</th><th>Institution</th><th>Hostel / room</th><th>Today's roll call</th><th>Outpass</th></tr></thead><tbody>
+@foreach($hostelResidents as $studentId=>$resident)
+@php($childCard = $cards->firstWhere('student_id',$studentId))
+<tr><td>{{ $childCard->name ?? 'Linked child' }}</td><td>{{ $resident->institution }}</td><td>{{ $resident->hostel_name }} · {{ $resident->room_no }} / bed {{ $resident->bed_no }}</td>
+<td>@forelse(($hostelRollCalls->get($studentId) ?? collect()) as $roll)<span class="tg-status">{{ ucfirst($roll->session) }}: {{ ucfirst($roll->status) }}</span> @empty<span class="tg-kpi-meta">No roll call recorded today</span>@endforelse</td>
+<td>@forelse(($hostelOutpasses->get($studentId) ?? collect()) as $pass)<span class="tg-status">{{ ucfirst(str_replace('_',' ',$pass->status)) }} · {{ $pass->purpose }}</span><div class="tg-kpi-meta">Expected return {{ \Illuminate\Support\Carbon::parse($pass->expected_return_at)->format('d M, h:i A') }}</div>@empty<span class="tg-kpi-meta">No active outpass</span>@endforelse</td></tr>
+@endforeach
+</tbody></table></div>
+</section>
+@endif
 @if($feeObligations->isNotEmpty())
 <section class="tg-card" style="margin-bottom:20px">
 <div class="tg-section-head"><div><h2>Pay selected fee balances</h2><p>Select any combination of children and edit each amount to make partial payments in one family checkout.</p></div></div>
