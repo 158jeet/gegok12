@@ -387,10 +387,17 @@ class OperationalAuditService
         // The caller already holds the instance transaction; serialize writers
         // on that row so two concurrent events cannot fork the hash chain.
         DB::table('tagore_operational_audit_instances')->where('id', $instanceId)->lockForUpdate()->first();
-        $previousHash = (string) (DB::table('tagore_operational_audit_events')
+        $lastHash = DB::table('tagore_operational_audit_events')
             ->where('instance_id', $instanceId)
             ->orderByDesc('id')
-            ->value('event_hash') ?? str_repeat('0', 64));
+            ->value('event_hash');
+        $anchoredHead = DB::table('tagore_operational_audit_instances')
+            ->where('id', $instanceId)
+            ->value('event_chain_head');
+        if (($lastHash !== null || $anchoredHead !== null) && !$this->verifyEventIntegrity($instanceId)) {
+            throw new RuntimeException('The existing audit event chain is invalid; no further events can be appended.');
+        }
+        $previousHash = (string) ($lastHash ?? str_repeat('0', 64));
         $payloadJson = json_encode($payload, JSON_THROW_ON_ERROR);
         $occurredAt = now()->toDateTimeString();
         $eventHash = $this->eventHash($instanceId, $actorUserId, $eventType, $payloadJson, $occurredAt, $previousHash);
