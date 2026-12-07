@@ -327,6 +327,9 @@ Route::post('/communication/wallet', [CommunicationController::class, 'saveWalle
     Route::patch('/payroll/{runId}/approve', [PayrollController::class, 'approve'])->whereNumber('runId')->name('tagore.payroll.approve');
     Route::patch('/payroll/{runId}/paid', [PayrollController::class, 'markPaid'])->whereNumber('runId')->name('tagore.payroll.paid');
     Route::get('/payroll/payslip/{itemId}', [PayrollController::class, 'payslip'])->whereNumber('itemId')->name('tagore.payroll.payslip');
+    Route::get('/audits', [\App\Http\Controllers\Tagore\OperationalAuditController::class, 'index'])->name('tagore.audits.index');
+    Route::post('/audits/alerts/{alertId}/acknowledge', [\App\Http\Controllers\Tagore\OperationalAuditController::class, 'acknowledge'])->whereNumber('alertId')->name('tagore.audits.alerts.acknowledge');
+    Route::patch('/audits/alerts/{alertId}/assign', [\App\Http\Controllers\Tagore\OperationalAuditController::class, 'assign'])->whereNumber('alertId')->name('tagore.audits.alerts.assign');
     Route::get('/operations', [\App\Http\Controllers\Tagore\OperationsController::class, 'index'])->name('tagore.operations.index');
     Route::post('/operations/{module}', [\App\Http\Controllers\Tagore\OperationsController::class, 'store'])->whereIn('module', ['payroll','inventory','expense','transport','hostel','alumni','visitor','gatepass','survey','notification','document','course','content','report','social','website','store','fee-plan','integration','automation','creative'])->name('tagore.operations.store');
     Route::patch('/operations/{module}/{id}', [\App\Http\Controllers\Tagore\OperationsController::class, 'update'])->whereIn('module', ['payroll','inventory','expense','transport','hostel','alumni','visitor','gatepass','survey','notification','document','course','content','report','social','website','store','fee-plan','integration','automation','creative'])->whereNumber('id')->name('tagore.operations.update');
