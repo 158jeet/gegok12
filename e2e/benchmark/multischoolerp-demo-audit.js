@@ -23,9 +23,9 @@ const safeName = value => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replac
 function canonicalPageKey(input) {
   const u = input instanceof URL ? new URL(input.href) : new URL(input, BASE);
   // Record IDs and generated UUIDs are data instances, not separate page templates.
-  const pathname = u.pathname
-    .replace(/\\/(?:[0-9]{1,}|[0-9a-f]{8}-[0-9a-f-]{27,}) (?=\\/|$)/ig, '/:id')
-    .replace(/\\/(?:[0-9]{1,}|[0-9a-f]{8}-[0-9a-f-]{27,})(?=\\/|$)/ig, '/:id');
+  const pathname = u.pathname.split('/').map(segment =>
+    /^\d+$/.test(segment) || /^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(segment) ? ':id' : segment
+  ).join('/');
   const params = new URLSearchParams();
   // Preserve only bounded pagination and tab state; discard record IDs, search strings and tracking noise.
   const pageNumber = Number(u.searchParams.get('page') || 1);
@@ -145,7 +145,8 @@ async function main() {
           await sleep(DELAY);
         }
         roleResult.visitedCount = visited.size;
-        roleResult.pagesQueuedButNotVisited = queue.length;\n        roleResult.routeTemplateCapReached = queue.length > 0 && roleResult.pages.length >= MAX_PAGES;
+        roleResult.pagesQueuedButNotVisited = queue.length;
+        roleResult.routeTemplateCapReached = queue.length > 0 && roleResult.pages.length >= MAX_PAGES;
       } catch (error) {
         roleResult.errors.push('Role entry failed: ' + String(error).slice(0, 1000));
       } finally {
