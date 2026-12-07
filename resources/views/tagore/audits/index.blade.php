@@ -25,7 +25,20 @@
 <div class="tg-table-wrap"><table class="table"><thead><tr><th>Institution</th><th>Audit</th><th>Role</th><th>Assignee</th><th>Due</th><th>Status</th><th>Evidence / independent review</th></tr></thead><tbody>
 @forelse($instances as $instance)<tr><td>{{ $instance->institution_name }}</td><td>{{ $instance->template_code }} <small>#{{ $instance->id }}</small></td><td>{{ $instance->assigned_role_code }}</td><td>{{ $instance->assignee_name }}</td><td>{{ $instance->due_at }}</td><td>{{ strtoupper(str_replace('_',' ',$instance->status)) }}</td><td>
 @foreach($evidence->where('instance_id',$instance->id) as $item)
-<div><a href="{{ route('tagore.audits.evidence.download',$item->id) }}">{{ $item->original_name }}</a> · {{ strtoupper(str_replace('_',' ',$item->review_status)) }} · {{ $item->control_key }}</div>
+<div class="mb-2">
+<a href="{{ route('tagore.audits.evidence.download',$item->id) }}">{{ $item->original_name }}</a>
+· {{ strtoupper(str_replace('_',' ',$item->review_status)) }} · {{ $item->control_key }}
+@if(in_array($item->review_status,['unverified','possible_reuse'],true) && (int)$item->uploaded_by !== (int)auth()->id())
+<form method="POST" action="{{ route('tagore.audits.evidence.review',$item->id) }}" class="d-flex flex-wrap align-items-center" style="gap:6px;margin-top:6px">
+@csrf @method('PATCH')
+<select name="decision" required aria-label="Evidence review decision"><option value="accepted">Accept after inspection</option><option value="rejected">Reject evidence</option></select>
+<input name="review_notes" maxlength="2000" placeholder="Independent review notes" aria-label="Independent review notes">
+<button class="tg-btn" type="submit">Review evidence</button>
+</form>
+@elseif($item->reviewed_at)
+<small class="text-muted">Reviewed {{ $item->reviewed_at }} · {{ $item->review_notes }}</small>
+@endif
+</div>
 @endforeach
 @if(in_array($instance->status,['submitted','submitted_late'],true))
 <form method="POST" action="{{ route('tagore.audits.instances.verify',$instance->id) }}">@csrf @method('PATCH')
