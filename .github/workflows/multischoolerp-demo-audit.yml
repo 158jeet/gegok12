@@ -18,7 +18,7 @@ jobs:
   inspect-public-demo:
     name: Inspect public Quick Demo roles and screens
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,8 +36,8 @@ jobs:
         working-directory: e2e
         env:
           DEMO_BASE_URL: https://demo.multischoolerp.com
-          DEMO_AUDIT_MAX_PAGES_PER_ROLE: "30"
-          DEMO_AUDIT_DELAY_MS: "650"
+          DEMO_AUDIT_MAX_PAGES_PER_ROLE: "45"
+          DEMO_AUDIT_DELAY_MS: "450"
         run: node benchmark/multischoolerp-demo-audit.js
       - name: Publish audit summary
         if: always()
