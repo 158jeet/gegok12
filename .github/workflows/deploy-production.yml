@@ -170,7 +170,7 @@ jobs:
 
             # The Laravel scheduler is driven by a Windows Scheduled Task,
             # not by the queue worker container. Reinstall it idempotently.
-            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\\deploy\\windows\\Install-TagoreServerTask.ps1
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\deploy\windows\Install-TagoreServerTask.ps1
             if ($LASTEXITCODE -ne 0) { throw 'Could not install the production Laravel scheduler task.' }
             $schedulerTask = Get-ScheduledTask -TaskName 'Tagore ERP - Laravel Scheduler' -ErrorAction SilentlyContinue
             if (-not $schedulerTask -or $schedulerTask.State -eq 'Disabled') {
