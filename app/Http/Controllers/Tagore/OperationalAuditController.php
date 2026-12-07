@@ -7,6 +7,7 @@ use App\Services\Tagore\OperationalAuditService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Throwable;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
 
@@ -78,48 +79,79 @@ class OperationalAuditController extends Controller
             'responses.*.evidence' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:10240'],
         ]);
 
-        $service = app(OperationalAuditService::class);
-        $service->submit($instanceId, (int) $request->user()->id, $data['responses']);
+        $storedPaths = [];
 
-        $instance = DB::table('tagore_operational_audit_instances')->where('id', $instanceId)->first();
-        abort_unless($instance && (int) $instance->assignee_user_id === (int) $request->user()->id, 403);
+        try {
+            DB::transaction(function () use ($request, $instanceId, $data, &$storedPaths): void {
+                // Check ownership before any writes; the service repeats this
+                // check under its own row lock as the authoritative guard.
+                $instance = DB::table('tagore_operational_audit_instances')
+                    ->where('id', $instanceId)->lockForUpdate()->first();
+                abort_unless($instance, 404);
+                abort_unless((int) $instance->assignee_user_id === (int) $request->user()->id, 403);
 
-        foreach ($request->file('responses', []) as $index => $responseFiles) {
-            $file = $responseFiles['evidence'] ?? null;
-            if (!$file || !$file->isValid()) {
-                continue;
+                app(OperationalAuditService::class)->submit(
+                    $instanceId,
+                    (int) $request->user()->id,
+                    $data['responses']
+                );
+
+                foreach ($request->file('responses', []) as $index => $responseFiles) {
+                    $file = $responseFiles['evidence'] ?? null;
+                    if (!$file || !$file->isValid()) {
+                        continue;
+                    }
+
+                    $controlKey = (string) ($data['responses'][$index]['control_key'] ?? '');
+                    $response = DB::table('tagore_operational_audit_responses')
+                        ->where('instance_id', $instanceId)
+                        ->where('submitted_by', $request->user()->id)
+                        ->where('control_key', $controlKey)
+                        ->orderByDesc('id')
+                        ->first();
+                    abort_unless($response, 422, 'The uploaded evidence could not be matched to its audit control.');
+
+                    $sha256 = hash_file('sha256', $file->getRealPath());
+                    $duplicate = DB::table('tagore_operational_audit_evidence')
+                        ->where('institution_id', $instance->institution_id)
+                        ->where('sha256', $sha256)
+                        ->first();
+
+                    $storedName = Str::uuid().'.'.$file->guessExtension();
+                    $path = Storage::disk('local')->putFileAs(
+                        'tagore-audit-evidence/'.$instanceId,
+                        $file,
+                        $storedName
+                    );
+                    if (!$path) {
+                        throw new \RuntimeException('Evidence could not be stored securely.');
+                    }
+                    $storedPaths[] = $path;
+
+                    DB::table('tagore_operational_audit_evidence')->insert([
+                        'instance_id' => $instanceId,
+                        'response_id' => $response->id,
+                        'institution_id' => $instance->institution_id,
+                        'uploaded_by' => $request->user()->id,
+                        'disk' => 'local',
+                        'path' => $path,
+                        'original_name' => mb_substr($file->getClientOriginalName(), 0, 255),
+                        'mime_type' => (string) $file->getMimeType(),
+                        'size_bytes' => (int) $file->getSize(),
+                        'sha256' => $sha256,
+                        'duplicate_of_id' => $duplicate->id ?? null,
+                        'review_status' => $duplicate ? 'possible_reuse' : 'unverified',
+                        'created_at' => now(),
+                    ]);
+                }
+            });
+        } catch (Throwable $exception) {
+            // Database transactions cannot roll back filesystem writes. Remove
+            // every file written by this request if any DB step fails.
+            foreach ($storedPaths as $path) {
+                Storage::disk('local')->delete($path);
             }
-
-            $controlKey = (string) ($data['responses'][$index]['control_key'] ?? '');
-            $response = DB::table('tagore_operational_audit_responses')
-                ->where('instance_id', $instanceId)->where('submitted_by', $request->user()->id)
-                ->where('control_key', $controlKey)->orderByDesc('id')->first();
-            abort_unless($response, 422, 'The uploaded evidence could not be matched to its audit control.');
-
-            $sha256 = hash_file('sha256', $file->getRealPath());
-            $duplicate = DB::table('tagore_operational_audit_evidence')
-                ->where('institution_id', $instance->institution_id)->where('sha256', $sha256)->first();
-            $storedName = Str::uuid().'.'.$file->guessExtension();
-            $path = Storage::disk('local')->putFileAs('tagore-audit-evidence/'.$instanceId, $file, $storedName);
-            if (!$path) {
-                abort(500, 'Evidence could not be stored securely.');
-            }
-
-            DB::table('tagore_operational_audit_evidence')->insert([
-                'instance_id' => $instanceId,
-                'response_id' => $response->id,
-                'institution_id' => $instance->institution_id,
-                'uploaded_by' => $request->user()->id,
-                'disk' => 'local',
-                'path' => $path,
-                'original_name' => mb_substr($file->getClientOriginalName(), 0, 255),
-                'mime_type' => (string) $file->getMimeType(),
-                'size_bytes' => (int) $file->getSize(),
-                'sha256' => $sha256,
-                'duplicate_of_id' => $duplicate->id ?? null,
-                'review_status' => $duplicate ? 'possible_reuse' : 'unverified',
-                'created_at' => now(),
-            ]);
+            throw $exception;
         }
 
         return back()->with('success', 'Your operational audit and attached evidence have been submitted for independent review.');
