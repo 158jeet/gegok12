@@ -63,8 +63,11 @@ class OperationalAuditController extends Controller
     {
         $instances = DB::table('tagore_operational_audit_instances')
             ->where('assignee_user_id', $request->user()->id)
-            ->whereIn('status', ['pending', 'overdue'])
-            ->orderBy('due_at')->limit(100)->get();
+            ->whereIn('status', ['pending', 'overdue', 'submitted', 'submitted_late', 'failed', 'verified'])
+            ->orderByRaw("CASE WHEN status IN ('pending', 'overdue') THEN 0 ELSE 1 END")
+            ->orderBy('due_at')
+            ->limit(100)
+            ->get();
 
         foreach ($instances as $instance) {
             $snapshot = json_decode((string) $instance->template_snapshot_json, true, 512, JSON_THROW_ON_ERROR);
