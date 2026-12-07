@@ -208,6 +208,13 @@ class TagoreOperationalAuditFoundationTest extends TestCase
         $this->assertTrue(app(OperationalAuditService::class)->verifyEventIntegrity($instanceId));
         DB::table('tagore_operational_audit_events')->where('instance_id', $instanceId)->delete();
         $this->assertFalse(app(OperationalAuditService::class)->verifyEventIntegrity($instanceId));
+
+        try {
+            app(OperationalAuditService::class)->recordSystemEvent($instanceId, 'after_tail_deletion', []);
+            $this->fail('A broken anchored chain must not be silently restarted.');
+        } catch (\\RuntimeException $exception) {
+            $this->assertStringContainsString('existing audit event chain is invalid', $exception->getMessage());
+        }
     }
 
 
