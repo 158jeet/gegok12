@@ -136,3 +136,15 @@ Test each module with synthetic records across at least two institutions:
 - Follow-up audit is configured with a 600-route-template cap per role and a 180-minute job timeout. It remains a read-only navigation inventory; hidden tabs, modal-only flows and business actions still need controlled role-specific acceptance tests.
 
 **Current evidence interpretation:** 795 page visits are not 795 completed workflows. Screenshots and forms prove interface surface area only. Workflow parity requires synthetic create/edit/approve/reject/reverse/export tests, tenant-isolation negatives, audit-trail checks and end-to-end assertions in Tagore ERP. The audit's route cap and role-specific coverage must be checked before any claim of exhaustive parity.
+
+
+## Follow-up live benchmark evidence — 7 December 2026 (extended crawl)
+
+- Audit run: https://github.com/158jeet/gegok12/actions/runs/47813088727
+- Exact candidate head: `a1e22a49c96b5c4d4e26c948f50eb2aa7e8f1a92`.
+- The extended read-only crawl completed **1,495 page visits** across all six Quick Demo roles. Per-role job log: Platform Owner 600 visits (18 audit errors, 9 console errors; 600-route cap reached); Branch Admin 30 (1 audit error, 5 console errors); School Admin 600 (59 audit errors, 36 console errors; 600-route cap reached); Teacher 125 (4 audit errors, 12 console errors); Accountant 97 (7 audit errors, 3 console errors); Student / Parent 43 (1 audit error, 0 console errors).
+- Platform Owner and School Admin remain incomplete because each reached the 600-route-template cap. Branch Admin's low route count and repeated-dashboard behavior still need canonical redirect analysis. The errors are crawl observations requiring classification; they are not automatically proof of broken business workflows.
+- The crawler uploaded its evidence artifact (1,497 files). The GitHub step-summary upload exceeded the 1 MiB summary limit (2.665 MiB), so the artifact succeeded but the job summary publication step emitted an error. The raw artifact remains the authoritative evidence; the workflow should truncate the inline summary while retaining the complete artifact.
+- This remains a read-only route/interface inventory. No business mutations, approvals, payment settlements, reconciliation, role-isolation negatives or device integrations were exercised. Do not interpret the 1,495 visits as completed workflows or as exhaustive parity.
+
+**Release decision:** the exact-head ERP CI, full acceptance convergence, and benchmark audit jobs completed with success conclusions, but this candidate is still an audit-closure slice, not a complete MultiSchoolERP-parity release. No production deployment has been performed from PR #183. Keep the PR open and do not merge/deploy until remaining critical workflows and deployment gates are actually closed.
