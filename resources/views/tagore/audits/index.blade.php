@@ -23,7 +23,7 @@
 </tbody></table></div></section>
 <section class="tg-card"><div class="tg-section-head"><div><h2>Audit work queue</h2><p>Submission and independent verification remain separate duties. Reused evidence hashes are flagged for human review.</p></div></div>
 <div class="tg-table-wrap"><table class="table"><thead><tr><th>Institution</th><th>Audit</th><th>Role</th><th>Assignee</th><th>Due</th><th>Status</th><th>Evidence / independent review</th></tr></thead><tbody>
-@forelse($instances as $instance)<tr><td>{{ $instance->institution_name }}</td><td>{{ $instance->template_code }} <small>#{{ $instance->id }}</small></td><td>{{ $instance->assigned_role_code }}</td><td>{{ $instance->assignee_name }}</td><td>{{ $instance->due_at }}</td><td>{{ strtoupper(str_replace('_',' ',$instance->status)) }}</td><td>
+@forelse($instances as $instance)<tr><td>{{ $instance->institution_name }}</td><td>{{ $instance->template_code }} <small>#{{ $instance->id }}</small></td><td>{{ $instance->assigned_role_code }}</td><td>{{ $instance->assignee_name }}</td><td>{{ $instance->due_at }}</td><td>{{ strtoupper(str_replace('_',' ',$instance->status)) }}<div><small>Event chain: <strong>{{ ($integrity[$instance->id] ?? false) ? 'VALID' : 'FAILED / MISSING' }}</strong></small></div></td><td>
 @foreach($evidence->where('instance_id',$instance->id) as $item)
 <div class="mb-2">
 <a href="{{ route('tagore.audits.evidence.download',$item->id) }}">{{ $item->original_name }}</a>
