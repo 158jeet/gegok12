@@ -257,6 +257,20 @@ class OperationalAuditService
                 throw new RuntimeException('Only submitted audits can be independently verified.');
             }
 
+            if ($passed && !$this->verifyEventIntegrity($instanceId)) {
+                throw new RuntimeException('The audit event history failed its integrity check; a passing verification is blocked.');
+            }
+
+            if ($passed) {
+                $unreviewedEvidence = DB::table('tagore_operational_audit_evidence')
+                    ->where('instance_id', $instanceId)
+                    ->where('review_status', '<>', 'accepted')
+                    ->count();
+                if ($unreviewedEvidence > 0) {
+                    throw new RuntimeException('Every attached evidence file must pass independent review before the audit can be marked as passed.');
+                }
+            }
+
             $now = now();
             DB::table('tagore_operational_audit_responses')->where('instance_id', $instanceId)->update([
                 'verification_status' => $passed ? 'passed' : 'failed',
