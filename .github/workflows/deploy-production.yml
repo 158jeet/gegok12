@@ -167,6 +167,16 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'Route cache failed.' }
             docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml exec -T app php artisan view:cache
             if ($LASTEXITCODE -ne 0) { throw 'View cache failed.' }
+
+            # The Laravel scheduler is driven by a Windows Scheduled Task,
+            # not by the queue worker container. Reinstall it idempotently.
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\\deploy\\windows\\Install-TagoreServerTask.ps1
+            if ($LASTEXITCODE -ne 0) { throw 'Could not install the production Laravel scheduler task.' }
+            $schedulerTask = Get-ScheduledTask -TaskName 'Tagore ERP - Laravel Scheduler' -ErrorAction SilentlyContinue
+            if (-not $schedulerTask -or $schedulerTask.State -eq 'Disabled') {
+              throw 'The production Laravel scheduler task is missing or disabled.'
+            }
+            Write-Host 'Verified enabled Windows Scheduled Task: Tagore ERP - Laravel Scheduler.'
           } finally { Pop-Location }
 
       - name: Run production health and web smoke tests
