@@ -94,4 +94,57 @@ class TagoreOperationalAuditSubmissionTest extends TestCase
         ]);
         $this->assertTrue(app(OperationalAuditService::class)->verifyEventIntegrity($instanceId));
     }
+    public function test_tampered_evidence_is_rejected_and_cannot_support_a_passing_audit(): void
+    {
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
+        $teacher = User::query()->where('usergroup_id', 5)->where('school_id', $owner->school_id)->whereNull('deleted_at')->firstOrFail();
+        $institutionId = (int) DB::table('tagore_institutions')->where('school_id', $owner->school_id)->value('id');
+        $now = now();
+        $templateId = (int) DB::table('tagore_operational_audit_templates')->insertGetId([
+            'institution_id' => $institutionId,
+            'template_code' => 'QA_TAMPER_'.bin2hex(random_bytes(4)),
+            'version' => 1, 'title' => 'QA Tamper Review', 'role_code' => 'TEACHER',
+            'scope_type' => 'INSTITUTION', 'cadence' => 'daily',
+            'controls_json' => json_encode([['key' => 'attendance', 'label' => 'Attendance check', 'evidence_class' => 'C', 'required' => true]]),
+            'status' => 'active', 'effective_from' => $now->toDateString(),
+            'created_by' => $owner->id, 'created_at' => $now, 'updated_at' => $now,
+        ]);
+
+        $instanceId = app(OperationalAuditService::class)->generateInstance(
+            $templateId, $institutionId, $teacher->id, 'TEACHER', 'INSTITUTION', $institutionId,
+            $now->copy()->startOfDay(), $now->copy()->endOfDay(), ['title' => 'QA Tamper Review']
+        );
+
+        $this->actingAs($teacher)->post(route('tagore.audits.submit', $instanceId), [
+            'responses' => [[
+                'control_key' => 'attendance',
+                'evidence_class' => 'C',
+                'value' => 'Register checked',
+                'evidence' => UploadedFile::fake()->image('attendance-proof.jpg'),
+            ]],
+        ])->assertRedirect();
+
+        $evidence = DB::table('tagore_operational_audit_evidence')->where('instance_id', $instanceId)->first();
+        $this->assertNotNull($evidence);
+        Storage::disk('local')->put($evidence->path, 'tampered after upload');
+
+        $this->actingAs($owner)->patch(route('tagore.audits.evidence.review', $evidence->id), [
+            'decision' => 'accepted',
+            'review_notes' => 'Attempted acceptance after file alteration.',
+        ])->assertRedirect()->assertSessionHasErrors('evidence');
+
+        $this->assertDatabaseHas('tagore_operational_audit_evidence', [
+            'id' => $evidence->id,
+            'review_status' => 'rejected',
+            'reviewed_by' => $owner->id,
+        ]);
+
+        try {
+            app(OperationalAuditService::class)->verify($instanceId, (int) $owner->id, true, 'Tampered evidence');
+            $this->fail('Tampered evidence must block a passing audit.');
+        } catch (\\RuntimeException $exception) {
+            $this->assertStringContainsString('Every attached evidence file', $exception->getMessage());
+        }
+    }
+
 }
