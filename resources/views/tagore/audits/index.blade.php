@@ -22,9 +22,16 @@
 @empty<tr><td colspan="7">No alerts are currently recorded for your permitted institutions.</td></tr>@endforelse
 </tbody></table></div></section>
 <section class="tg-card"><div class="tg-section-head"><div><h2>Audit work queue</h2><p>Submission and independent verification remain separate duties.</p></div></div>
-<div class="tg-table-wrap"><table class="table"><thead><tr><th>Institution</th><th>Audit</th><th>Role</th><th>Assignee</th><th>Due</th><th>Status</th></tr></thead><tbody>
-@forelse($instances as $instance)<tr><td>{{ $instance->institution_name }}</td><td>{{ $instance->template_code }} <small>#{{ $instance->id }}</small></td><td>{{ $instance->assigned_role_code }}</td><td>{{ $instance->assignee_name }}</td><td>{{ $instance->due_at }}</td><td>{{ strtoupper(str_replace('_',' ',$instance->status)) }}</td></tr>
-@empty<tr><td colspan="6">No outstanding audit submissions.</td></tr>@endforelse
+<div class="tg-table-wrap"><table class="table"><thead><tr><th>Institution</th><th>Audit</th><th>Role</th><th>Assignee</th><th>Due</th><th>Status</th><th>Independent review</th></tr></thead><tbody>
+@forelse($instances as $instance)<tr><td>{{ $instance->institution_name }}</td><td>{{ $instance->template_code }} <small>#{{ $instance->id }}</small></td><td>{{ $instance->assigned_role_code }}</td><td>{{ $instance->assignee_name }}</td><td>{{ $instance->due_at }}</td><td>{{ strtoupper(str_replace('_',' ',$instance->status)) }}</td><td>
+@if(in_array($instance->status,['submitted','submitted_late'],true))
+<form method="POST" action="{{ route('tagore.audits.instances.verify',$instance->id) }}">@csrf @method('PATCH')
+<select name="passed" required aria-label="Verification result"><option value="1">Pass</option><option value="0">Fail</option></select>
+<input name="notes" maxlength="2000" placeholder="Review notes" aria-label="Review notes">
+<button class="tg-btn primary" type="submit">Record review</button></form>
+@else — @endif
+</td></tr>
+@empty<tr><td colspan="7">No outstanding audit submissions.</td></tr>@endforelse
 </tbody></table></div></section>
 </div></div>
 @endsection

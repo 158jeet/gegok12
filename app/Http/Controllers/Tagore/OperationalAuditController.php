@@ -107,6 +107,29 @@ class OperationalAuditController extends Controller
         return back()->with('success', 'Alert assignment updated and recorded in its event history.');
     }
 
+    public function verify(Request $request, int $instanceId)
+    {
+        $data = $request->validate([
+            'passed' => ['required', 'boolean'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+        $roles = $this->roles($request);
+        abort_unless($roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR'])->isNotEmpty(), 403);
+
+        $instance = DB::table('tagore_operational_audit_instances')->where('id', $instanceId)->first();
+        abort_unless($instance, 404);
+        abort_unless(in_array((int) $instance->institution_id, $this->institutionIds($request, $roles), true), 403);
+
+        app(\App\Services\Tagore\OperationalAuditService::class)->verify(
+            $instanceId,
+            (int) $request->user()->id,
+            (bool) $data['passed'],
+            $data['notes'] ?? null
+        );
+
+        return back()->with('success', 'Independent audit verification recorded.');
+    }
+
     private function roles(Request $request)
     {
         return DB::table('tagore_user_roles as ur')
