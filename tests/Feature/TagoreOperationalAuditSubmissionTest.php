@@ -93,6 +93,10 @@ class TagoreOperationalAuditSubmissionTest extends TestCase
             'verification_status' => 'passed',
         ]);
         $this->assertTrue(app(OperationalAuditService::class)->verifyEventIntegrity($instanceId));
+        $this->actingAs($teacher)->get(route('tagore.audits.my'))
+            ->assertOk()
+            ->assertSee('VERIFIED')
+            ->assertSee('read-only after submission');
     }
     public function test_tampered_evidence_is_rejected_and_cannot_support_a_passing_audit(): void
     {
