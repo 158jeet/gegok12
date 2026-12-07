@@ -71,7 +71,7 @@ class TagoreOperationalAuditSubmissionTest extends TestCase
         try {
             app(OperationalAuditService::class)->verify($instanceId, (int) $owner->id, true, 'Premature verification');
             $this->fail('A passing review must be blocked until attached evidence is independently accepted.');
-        } catch (\\RuntimeException $exception) {
+        } catch (\RuntimeException $exception) {
             $this->assertStringContainsString('Every attached evidence file', $exception->getMessage());
         }
 
