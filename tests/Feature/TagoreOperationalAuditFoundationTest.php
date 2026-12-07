@@ -193,6 +193,24 @@ class TagoreOperationalAuditFoundationTest extends TestCase
         $this->assertFalse($service->verifyEventIntegrity($instanceId));
     }
 
+
+    public function test_chain_head_detects_deletion_of_the_final_event(): void
+    {
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
+        $institutionId = (int) DB::table('tagore_institutions')->where('school_id', $owner->school_id)->value('id');
+        $principal = $this->assignedUser($institutionId, 'PRINCIPAL');
+        $templateId = $this->activeTemplate($institutionId, $principal->id);
+        $instanceId = app(OperationalAuditService::class)->generateInstance(
+            $templateId, $institutionId, $principal->id, 'PRINCIPAL', 'INSTITUTION', $institutionId,
+            now()->startOfDay(), now()->endOfDay(), ['title' => 'Tail deletion test']
+        );
+
+        $this->assertTrue(app(OperationalAuditService::class)->verifyEventIntegrity($instanceId));
+        DB::table('tagore_operational_audit_events')->where('instance_id', $instanceId)->delete();
+        $this->assertFalse(app(OperationalAuditService::class)->verifyEventIntegrity($instanceId));
+    }
+
+
     private function assignedUser(int $institutionId, string $roleCode): User
     {
         $userId = DB::table('tagore_user_roles as ur')
