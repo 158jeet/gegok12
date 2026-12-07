@@ -67,5 +67,31 @@ class TagoreOperationalAuditSubmissionTest extends TestCase
 
         $this->actingAs($owner)->get(route('tagore.audits.evidence.download', $evidence->id))->assertOk();
         $this->actingAs($teacher)->get(route('tagore.audits.evidence.download', $evidence->id))->assertForbidden();
+
+        try {
+            app(OperationalAuditService::class)->verify($instanceId, (int) $owner->id, true, 'Premature verification');
+            $this->fail('A passing review must be blocked until attached evidence is independently accepted.');
+        } catch (\\RuntimeException $exception) {
+            $this->assertStringContainsString('Every attached evidence file', $exception->getMessage());
+        }
+
+        $this->actingAs($owner)->patch(route('tagore.audits.evidence.review', $evidence->id), [
+            'decision' => 'accepted',
+            'review_notes' => 'Original register inspected and fingerprint confirmed.',
+        ])->assertRedirect();
+
+        $this->assertDatabaseHas('tagore_operational_audit_evidence', [
+            'id' => $evidence->id,
+            'review_status' => 'accepted',
+            'reviewed_by' => $owner->id,
+        ]);
+
+        app(OperationalAuditService::class)->verify($instanceId, (int) $owner->id, true, 'Evidence accepted after inspection.');
+        $this->assertDatabaseHas('tagore_operational_audit_instances', [
+            'id' => $instanceId,
+            'status' => 'verified',
+            'verification_status' => 'passed',
+        ]);
+        $this->assertTrue(app(OperationalAuditService::class)->verifyEventIntegrity($instanceId));
     }
 }
