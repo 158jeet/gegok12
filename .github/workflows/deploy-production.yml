@@ -145,6 +145,18 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'Production image build failed.' }
             docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml run --rm --no-deps app php artisan migrate --force
             if ($LASTEXITCODE -ne 0) { throw 'Database migration failed. Preserve the verified backup for recovery.' }
+
+            # This seeder is idempotent and installs only the system-owned audit
+            # templates; it does not create demo users or sample operational data.
+            docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml run --rm --no-deps app php artisan db:seed --class=Database\\Seeders\\TagoreOperationalAuditTemplateSeeder --force
+            if ($LASTEXITCODE -ne 0) { throw 'Operational audit template bootstrap failed.' }
+
+            # Create today's due audit instances immediately after bootstrap so
+            # the Owner dashboard is not left empty until the next midnight tick.
+            $auditDate = Get-Date -Format 'yyyy-MM-dd'
+            docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml run --rm --no-deps app php artisan tagore:audits:generate "--date=$auditDate"
+            if ($LASTEXITCODE -ne 0) { throw 'Initial daily operational audit generation failed.' }
+
             docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml run --rm --no-deps app php artisan optimize:clear
             if ($LASTEXITCODE -ne 0) { throw 'Laravel cache clear failed.' }
             docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml up -d --no-deps app worker web
