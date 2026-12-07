@@ -41,6 +41,12 @@ class OperationalAuditController extends Controller
             ->orderByDesc('e.created_at')
             ->get(['e.*', 'r.control_key']);
 
+        $integrity = [];
+        $auditService = app(OperationalAuditService::class);
+        foreach ($instances as $instance) {
+            $integrity[(int) $instance->id] = $auditService->verifyEventIntegrity((int) $instance->id);
+        }
+
         $assignableUsers = DB::table('tagore_user_roles as ur')
             ->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
             ->join('users as u', 'u.id', '=', 'ur.user_id')
@@ -50,7 +56,7 @@ class OperationalAuditController extends Controller
             ->select('u.id', 'u.name', 'ur.institution_id', 'r.code as role_code')
             ->distinct()->orderBy('u.name')->get();
 
-        return view('tagore.audits.index', compact('alerts', 'instances', 'assignableUsers', 'roles', 'evidence'));
+        return view('tagore.audits.index', compact('alerts', 'instances', 'assignableUsers', 'roles', 'evidence', 'integrity'));
     }
 
     public function myIndex(Request $request): View
