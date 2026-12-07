@@ -1,7 +1,8 @@
 # MultiSchoolERP parity register — Tagore ERP
 
-**Baseline:** `main` at `8ae9fe0075a8804450303ed75526530ebacbe920` (4 December 2026)  
-**Production release currently deployed:** `a9cc7c5f4c8939f16ac245e3c17d6ec1066eeaa3`  
+**Baseline:** `main` at `15cf1cec16e8a6333663577e5fa0eb327eb72f0c` (6 December 2026)  
+**Audit candidate:** `work/erp-audit-closure-integration` (PR #183; current head tracked on the pull request)  
+**Production release currently deployed:** `15cf1cec16e8a6333663577e5fa0eb327eb72f0c`  
 **Benchmark:** MultiSchoolERP v3.8 school portal, public product pages and public documentation.  
 **Purpose:** Track visual and operational parity without confusing a route, menu item, database table or generic CRUD screen with a finished business workflow.
 
@@ -24,7 +25,16 @@
 - Role permissions: https://docs.multischoolerp.com/school/roles-permissions
 - Optional module setup: https://docs.multischoolerp.com/school/optional-modules
 
-The demo dashboard route redirects unauthenticated visitors to login. The register therefore uses the public product/module documentation and the authenticated route/code inventory, not guessed screenshots or unverified demo data.
+The six Quick Demo entry points below create role-specific authenticated sessions. Opening a dashboard URL cold, without first entering through its role link, can redirect to login; that redirect is not evidence that the role workspace is unavailable. The live-demo crawler uses these role entry points and captured screenshots rather than treating the login landing page as the benchmark.
+
+- Platform Owner: https://demo.multischoolerp.com/demo-login/superadmin
+- School Admin: https://demo.multischoolerp.com/demo-login/schooladmin
+- Branch Admin: https://demo.multischoolerp.com/demo-login/branchadmin
+- Teacher: https://demo.multischoolerp.com/demo-login/teacher
+- Accountant: https://demo.multischoolerp.com/demo-login/accountant
+- Student / Parent: https://demo.multischoolerp.com/demo-login/parent
+
+Visual evidence: GitHub Actions run 47326946517, artifact `multischoolerp-live-demo-audit-47326946517` (role-specific screenshots and structured page evidence). The screenshots show multiple dashboard layouts and distinct role workspaces. A screenshot/route is visual reference evidence; operational parity still requires testing the workflow behind each interface.
 
 ## Current Tagore inventory
 
