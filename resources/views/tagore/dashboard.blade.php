@@ -29,6 +29,10 @@
 <aside class="tg-sidebar">
   <div class="tg-side-label">Workspace</div>
   <a class="tg-side-link active" href="{{ route('tagore.dashboard') }}"><span class="tg-side-icon">⌂</span>Overview</a>
+  <a class="tg-side-link" href="{{ route('tagore.audits.my') }}"><span class="tg-side-icon">✓</span>My audits</a>
+  @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR'])->isNotEmpty())
+    <a class="tg-side-link" href="{{ route('tagore.audits.index') }}"><span class="tg-side-icon">◉</span>Audit & alerts</a>
+  @endif
   @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty())
     <a class="tg-side-link" href="{{ route('tagore.examinations.index') }}"><span class="tg-side-icon">▤</span>Examinations</a>
     @if($roles->contains('OWNER') || $roles->contains('ACCOUNTS') || $roles->intersect(['PRINCIPAL','HR'])->isNotEmpty())
@@ -257,7 +261,7 @@
     </section>
     <div class="tg-two">
       <div class="tg-card" style="padding:18px">
-        <div class="tg-section-head"><div><h3>Operational assurance</h3><p>Today's scheduled checks and independent verification</p></div><span class="tg-status {{ $ownerConsole['audit_summary']['failed'] ? 'danger' : ($ownerConsole['audit_summary']['overdue'] ? 'warning' : '') }}">{{ $ownerConsole['audit_summary']['scheduled'] ? 'Daily controls' : 'Not scheduled' }}</span></div>
+        <div class="tg-section-head"><div><h3>Operational assurance</h3><p>Today's scheduled checks and independent verification</p></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><a class="tg-btn" href="{{ route('tagore.audits.index') }}">Open audit queue</a><span class="tg-status {{ $ownerConsole['audit_summary']['failed'] ? 'danger' : ($ownerConsole['audit_summary']['overdue'] ? 'warning' : '') }}">{{ $ownerConsole['audit_summary']['scheduled'] ? 'Daily controls' : 'Not scheduled' }}</span></div></div>
         <div class="tg-grid">
           <div class="tg-kpi"><div class="tg-kpi-label">Scheduled today</div><div class="tg-kpi-value">{{ number_format($ownerConsole['audit_summary']['scheduled']) }}</div></div>
           <div class="tg-kpi"><div class="tg-kpi-label">Independently verified</div><div class="tg-kpi-value">{{ number_format($ownerConsole['audit_summary']['verified']) }}</div></div>
