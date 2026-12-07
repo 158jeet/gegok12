@@ -328,6 +328,8 @@ Route::post('/communication/wallet', [CommunicationController::class, 'saveWalle
     Route::patch('/payroll/{runId}/paid', [PayrollController::class, 'markPaid'])->whereNumber('runId')->name('tagore.payroll.paid');
     Route::get('/payroll/payslip/{itemId}', [PayrollController::class, 'payslip'])->whereNumber('itemId')->name('tagore.payroll.payslip');
     Route::get('/audits', [\App\Http\Controllers\Tagore\OperationalAuditController::class, 'index'])->name('tagore.audits.index');
+    Route::get('/audits/my', [\App\Http\Controllers\Tagore\OperationalAuditController::class, 'myIndex'])->name('tagore.audits.my');
+    Route::post('/audits/{instanceId}/submit', [\App\Http\Controllers\Tagore\OperationalAuditController::class, 'submit'])->whereNumber('instanceId')->name('tagore.audits.submit');
     Route::post('/audits/alerts/{alertId}/acknowledge', [\App\Http\Controllers\Tagore\OperationalAuditController::class, 'acknowledge'])->whereNumber('alertId')->name('tagore.audits.alerts.acknowledge');
     Route::patch('/audits/alerts/{alertId}/assign', [\App\Http\Controllers\Tagore\OperationalAuditController::class, 'assign'])->whereNumber('alertId')->name('tagore.audits.alerts.assign');
     Route::patch('/audits/instances/{instanceId}/verify', [\App\Http\Controllers\Tagore\OperationalAuditController::class, 'verify'])->whereNumber('instanceId')->name('tagore.audits.instances.verify');

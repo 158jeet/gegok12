@@ -43,6 +43,42 @@ class OperationalAuditController extends Controller
         return view('tagore.audits.index', compact('alerts', 'instances', 'assignableUsers', 'roles'));
     }
 
+    public function myIndex(Request $request): View
+    {
+        $instances = DB::table('tagore_operational_audit_instances')
+            ->where('assignee_user_id', $request->user()->id)
+            ->whereIn('status', ['pending', 'overdue'])
+            ->orderBy('due_at')
+            ->limit(100)
+            ->get();
+
+        foreach ($instances as $instance) {
+            $snapshot = json_decode((string) $instance->template_snapshot_json, true, 512, JSON_THROW_ON_ERROR);
+            $instance->controls = $snapshot['controls'] ?? [];
+            $instance->title = $snapshot['title'] ?? $instance->template_code;
+        }
+
+        return view('tagore.audits.my', compact('instances'));
+    }
+
+    public function submit(Request $request, int $instanceId)
+    {
+        $data = $request->validate([
+            'responses' => ['required', 'array', 'min:1'],
+            'responses.*.control_key' => ['required', 'string', 'max:100'],
+            'responses.*.evidence_class' => ['required', 'in:B,C'],
+            'responses.*.value' => ['nullable', 'string', 'max:10000'],
+        ]);
+
+        app(\App\Services\Tagore\OperationalAuditService::class)->submit(
+            $instanceId,
+            (int) $request->user()->id,
+            $data['responses']
+        );
+
+        return back()->with('success', 'Your operational audit has been submitted for independent review.');
+    }
+
     public function acknowledge(Request $request, int $alertId)
     {
         $roles = $this->roles($request);
