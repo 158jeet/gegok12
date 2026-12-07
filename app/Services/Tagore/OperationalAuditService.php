@@ -333,11 +333,15 @@ class OperationalAuditService
     public function verifyEventIntegrity(int $instanceId): bool
     {
         $previousHash = str_repeat('0', 64);
-
-        foreach (DB::table('tagore_operational_audit_events')
+        $events = DB::table('tagore_operational_audit_events')
             ->where('instance_id', $instanceId)
             ->orderBy('id')
-            ->get() as $event) {
+            ->get();
+        if ($events->isEmpty()) {
+            return false;
+        }
+
+        foreach ($events as $event) {
             if (!is_string($event->previous_hash) || !is_string($event->event_hash)
                 || !hash_equals($previousHash, $event->previous_hash)) {
                 return false;
@@ -359,7 +363,11 @@ class OperationalAuditService
             $previousHash = $event->event_hash;
         }
 
-        return true;
+        $anchoredHead = DB::table('tagore_operational_audit_instances')
+            ->where('id', $instanceId)
+            ->value('event_chain_head');
+
+        return is_string($anchoredHead) && hash_equals($anchoredHead, $previousHash);
     }
 
     public function recordSystemEvent(int $instanceId, string $eventType, array $payload): void
@@ -396,6 +404,12 @@ class OperationalAuditService
             'previous_hash' => $previousHash,
             'event_hash' => $eventHash,
         ]);
+
+        // Anchor the current tail on the instance row so deleting the final
+        // event cannot silently leave a chain that still verifies.
+        DB::table('tagore_operational_audit_instances')
+            ->where('id', $instanceId)
+            ->update(['event_chain_head' => $eventHash, 'updated_at' => now()]);
     }
 
     private function eventHash(int $instanceId, ?int $actorUserId, string $eventType, string $payloadJson, string $occurredAt, string $previousHash): string
