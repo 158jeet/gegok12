@@ -123,3 +123,16 @@ Test each module with synthetic records across at least two institutions:
 - Gate F — Release: exact-head ERP CI, full browser acceptance, production Docker build, backup-first deployment, migrations, health probes and public route smoke tests.
 
 **Release rule:** do not mark the ERP complete based on a passing build or a dashboard screenshot. All critical workflows must pass Gates A–F. Hardware/provider items that require unavailable vendor specifications remain explicitly gated rather than falsely marked complete.
+
+
+## Latest live benchmark evidence — 7 December 2026
+
+- Audit run: https://github.com/158jeet/gegok12/actions/runs/47807052986
+- Artifact: `multischoolerp-live-demo-audit-47807052986` (795 inspected page visits, 797 artifact files; 6 authenticated demo roles).
+- Per-role results: Platform Owner 250 inspected / 491 queued (safety cap reached); Branch Admin 30 inspected / 0 queued; School Admin 250 inspected / 463 queued (safety cap reached); Teacher 125 inspected / 0 queued; Accountant 97 inspected / 0 queued; Student / Parent 43 inspected / 0 queued.
+- The audit records page URLs, headings, links, buttons, forms/fields, tables, visible text, responsive overflow, HTTP failures, console errors and screenshots. It is read-only: it did not submit forms or click business write actions.
+- The Platform Owner and School Admin results are explicitly **partial** because the 250-route-template safety cap was reached. The Branch Admin run also requires review: its captured page set contains repeated dashboard visits and only 18 distinct canonical path templates, so its zero-queue status is not proof of a complete branch workspace.
+- The crawler reported session redirects and failed responses in some routes, plus download/PDF routes that were intentionally not followed. These are recorded as audit limitations, not silently treated as successful workflows.
+- Follow-up audit is configured with a 600-route-template cap per role and a 180-minute job timeout. It remains a read-only navigation inventory; hidden tabs, modal-only flows and business actions still need controlled role-specific acceptance tests.
+
+**Current evidence interpretation:** 795 page visits are not 795 completed workflows. Screenshots and forms prove interface surface area only. Workflow parity requires synthetic create/edit/approve/reject/reverse/export tests, tenant-isolation negatives, audit-trail checks and end-to-end assertions in Tagore ERP. The audit's route cap and role-specific coverage must be checked before any claim of exhaustive parity.
