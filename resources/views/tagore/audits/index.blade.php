@@ -1,11 +1,11 @@
 @extends('layouts.app')
 @section('base-content')
-<link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261207-audit-centre' }}">
+<link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261207-audit-centre-evidence' }}">
 <div class="tg-app"><div class="tg-shell">
 <header class="tg-topbar"><a class="tg-brand" href="{{ route('tagore.dashboard') }}"><img class="tg-logo" src="{{ asset('uploads/tgi-logo.webp') }}" alt="Tagore Group"><div><strong>Tagore ERP</strong><span>Operational assurance</span></div></a><a class="tg-btn" href="{{ route('tagore.dashboard') }}">ERP Home</a></header>
 @if(session('success'))<div class="tg-alert success" role="status">{{ session('success') }}</div>@endif
 @if($errors->any())<div class="tg-alert danger" role="alert">{{ $errors->first() }}</div>@endif
-<section class="tg-hero"><span class="tg-eyebrow">Owner / institution leadership</span><h1>Operational audit & alerts</h1><p>Review overdue and failed controls, acknowledge ownership, and assign follow-up to an active institution role. All actions are recorded in event history.</p></section>
+<section class="tg-hero"><span class="tg-eyebrow">Owner / institution leadership</span><h1>Operational audit & alerts</h1><p>Review overdue and failed controls, inspect submitted evidence, acknowledge ownership, and assign follow-up to an active institution role. All actions are recorded in event history.</p></section>
 <section class="tg-grid" aria-label="Alert summary">
 <div class="tg-card tg-kpi"><div class="tg-kpi-label">Open alerts</div><div class="tg-kpi-value">{{ $alerts->where('status','open')->count() }}</div></div>
 <div class="tg-card tg-kpi"><div class="tg-kpi-label">Acknowledged</div><div class="tg-kpi-value">{{ $alerts->where('status','acknowledged')->count() }}</div></div>
@@ -21,9 +21,12 @@
 </div></td></tr>
 @empty<tr><td colspan="7">No alerts are currently recorded for your permitted institutions.</td></tr>@endforelse
 </tbody></table></div></section>
-<section class="tg-card"><div class="tg-section-head"><div><h2>Audit work queue</h2><p>Submission and independent verification remain separate duties.</p></div></div>
-<div class="tg-table-wrap"><table class="table"><thead><tr><th>Institution</th><th>Audit</th><th>Role</th><th>Assignee</th><th>Due</th><th>Status</th><th>Independent review</th></tr></thead><tbody>
+<section class="tg-card"><div class="tg-section-head"><div><h2>Audit work queue</h2><p>Submission and independent verification remain separate duties. Reused evidence hashes are flagged for human review.</p></div></div>
+<div class="tg-table-wrap"><table class="table"><thead><tr><th>Institution</th><th>Audit</th><th>Role</th><th>Assignee</th><th>Due</th><th>Status</th><th>Evidence / independent review</th></tr></thead><tbody>
 @forelse($instances as $instance)<tr><td>{{ $instance->institution_name }}</td><td>{{ $instance->template_code }} <small>#{{ $instance->id }}</small></td><td>{{ $instance->assigned_role_code }}</td><td>{{ $instance->assignee_name }}</td><td>{{ $instance->due_at }}</td><td>{{ strtoupper(str_replace('_',' ',$instance->status)) }}</td><td>
+@foreach($evidence->where('instance_id',$instance->id) as $item)
+<div><a href="{{ route('tagore.audits.evidence.download',$item->id) }}">{{ $item->original_name }}</a> · {{ strtoupper(str_replace('_',' ',$item->review_status)) }} · {{ $item->control_key }}</div>
+@endforeach
 @if(in_array($instance->status,['submitted','submitted_late'],true))
 <form method="POST" action="{{ route('tagore.audits.instances.verify',$instance->id) }}">@csrf @method('PATCH')
 <select name="passed" required aria-label="Verification result"><option value="1">Pass</option><option value="0">Fail</option></select>

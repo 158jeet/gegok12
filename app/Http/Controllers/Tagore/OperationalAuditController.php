@@ -3,8 +3,11 @@
 namespace App\Http\Controllers\Tagore;
 
 use App\Http\Controllers\Controller;
+use App\Services\Tagore\OperationalAuditService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 class OperationalAuditController extends Controller
@@ -31,6 +34,12 @@ class OperationalAuditController extends Controller
             ->orderBy('a.due_at')->limit(200)
             ->get(['a.*', 'i.display_name as institution_name', 'u.name as assignee_name']);
 
+        $evidence = DB::table('tagore_operational_audit_evidence as e')
+            ->join('tagore_operational_audit_responses as r', 'r.id', '=', 'e.response_id')
+            ->whereIn('e.institution_id', $institutionIds ?: [-1])
+            ->orderByDesc('e.created_at')
+            ->get(['e.*', 'r.control_key']);
+
         $assignableUsers = DB::table('tagore_user_roles as ur')
             ->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
             ->join('users as u', 'u.id', '=', 'ur.user_id')
@@ -40,7 +49,7 @@ class OperationalAuditController extends Controller
             ->select('u.id', 'u.name', 'ur.institution_id', 'r.code as role_code')
             ->distinct()->orderBy('u.name')->get();
 
-        return view('tagore.audits.index', compact('alerts', 'instances', 'assignableUsers', 'roles'));
+        return view('tagore.audits.index', compact('alerts', 'instances', 'assignableUsers', 'roles', 'evidence'));
     }
 
     public function myIndex(Request $request): View
@@ -48,9 +57,7 @@ class OperationalAuditController extends Controller
         $instances = DB::table('tagore_operational_audit_instances')
             ->where('assignee_user_id', $request->user()->id)
             ->whereIn('status', ['pending', 'overdue'])
-            ->orderBy('due_at')
-            ->limit(100)
-            ->get();
+            ->orderBy('due_at')->limit(100)->get();
 
         foreach ($instances as $instance) {
             $snapshot = json_decode((string) $instance->template_snapshot_json, true, 512, JSON_THROW_ON_ERROR);
@@ -68,15 +75,66 @@ class OperationalAuditController extends Controller
             'responses.*.control_key' => ['required', 'string', 'max:100'],
             'responses.*.evidence_class' => ['required', 'in:B,C'],
             'responses.*.value' => ['nullable', 'string', 'max:10000'],
+            'responses.*.evidence' => ['nullable', 'file', 'mimes:jpg,jpeg,png,pdf', 'max:10240'],
         ]);
 
-        app(\App\Services\Tagore\OperationalAuditService::class)->submit(
-            $instanceId,
-            (int) $request->user()->id,
-            $data['responses']
-        );
+        $service = app(OperationalAuditService::class);
+        $service->submit($instanceId, (int) $request->user()->id, $data['responses']);
 
-        return back()->with('success', 'Your operational audit has been submitted for independent review.');
+        $instance = DB::table('tagore_operational_audit_instances')->where('id', $instanceId)->first();
+        abort_unless($instance && (int) $instance->assignee_user_id === (int) $request->user()->id, 403);
+
+        foreach ($request->file('responses', []) as $index => $responseFiles) {
+            $file = $responseFiles['evidence'] ?? null;
+            if (!$file || !$file->isValid()) {
+                continue;
+            }
+
+            $controlKey = (string) ($data['responses'][$index]['control_key'] ?? '');
+            $response = DB::table('tagore_operational_audit_responses')
+                ->where('instance_id', $instanceId)->where('submitted_by', $request->user()->id)
+                ->where('control_key', $controlKey)->orderByDesc('id')->first();
+            abort_unless($response, 422, 'The uploaded evidence could not be matched to its audit control.');
+
+            $sha256 = hash_file('sha256', $file->getRealPath());
+            $duplicate = DB::table('tagore_operational_audit_evidence')
+                ->where('institution_id', $instance->institution_id)->where('sha256', $sha256)->first();
+            $storedName = Str::uuid().'.'.$file->guessExtension();
+            $path = Storage::disk('local')->putFileAs('tagore-audit-evidence/'.$instanceId, $file, $storedName);
+            if (!$path) {
+                abort(500, 'Evidence could not be stored securely.');
+            }
+
+            DB::table('tagore_operational_audit_evidence')->insert([
+                'instance_id' => $instanceId,
+                'response_id' => $response->id,
+                'institution_id' => $instance->institution_id,
+                'uploaded_by' => $request->user()->id,
+                'disk' => 'local',
+                'path' => $path,
+                'original_name' => mb_substr($file->getClientOriginalName(), 0, 255),
+                'mime_type' => (string) $file->getMimeType(),
+                'size_bytes' => (int) $file->getSize(),
+                'sha256' => $sha256,
+                'duplicate_of_id' => $duplicate->id ?? null,
+                'review_status' => $duplicate ? 'possible_reuse' : 'unverified',
+                'created_at' => now(),
+            ]);
+        }
+
+        return back()->with('success', 'Your operational audit and attached evidence have been submitted for independent review.');
+    }
+
+    public function downloadEvidence(Request $request, int $evidenceId)
+    {
+        $roles = $this->roles($request);
+        abort_unless($roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR'])->isNotEmpty(), 403);
+        $evidence = DB::table('tagore_operational_audit_evidence')->where('id', $evidenceId)->first();
+        abort_unless($evidence, 404);
+        abort_unless(in_array((int) $evidence->institution_id, $this->institutionIds($request, $roles), true), 403);
+        abort_unless(Storage::disk($evidence->disk)->exists($evidence->path), 404);
+
+        return Storage::disk($evidence->disk)->download($evidence->path, $evidence->original_name);
     }
 
     public function acknowledge(Request $request, int $alertId)
@@ -89,15 +147,10 @@ class OperationalAuditController extends Controller
             abort_unless($alert, 404);
             abort_unless(in_array((int) $alert->institution_id, $this->institutionIds($request, $roles), true), 403);
             abort_unless($alert->status === 'open', 409, 'Only open alerts can be acknowledged.');
-
-            DB::table('tagore_operational_alerts')->where('id', $alertId)->update([
-                'status' => 'acknowledged', 'acknowledged_at' => now(), 'updated_at' => now(),
-            ]);
+            DB::table('tagore_operational_alerts')->where('id', $alertId)->update(['status' => 'acknowledged', 'acknowledged_at' => now(), 'updated_at' => now()]);
             DB::table('tagore_operational_alert_events')->insert([
-                'alert_id' => $alertId, 'actor_user_id' => $request->user()->id,
-                'event_type' => 'acknowledged',
-                'payload_json' => json_encode(['previous_status' => 'open'], JSON_THROW_ON_ERROR),
-                'occurred_at' => now(),
+                'alert_id' => $alertId, 'actor_user_id' => $request->user()->id, 'event_type' => 'acknowledged',
+                'payload_json' => json_encode(['previous_status' => 'open'], JSON_THROW_ON_ERROR), 'occurred_at' => now(),
             ]);
         });
 
@@ -115,27 +168,16 @@ class OperationalAuditController extends Controller
             abort_unless($alert, 404);
             abort_unless(in_array((int) $alert->institution_id, $this->institutionIds($request, $roles), true), 403);
             abort_unless(in_array($alert->status, ['open', 'acknowledged'], true), 409, 'Resolved alerts cannot be reassigned.');
-
-            $assignee = DB::table('tagore_user_roles as ur')
-                ->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
-                ->join('users as u', 'u.id', '=', 'ur.user_id')
-                ->where('ur.user_id', (int) $data['assignee_user_id'])
-                ->where('ur.status', 'active')->whereNull('u.deleted_at')
+            $assignee = DB::table('tagore_user_roles as ur')->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')->join('users as u', 'u.id', '=', 'ur.user_id')
+                ->where('ur.user_id', (int) $data['assignee_user_id'])->where('ur.status', 'active')->whereNull('u.deleted_at')
                 ->where('ur.institution_id', (int) $alert->institution_id)
                 ->whereIn('r.code', ['PRINCIPAL', 'COORDINATOR', 'ACCOUNTS', 'HR', 'HOSTEL_SUPERINTENDENT', 'WARDEN', 'MESS_INCHARGE', 'TRANSPORT_INCHARGE'])
                 ->first(['u.id', 'r.code']);
-
             abort_unless($assignee, 422, 'The selected assignee must have an active eligible role in this institution.');
-            DB::table('tagore_operational_alerts')->where('id', $alertId)->update([
-                'assigned_to' => $assignee->id, 'updated_at' => now(),
-            ]);
+            DB::table('tagore_operational_alerts')->where('id', $alertId)->update(['assigned_to' => $assignee->id, 'updated_at' => now()]);
             DB::table('tagore_operational_alert_events')->insert([
-                'alert_id' => $alertId, 'actor_user_id' => $request->user()->id,
-                'event_type' => 'reassigned',
-                'payload_json' => json_encode([
-                    'previous_assignee_user_id' => $alert->assigned_to,
-                    'assignee_user_id' => (int) $assignee->id, 'assignee_role' => $assignee->code,
-                ], JSON_THROW_ON_ERROR),
+                'alert_id' => $alertId, 'actor_user_id' => $request->user()->id, 'event_type' => 'reassigned',
+                'payload_json' => json_encode(['previous_assignee_user_id' => $alert->assigned_to, 'assignee_user_id' => (int) $assignee->id, 'assignee_role' => $assignee->code], JSON_THROW_ON_ERROR),
                 'occurred_at' => now(),
             ]);
         });
@@ -145,31 +187,20 @@ class OperationalAuditController extends Controller
 
     public function verify(Request $request, int $instanceId)
     {
-        $data = $request->validate([
-            'passed' => ['required', 'boolean'],
-            'notes' => ['nullable', 'string', 'max:2000'],
-        ]);
+        $data = $request->validate(['passed' => ['required', 'boolean'], 'notes' => ['nullable', 'string', 'max:2000']]);
         $roles = $this->roles($request);
         abort_unless($roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR'])->isNotEmpty(), 403);
-
         $instance = DB::table('tagore_operational_audit_instances')->where('id', $instanceId)->first();
         abort_unless($instance, 404);
         abort_unless(in_array((int) $instance->institution_id, $this->institutionIds($request, $roles), true), 403);
 
-        app(\App\Services\Tagore\OperationalAuditService::class)->verify(
-            $instanceId,
-            (int) $request->user()->id,
-            (bool) $data['passed'],
-            $data['notes'] ?? null
-        );
-
+        app(OperationalAuditService::class)->verify($instanceId, (int) $request->user()->id, (bool) $data['passed'], $data['notes'] ?? null);
         return back()->with('success', 'Independent audit verification recorded.');
     }
 
     private function roles(Request $request)
     {
-        return DB::table('tagore_user_roles as ur')
-            ->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+        return DB::table('tagore_user_roles as ur')->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
             ->where('ur.user_id', $request->user()->id)->where('ur.status', 'active')
             ->where(fn ($query) => $query->whereNull('ur.start_date')->orWhereDate('ur.start_date', '<=', now()->toDateString()))
             ->where(fn ($query) => $query->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', now()->toDateString()))
@@ -179,15 +210,12 @@ class OperationalAuditController extends Controller
     private function institutionIds(Request $request, $roles): array
     {
         if ($roles->contains('OWNER')) {
-            return DB::table('tagore_institutions')->where('status', 'active')->whereNull('deleted_at')
-                ->pluck('id')->map(fn ($id) => (int) $id)->all();
+            return DB::table('tagore_institutions')->where('status', 'active')->whereNull('deleted_at')->pluck('id')->map(fn ($id) => (int) $id)->all();
         }
 
-        return DB::table('tagore_user_roles as ur')
-            ->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+        return DB::table('tagore_user_roles as ur')->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
             ->where('ur.user_id', $request->user()->id)->where('ur.status', 'active')
-            ->whereIn('r.code', ['PRINCIPAL', 'COORDINATOR'])
-            ->whereNotNull('ur.institution_id')
+            ->whereIn('r.code', ['PRINCIPAL', 'COORDINATOR'])->whereNotNull('ur.institution_id')
             ->pluck('ur.institution_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
     }
 }

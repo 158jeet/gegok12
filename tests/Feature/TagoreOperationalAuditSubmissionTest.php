@@ -4,7 +4,9 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Services\Tagore\OperationalAuditService;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class TagoreOperationalAuditSubmissionTest extends TestCase
@@ -13,6 +15,7 @@ class TagoreOperationalAuditSubmissionTest extends TestCase
     {
         parent::setUp();
         DB::beginTransaction();
+        Storage::fake('local');
     }
 
     protected function tearDown(): void
@@ -21,7 +24,7 @@ class TagoreOperationalAuditSubmissionTest extends TestCase
         parent::tearDown();
     }
 
-    public function test_assignee_can_submit_all_required_controls_for_independent_review(): void
+    public function test_assignee_can_submit_all_required_controls_and_attach_private_evidence_for_review(): void
     {
         $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
         $teacher = User::query()->where('usergroup_id', 5)->where('school_id', $owner->school_id)->whereNull('deleted_at')->firstOrFail();
@@ -44,7 +47,12 @@ class TagoreOperationalAuditSubmissionTest extends TestCase
 
         $this->actingAs($teacher)->get(route('tagore.audits.my'))->assertOk()->assertSee('QA Teacher Submission');
         $this->actingAs($teacher)->post(route('tagore.audits.submit', $instanceId), [
-            'responses' => [['control_key' => 'attendance', 'evidence_class' => 'C', 'value' => 'Register checked']],
+            'responses' => [[
+                'control_key' => 'attendance',
+                'evidence_class' => 'C',
+                'value' => 'Register checked',
+                'evidence' => UploadedFile::fake()->image('attendance-proof.jpg'),
+            ]],
         ])->assertRedirect();
 
         $this->assertDatabaseHas('tagore_operational_audit_instances', [
@@ -53,5 +61,11 @@ class TagoreOperationalAuditSubmissionTest extends TestCase
         $this->assertDatabaseHas('tagore_operational_audit_responses', [
             'instance_id' => $instanceId, 'control_key' => 'attendance', 'submitted_by' => $teacher->id,
         ]);
+        $evidence = DB::table('tagore_operational_audit_evidence')->where('instance_id', $instanceId)->first();
+        $this->assertNotNull($evidence);
+        $this->assertSame(hash_file('sha256', Storage::disk('local')->path($evidence->path)), $evidence->sha256);
+
+        $this->actingAs($owner)->get(route('tagore.audits.evidence.download', $evidence->id))->assertOk();
+        $this->actingAs($teacher)->get(route('tagore.audits.evidence.download', $evidence->id))->assertForbidden();
     }
 }
