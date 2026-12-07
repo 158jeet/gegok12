@@ -183,6 +183,7 @@ class OperationalAuditController extends Controller
         abort_unless($evidence, 404);
         abort_unless(in_array((int) $evidence->institution_id, $this->institutionIds($request, $roles), true), 403);
         abort_unless((int) $evidence->uploaded_by !== (int) $request->user()->id, 403, 'Evidence must be reviewed by someone other than its submitter.');
+        abort_unless(in_array($evidence->review_status, ['unverified', 'possible_reuse'], true), 409, 'This evidence has already received an independent review.');
         abort_unless($evidence->disk === 'local', 422, 'Unexpected evidence storage location.');
 
         $exists = Storage::disk('local')->exists($evidence->path);
