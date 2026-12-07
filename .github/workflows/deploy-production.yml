@@ -148,7 +148,7 @@ jobs:
 
             # This seeder is idempotent and installs only the system-owned audit
             # templates; it does not create demo users or sample operational data.
-            docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml run --rm --no-deps app php artisan db:seed --class=Database\\Seeders\\TagoreOperationalAuditTemplateSeeder --force
+            docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml run --rm --no-deps app php artisan db:seed --class=Database\Seeders\TagoreOperationalAuditTemplateSeeder --force
             if ($LASTEXITCODE -ne 0) { throw 'Operational audit template bootstrap failed.' }
 
             # Create today's due audit instances immediately after bootstrap so
