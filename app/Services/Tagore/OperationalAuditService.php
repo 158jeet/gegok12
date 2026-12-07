@@ -348,6 +348,18 @@ class OperationalAuditService
         return true;
     }
 
+    public function recordSystemEvent(int $instanceId, string $eventType, array $payload): void
+    {
+        DB::transaction(function () use ($instanceId, $eventType, $payload): void {
+            $exists = DB::table('tagore_operational_audit_instances')
+                ->where('id', $instanceId)->lockForUpdate()->exists();
+            if (!$exists) {
+                throw new InvalidArgumentException('Audit instance not found.');
+            }
+            $this->appendInstanceEvent($instanceId, null, $eventType, $payload);
+        });
+    }
+
     private function appendInstanceEvent(int $instanceId, ?int $actorUserId, string $eventType, array $payload): void
     {
         // The caller already holds the instance transaction; serialize writers

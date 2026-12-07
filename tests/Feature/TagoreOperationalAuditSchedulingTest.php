@@ -80,6 +80,7 @@ class TagoreOperationalAuditSchedulingTest extends TestCase
             ->update(['status' => 'overdue', 'updated_at' => now()]);
 
         $this->artisan('tagore:audits:escalate')->assertExitCode(0);
+        $this->assertTrue(app(OperationalAuditService::class)->verifyEventIntegrity($instanceId));
         $alertKey = 'AUDIT-OVERDUE-'.$instanceId;
         $this->assertDatabaseHas('tagore_operational_alerts', [
             'alert_key' => $alertKey,
