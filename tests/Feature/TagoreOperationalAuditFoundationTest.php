@@ -212,7 +212,7 @@ class TagoreOperationalAuditFoundationTest extends TestCase
         try {
             app(OperationalAuditService::class)->recordSystemEvent($instanceId, 'after_tail_deletion', []);
             $this->fail('A broken anchored chain must not be silently restarted.');
-        } catch (\\RuntimeException $exception) {
+        } catch (\RuntimeException $exception) {
             $this->assertStringContainsString('existing audit event chain is invalid', $exception->getMessage());
         }
     }
