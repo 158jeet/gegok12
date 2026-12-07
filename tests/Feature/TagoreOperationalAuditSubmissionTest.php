@@ -142,7 +142,7 @@ class TagoreOperationalAuditSubmissionTest extends TestCase
         try {
             app(OperationalAuditService::class)->verify($instanceId, (int) $owner->id, true, 'Tampered evidence');
             $this->fail('Tampered evidence must block a passing audit.');
-        } catch (\\RuntimeException $exception) {
+        } catch (\RuntimeException $exception) {
             $this->assertStringContainsString('Every attached evidence file', $exception->getMessage());
         }
     }
