@@ -11,7 +11,7 @@ const ROLES = [
   { key: 'accountant', slug: 'accountant', label: 'Accountant' },
   { key: 'parent', slug: 'parent', label: 'Student / Parent' },
 ];
-const MAX_PAGES = Math.max(1, Number(process.env.DEMO_AUDIT_MAX_PAGES_PER_ROLE || 30));
+const MAX_PAGES = Number(process.env.DEMO_AUDIT_MAX_PAGES_PER_ROLE || 0); // 0 = exhaust the reachable same-origin page graph
 const DELAY = Math.max(0, Number(process.env.DEMO_AUDIT_DELAY_MS || 650));
 const OUT = path.resolve(__dirname, '..', 'benchmark-output');
 const SHOTS = path.join(OUT, 'screenshots');
@@ -98,7 +98,7 @@ async function main() {
         await page.waitForTimeout(1300);
         if (response && response.status() >= 400) throw new Error('Quick demo entry returned HTTP ' + response.status());
         queue.push(page.url());
-        while (queue.length && roleResult.pages.length < MAX_PAGES) {
+        while (queue.length && (!MAX_PAGES || roleResult.pages.length < MAX_PAGES)) {
           const target = queue.shift();
           const parsed = new URL(target);
           const key = parsed.pathname + parsed.search;
@@ -107,6 +107,9 @@ async function main() {
           try {
             const res = await page.goto(target, { waitUntil: 'domcontentloaded', timeout: 25000 });
             await page.waitForTimeout(DELAY);
+            // Expand only explicit navigation disclosure controls; never click arbitrary page actions.
+            await page.locator('nav button[aria-expanded="false"], aside button[aria-expanded="false"], [role="navigation"] button[aria-expanded="false"], nav [role="button"][aria-expanded="false"], aside [role="button"][aria-expanded="false"]').evaluateAll(els => els.forEach(el => el.click())).catch(() => {});
+            await page.waitForTimeout(150);
             const record = await inspectPage(page, role.label, roleResult.pages.length + 1);
             record.httpStatus = res ? res.status() : null;
             record.screenshot = path.relative(OUT, path.join(SHOTS, role.key + '-' + String(roleResult.pages.length + 1).padStart(2,'0') + '-' + safeName(new URL(page.url()).pathname) + '.png'));
@@ -183,7 +186,7 @@ async function main() {
       if (p.bodyText) lines.push('<details><summary>Visible page text</summary>', '', p.bodyText, '', '</details>', '');
     }
   }
-  lines.push('', '## Limitations', '', '- The crawler follows same-origin links only and caps each role at ' + MAX_PAGES + ' pages.', '- It does not submit forms, trigger payment/approval/delete/export actions, or inspect private server databases.', '- Screens and routes hidden behind unexpanded client-side menus may require additional interaction-specific tests.', '- Public demo availability and session behaviour can change; evidence records the observed session only.');
+  lines.push('', '## Limitations', '', '- The crawler follows the exhaustively discovered same-origin link graph; no page-count cap is applied unless DEMO_AUDIT_MAX_PAGES_PER_ROLE is explicitly set.', '- It does not submit forms, trigger payment/approval/delete/export actions, or inspect private server databases.', '- Screens and routes hidden behind unexpanded client-side menus may require additional interaction-specific tests.', '- Public demo availability and session behaviour can change; evidence records the observed session only.');
   fs.writeFileSync(path.join(OUT, 'audit-summary.md'), lines.join('\n'));
   console.log('Audit complete. Total pages: ' + results.reduce((n, r) => n + r.pages.length, 0));
 }
