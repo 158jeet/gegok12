@@ -312,14 +312,75 @@ class OperationalAuditService
             ->exists();
     }
 
+    /**
+     * Verify the append-only SHA-256 chain for one audit instance.
+     * Returns false on a missing, reordered, or modified event.
+     */
+    public function verifyEventIntegrity(int $instanceId): bool
+    {
+        $previousHash = str_repeat('0', 64);
+
+        foreach (DB::table('tagore_operational_audit_events')
+            ->where('instance_id', $instanceId)
+            ->orderBy('id')
+            ->get() as $event) {
+            if (!is_string($event->previous_hash) || !is_string($event->event_hash)
+                || !hash_equals($previousHash, $event->previous_hash)) {
+                return false;
+            }
+
+            $expectedHash = $this->eventHash(
+                (int) $event->instance_id,
+                $event->actor_user_id === null ? null : (int) $event->actor_user_id,
+                (string) $event->event_type,
+                (string) ($event->payload_json ?? 'null'),
+                (string) $event->occurred_at,
+                $previousHash
+            );
+
+            if (!hash_equals($expectedHash, $event->event_hash)) {
+                return false;
+            }
+
+            $previousHash = $event->event_hash;
+        }
+
+        return true;
+    }
+
     private function appendInstanceEvent(int $instanceId, ?int $actorUserId, string $eventType, array $payload): void
     {
+        // The caller already holds the instance transaction; serialize writers
+        // on that row so two concurrent events cannot fork the hash chain.
+        DB::table('tagore_operational_audit_instances')->where('id', $instanceId)->lockForUpdate()->first();
+        $previousHash = (string) (DB::table('tagore_operational_audit_events')
+            ->where('instance_id', $instanceId)
+            ->orderByDesc('id')
+            ->value('event_hash') ?? str_repeat('0', 64));
+        $payloadJson = json_encode($payload, JSON_THROW_ON_ERROR);
+        $occurredAt = now()->toDateTimeString();
+        $eventHash = $this->eventHash($instanceId, $actorUserId, $eventType, $payloadJson, $occurredAt, $previousHash);
+
         DB::table('tagore_operational_audit_events')->insert([
             'instance_id' => $instanceId,
             'actor_user_id' => $actorUserId,
             'event_type' => $eventType,
-            'payload_json' => json_encode($payload, JSON_THROW_ON_ERROR),
-            'occurred_at' => now(),
+            'payload_json' => $payloadJson,
+            'occurred_at' => $occurredAt,
+            'previous_hash' => $previousHash,
+            'event_hash' => $eventHash,
         ]);
+    }
+
+    private function eventHash(int $instanceId, ?int $actorUserId, string $eventType, string $payloadJson, string $occurredAt, string $previousHash): string
+    {
+        return hash('sha256', json_encode([
+            $instanceId,
+            $actorUserId,
+            $eventType,
+            $payloadJson,
+            $occurredAt,
+            $previousHash,
+        ], JSON_THROW_ON_ERROR));
     }
 }
