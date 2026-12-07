@@ -169,6 +169,59 @@ class OperationalAuditController extends Controller
         return Storage::disk($evidence->disk)->download($evidence->path, $evidence->original_name);
     }
 
+
+    public function reviewEvidence(Request $request, int $evidenceId)
+    {
+        $data = $request->validate([
+            'decision' => ['required', 'in:accepted,rejected'],
+            'review_notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+        $roles = $this->roles($request);
+        abort_unless($roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR'])->isNotEmpty(), 403);
+
+        $evidence = DB::table('tagore_operational_audit_evidence')->where('id', $evidenceId)->first();
+        abort_unless($evidence, 404);
+        abort_unless(in_array((int) $evidence->institution_id, $this->institutionIds($request, $roles), true), 403);
+        abort_unless((int) $evidence->uploaded_by !== (int) $request->user()->id, 403, 'Evidence must be reviewed by someone other than its submitter.');
+        abort_unless($evidence->disk === 'local', 422, 'Unexpected evidence storage location.');
+
+        $exists = Storage::disk('local')->exists($evidence->path);
+        $actualHash = $exists ? hash_file('sha256', Storage::disk('local')->path($evidence->path)) : null;
+        $hashMatches = is_string($actualHash) && hash_equals((string) $evidence->sha256, $actualHash);
+        $decision = $hashMatches ? $data['decision'] : 'rejected';
+        $notes = $data['review_notes'] ?? null;
+        if (!$hashMatches) {
+            $notes = trim(($notes ? $notes.' ' : '').'System check: stored file missing or SHA-256 fingerprint mismatch.');
+        }
+
+        DB::transaction(function () use ($request, $evidence, $decision, $notes, $hashMatches): void {
+            DB::table('tagore_operational_audit_evidence')->where('id', $evidence->id)->update([
+                'review_status' => $decision,
+                'reviewed_by' => $request->user()->id,
+                'reviewed_at' => now(),
+                'review_notes' => $notes,
+            ]);
+
+            app(OperationalAuditService::class)->recordSystemEvent(
+                (int) $evidence->instance_id,
+                'evidence_reviewed',
+                [
+                    'evidence_id' => (int) $evidence->id,
+                    'decision' => $decision,
+                    'sha256_match' => $hashMatches,
+                    'reviewed_by' => (int) $request->user()->id,
+                    'notes' => $notes,
+                ]
+            );
+        });
+
+        if (!$hashMatches) {
+            return back()->withErrors(['evidence' => 'The file failed its integrity check and has been marked rejected.']);
+        }
+
+        return back()->with('success', 'Evidence review recorded in the audit event history.');
+    }
+
     public function acknowledge(Request $request, int $alertId)
     {
         $roles = $this->roles($request);
