@@ -408,6 +408,7 @@ Route::post('/communication/wallet', [CommunicationController::class, 'saveWalle
     Route::post('/payroll/generate', [PayrollController::class, 'generate'])->name('tagore.payroll.generate');
     Route::patch('/payroll/{runId}/approve', [PayrollController::class, 'approve'])->whereNumber('runId')->name('tagore.payroll.approve');
     Route::patch('/payroll/{runId}/paid', [PayrollController::class, 'markPaid'])->whereNumber('runId')->name('tagore.payroll.paid');
+    Route::patch('/payroll/{runId}/close', [PayrollController::class, 'close'])->whereNumber('runId')->name('tagore.payroll.close');
     Route::get('/payroll/payslip/{itemId}', [PayrollController::class, 'payslip'])->whereNumber('itemId')->name('tagore.payroll.payslip');
     Route::get('/audits', [\App\Http\Controllers\Tagore\OperationalAuditController::class, 'index'])->name('tagore.audits.index');
     Route::get('/audits/my', [\App\Http\Controllers\Tagore\OperationalAuditController::class, 'myIndex'])->name('tagore.audits.my');
