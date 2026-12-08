@@ -183,6 +183,9 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
 
     Route::get('/child/{studentId}', [DashboardController::class, 'child'])->whereNumber('studentId')->name('tagore.child');
     Route::post('/child/{studentId}/feedback', [DashboardController::class, 'submitFeedback'])->whereNumber('studentId')->name('tagore.feedback.submit');
+    Route::post('/child/{studentId}/emergency-contacts', [DashboardController::class, 'storeEmergencyContact'])->whereNumber('studentId')->name('tagore.students.emergency-contacts.store');
+    Route::delete('/child/{studentId}/emergency-contacts/{contactId}', [DashboardController::class, 'deleteEmergencyContact'])->whereNumber('studentId')->whereNumber('contactId')->name('tagore.students.emergency-contacts.delete');
+    Route::get('/child/{studentId}/documents/{documentId}/download', [DashboardController::class, 'downloadStudentDocument'])->whereNumber('studentId')->whereNumber('documentId')->name('tagore.students.documents.download');
     Route::get('/child/{studentId}/fees', [FeeController::class, 'student'])->whereNumber('studentId')->name('tagore.fees.student');
     Route::post('/child/{studentId}/fees/pay', [OnlinePaymentController::class, 'initiate'])->whereNumber('studentId')->name('tagore.payments.initiate');
     Route::post('/payments/confirm', [OnlinePaymentController::class, 'confirm'])->name('tagore.payments.confirm');
