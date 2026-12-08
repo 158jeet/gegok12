@@ -103,6 +103,11 @@ class ParentTeacherMeetingController extends Controller
             ->where('school_id', $institution->school_id)->where('academic_year_id', $data['academic_year_id'])
             ->where('status', 1)->whereNull('deleted_at')->exists(), 422,
             'Class and section do not belong to the selected academic year.');
+        $classTeacher = DB::table('standards_link')->where('id', $data['standard_link_id'])
+            ->where('school_id', $institution->school_id)->where('class_teacher_id', $data['teacher_id'])->exists();
+        $subjectTeacher = DB::table('class_teacher_links')->where('school_id', $institution->school_id)
+            ->where('standardLink_id', $data['standard_link_id'])->where('teacher_id', $data['teacher_id'])->exists();
+        abort_unless($classTeacher || $subjectTeacher, 422, 'Selected teacher must be assigned to this class.');
 
         $teacherAssignment = DB::table('tagore_user_roles as ur')->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
             ->where('ur.user_id', $data['teacher_id'])->where('ur.institution_id', $institution->id)
@@ -165,12 +170,23 @@ class ParentTeacherMeetingController extends Controller
                 409, 'This child already has a booking for this meeting.');
             $booked = DB::table('tagore_parent_teacher_meeting_bookings')->where('slot_id', $slotId)->where('status', 'booked')->count();
             abort_if($booked >= (int) $slot->capacity, 409, 'This meeting slot is already full.');
-            DB::table('tagore_parent_teacher_meeting_bookings')->insert([
-                'institution_id' => $meeting->institution_id, 'meeting_id' => $meeting->id, 'slot_id' => $slotId,
-                'parent_user_id' => $request->user()->id, 'student_id' => $data['student_id'],
-                'parent_notes' => $data['parent_notes'] ?? null, 'status' => 'booked',
-                'created_at' => now(), 'updated_at' => now(),
-            ]);
+            $previous = DB::table('tagore_parent_teacher_meeting_bookings')->where('meeting_id', $meeting->id)
+                ->where('student_id', $data['student_id'])->lockForUpdate()->first();
+            if ($previous) {
+                abort_unless($previous->status === 'cancelled', 409, 'This child already has an active or completed booking for this meeting.');
+                DB::table('tagore_parent_teacher_meeting_bookings')->where('id', $previous->id)->update([
+                    'slot_id' => $slotId, 'parent_user_id' => $request->user()->id,
+                    'parent_notes' => $data['parent_notes'] ?? null, 'status' => 'booked',
+                    'decided_by' => null, 'decided_at' => null, 'updated_at' => now(),
+                ]);
+            } else {
+                DB::table('tagore_parent_teacher_meeting_bookings')->insert([
+                    'institution_id' => $meeting->institution_id, 'meeting_id' => $meeting->id, 'slot_id' => $slotId,
+                    'parent_user_id' => $request->user()->id, 'student_id' => $data['student_id'],
+                    'parent_notes' => $data['parent_notes'] ?? null, 'status' => 'booked',
+                    'created_at' => now(), 'updated_at' => now(),
+                ]);
+            }
         }, 3);
         return back()->with('success', 'Meeting slot booked for your child.');
     }
@@ -199,12 +215,14 @@ class ParentTeacherMeetingController extends Controller
         $booking = DB::table('tagore_parent_teacher_meeting_bookings as b')
             ->join('tagore_parent_teacher_meetings as m', 'm.id', '=', 'b.meeting_id')
             ->where('b.id', $bookingId)->whereIn('b.institution_id', $institutionIds)
-            ->first(['b.id', 'b.status', 'm.teacher_id']);
+            ->join('tagore_parent_teacher_meeting_slots as s', 's.id', '=', 'b.slot_id')
+            ->first(['b.id', 'b.status', 'm.teacher_id', 's.ends_at as slot_ends_at']);
         abort_unless($booking, 404);
         if ($roles->contains('TEACHER') && !$roles->intersect(['OWNER', 'PRINCIPAL'])->isNotEmpty()) {
             abort_unless((int) $booking->teacher_id === (int) $request->user()->id, 403);
         }
         abort_unless($booking->status === 'booked', 422, 'Only active bookings can be completed.');
+        abort_unless(Carbon::parse($booking->slot_ends_at)->lte(now()), 422, 'A meeting slot cannot be marked complete before it ends.');
         DB::table('tagore_parent_teacher_meeting_bookings')->where('id', $bookingId)->update([
             'status' => $data['decision'], 'decided_by' => $request->user()->id,
             'decided_at' => now(), 'updated_at' => now(),
