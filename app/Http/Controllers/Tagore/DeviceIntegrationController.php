@@ -166,6 +166,109 @@ class DeviceIntegrationController extends Controller
         return response()->json(['accepted'=>true,'duplicate'=>$result['duplicate'],'event_id'=>$result['event_id']],$result['duplicate']?200:202);
     }
 
+    public function processAttendance(Request $request)
+    {
+        [$roles, $ids] = $this->scope($request);
+        $this->allow($roles, ['OWNER', 'HR']);
+        $data = $request->validate([
+            'institution_id' => ['required', 'integer'],
+            'attendance_date' => ['required', 'date', 'before_or_equal:today'],
+        ]);
+        $institutionId = (int) $data['institution_id'];
+        abort_unless(in_array($institutionId, $ids, true), 403);
+        $institution = DB::table('tagore_institutions')->where('id', $institutionId)
+            ->where('status', 'active')->whereNull('deleted_at')->first(['id', 'school_id']);
+        abort_unless($institution, 404);
+
+        $punches = DB::table('tagore_device_biometric_punches')
+            ->where('institution_id', $institutionId)->where('status', 'reconciled')
+            ->whereNotNull('mapped_user_id')->whereDate('punched_at', $data['attendance_date'])
+            ->orderBy('mapped_user_id')->orderBy('punched_at')->get();
+        $processed = 0;
+        $skipped = 0;
+        foreach ($punches->groupBy('mapped_user_id') as $employeeId => $employeePunches) {
+            DB::transaction(function () use ($employeeId, $employeePunches, $institution, $institutionId, $data, &$processed, &$skipped) {
+                $employee = DB::table('users')->where('id', $employeeId)->where('school_id', $institution->school_id)
+                    ->where('status', 'active')->whereNull('deleted_at')->first(['id']);
+                if (!$employee) {
+                    $skipped++;
+                    return;
+                }
+                $attendance = DB::table('tagore_employee_attendance')->where('institution_id', $institutionId)
+                    ->where('employee_id', $employeeId)->whereDate('attendance_date', $data['attendance_date'])
+                    ->lockForUpdate()->first();
+                if ($attendance && $attendance->approved_at) {
+                    $skipped++;
+                    return;
+                }
+
+                $ordered = $employeePunches->sortBy('punched_at')->values();
+                $firstIn = $ordered->first(fn ($punch) => $punch->direction === 'in');
+                $lastOut = $ordered->reverse()->first(fn ($punch) => $punch->direction === 'out');
+                $firstUnknown = $ordered->first(fn ($punch) => $punch->direction === 'unknown');
+                $lastUnknown = $ordered->reverse()->first(fn ($punch) => $punch->direction === 'unknown');
+                $checkIn = $firstIn ?: $firstUnknown;
+                $checkOut = $lastOut ?: $lastUnknown;
+                if (!$checkIn && $ordered->isNotEmpty()) $checkIn = $ordered->first();
+                if ($checkOut && $checkIn && Carbon::parse($checkOut->punched_at)->lte(Carbon::parse($checkIn->punched_at))) {
+                    $checkOut = null;
+                }
+                $workMinutes = $checkIn && $checkOut
+                    ? max(0, Carbon::parse($checkIn->punched_at)->diffInMinutes(Carbon::parse($checkOut->punched_at)))
+                    : 0;
+                $status = $checkIn && $checkOut && $workMinutes > 0 ? 'present' : 'partial';
+                $values = [
+                    'institution_id' => $institutionId,
+                    'school_id' => $institution->school_id,
+                    'employee_id' => $employeeId,
+                    'attendance_date' => $data['attendance_date'],
+                    'first_punch_id' => $checkIn?->id,
+                    'last_punch_id' => $checkOut?->id,
+                    'check_in_at' => $checkIn?->punched_at,
+                    'check_out_at' => $checkOut?->punched_at,
+                    'work_minutes' => min(65535, $workMinutes),
+                    'status' => $status,
+                    'source' => 'biometric',
+                    'updated_at' => now(),
+                ];
+                if ($attendance) {
+                    DB::table('tagore_employee_attendance')->where('id', $attendance->id)->update($values);
+                    $attendanceId = $attendance->id;
+                } else {
+                    $values['created_at'] = now();
+                    $attendanceId = DB::table('tagore_employee_attendance')->insertGetId($values);
+                }
+                DB::table('tagore_device_biometric_punches')->whereIn('id', $employeePunches->pluck('id'))
+                    ->update(['attendance_id' => $attendanceId, 'attendance_processed_at' => now(), 'updated_at' => now()]);
+                $processed++;
+            }, 3);
+        }
+
+        return back()->with('success', "Biometric attendance processed. Updated: {$processed}; skipped: {$skipped}.");
+    }
+
+    public function approveAttendance(Request $request, int $attendanceId)
+    {
+        [$roles, $ids] = $this->scope($request);
+        $this->allow($roles, ['OWNER', 'HR']);
+        $data = $request->validate([
+            'decision' => ['required', 'in:present,half_day,absent,leave'],
+            'remarks' => ['nullable', 'string', 'max:1000'],
+        ]);
+        $record = DB::table('tagore_employee_attendance')->where('id', $attendanceId)
+            ->whereIn('institution_id', $ids)->first();
+        abort_unless($record, 404);
+        abort_if($record->approved_at, 409, 'Staff attendance has already been approved.');
+        DB::table('tagore_employee_attendance')->where('id', $attendanceId)->update([
+            'status' => $data['decision'],
+            'remarks' => $data['remarks'] ?? $record->remarks,
+            'approved_by' => $request->user()->id,
+            'approved_at' => now(),
+            'updated_at' => now(),
+        ]);
+        return back()->with('success', 'Staff attendance approved and locked for payroll.');
+    }
+
     public function reconcilePunch(Request $request,int $punchId)
     {
         [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','HR']);
