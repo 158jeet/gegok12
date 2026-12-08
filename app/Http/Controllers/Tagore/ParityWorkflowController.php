@@ -168,8 +168,12 @@ class ParityWorkflowController extends Controller
         $cashMovement = round((float) $cashRows->sum('period_movement'), 2);
         $cashClosing = round((float) $cashRows->sum('closing_balance'), 2);
 
+        $institutions = DB::table('tagore_institutions')->whereIn('id', $ids)
+            ->where('status', 'active')->whereNull('deleted_at')->orderBy('display_name')
+            ->get(['id', 'display_name']);
+
         return view('tagore.finance.statements', compact(
-            'institution', 'institutionId', 'from', 'to', 'incomeRows', 'expenseRows',
+            'institution', 'institutions', 'institutionId', 'from', 'to', 'incomeRows', 'expenseRows',
             'assetRows', 'liabilityRows', 'equityRows', 'incomeTotal', 'expenseTotal',
             'netSurplus', 'assetTotal', 'liabilityTotal', 'equityTotal', 'equityIncludingSurplus',
             'balanceDifference', 'trialDebit', 'trialCredit', 'cashRows', 'cashOpening',
