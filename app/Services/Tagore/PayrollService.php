@@ -45,12 +45,12 @@ class PayrollService
             if (in_array(0, $employeeIds, true) || count($employeeIds) !== count(array_unique($employeeIds))) {
                 throw ValidationException::withMessages(['employees' => 'Each employee must be selected once per payroll run.']);
             }
-            $attendanceByEmployee = DB::table('attendances')
-                ->where('school_id', $schoolId)->whereIn('user_id', $employeeIds)
-                ->whereBetween('date', [$monthStart->toDateString().' 00:00:00', $monthEnd->toDateString().' 23:59:59'])
-                ->whereNull('deleted_at')
-                ->selectRaw('user_id, DATE(date) as attendance_date, COUNT(*) as sessions, SUM(CASE WHEN status = 1 THEN 1 ELSE 0 END) as present_sessions')
-                ->groupBy('user_id')->groupByRaw('DATE(date)')->get()->groupBy('user_id');
+            $attendanceByEmployee = DB::table('tagore_employee_attendance')
+                ->where('institution_id', $institutionId)->whereIn('employee_id', $employeeIds)
+                ->whereBetween('attendance_date', [$monthStart->toDateString(), $monthEnd->toDateString()])
+                ->whereNotNull('approved_at')
+                ->selectRaw("employee_id, attendance_date, 1 as sessions, CASE WHEN status = 'present' THEN 1 WHEN status = 'half_day' THEN 0.5 ELSE 0 END as present_sessions")
+                ->get()->groupBy('employee_id');
 
             $grossTotal = 0.0;
             $deductionTotal = 0.0;
@@ -81,7 +81,7 @@ class PayrollService
                 $workingDays = $attendanceRows->count();
                 $attendanceDays = round($attendanceRows->sum(function ($row) {
                     $sessions = max(1, (int) $row->sessions);
-                    return (int) $row->present_sessions / $sessions;
+                    return (float) $row->present_sessions / $sessions;
                 }), 2);
                 $attendanceRatio = $workingDays > 0 ? min(1, max(0, $attendanceDays / $workingDays)) : 1.0;
                 $prorationRequested = filter_var($employee['attendance_proration'] ?? $defaultAttendanceProration, FILTER_VALIDATE_BOOLEAN);
