@@ -46,8 +46,14 @@ class ParentTeacherMeetingController extends Controller
         }
 
         $meetingIds = $meetings->pluck('id');
-        $slots = DB::table('tagore_parent_teacher_meeting_slots')->whereIn('meeting_id', $meetingIds)
-            ->where('status', 'open')->orderBy('starts_at')->get()->groupBy('meeting_id');
+        $slots = DB::table('tagore_parent_teacher_meeting_slots as s')->whereIn('s.meeting_id', $meetingIds)
+            ->where('s.status', 'open')
+            ->select('s.*')
+            ->selectSub(function ($query) {
+                $query->from('tagore_parent_teacher_meeting_bookings as b')
+                    ->selectRaw('COUNT(*)')->whereColumn('b.slot_id', 's.id')->where('b.status', 'booked');
+            }, 'booked_count')
+            ->orderBy('s.starts_at')->get()->groupBy('meeting_id');
         $bookingQuery = DB::table('tagore_parent_teacher_meeting_bookings as b')
             ->join('users as p', 'p.id', '=', 'b.parent_user_id')->join('users as s', 's.id', '=', 'b.student_id')
             ->whereIn('b.meeting_id', $meetingIds)->whereIn('b.status', ['booked', 'completed', 'no_show']);
