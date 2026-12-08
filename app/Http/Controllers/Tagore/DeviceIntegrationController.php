@@ -209,7 +209,6 @@ class DeviceIntegrationController extends Controller
                 $lastUnknown = $ordered->reverse()->first(fn ($punch) => $punch->direction === 'unknown');
                 $checkIn = $firstIn ?: $firstUnknown;
                 $checkOut = $lastOut ?: $lastUnknown;
-                if (!$checkIn && $ordered->isNotEmpty()) $checkIn = $ordered->first();
                 if ($checkOut && $checkIn && Carbon::parse($checkOut->punched_at)->lte(Carbon::parse($checkIn->punched_at))) {
                     $checkOut = null;
                 }
