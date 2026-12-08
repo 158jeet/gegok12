@@ -22,6 +22,11 @@ class DeviceIntegrationController extends Controller
             ->leftJoin('users as u','u.id','=','p.mapped_user_id')->leftJoin('tagore_device_integrations as d','d.id','=','p.device_id')
             ->whereIn('p.institution_id',$ids)->orderByDesc('p.punched_at')->limit(200)
             ->get(['p.*','i.display_name as institution_name','u.name as mapped_user_name','d.device_name']);
+        $employeeAttendance=DB::table('tagore_employee_attendance as a')
+            ->join('tagore_institutions as i','i.id','=','a.institution_id')
+            ->join('users as u','u.id','=','a.employee_id')
+            ->whereIn('a.institution_id',$ids)->orderByDesc('a.attendance_date')->orderBy('u.name')->limit(200)
+            ->get(['a.*','i.display_name as institution_name','u.name as employee_name']);
         $locations=DB::table('tagore_device_vehicle_locations as l')->join('tagore_transport_vehicles as v','v.id','=','l.vehicle_id')
             ->leftJoin('tagore_device_integrations as d','d.id','=','l.device_id')->whereIn('l.institution_id',$ids)
             ->orderByDesc('l.observed_at')->limit(100)->get(['l.*','v.registration_no','d.device_name']);
@@ -31,7 +36,7 @@ class DeviceIntegrationController extends Controller
             ->whereIn('ur.institution_id',$ids)->whereIn('u.school_id',$schoolIds)->where('u.status','active')->whereNull('u.deleted_at')->where('ur.status','active')->where('r.status','active')
             ->whereIn('r.code',['TEACHER','PRINCIPAL','COORDINATOR','ACCOUNTS','HR','CASHIER','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE','TRANSPORT_INCHARGE'])
             ->orderBy('u.name')->limit(500)->distinct()->get(['u.id','u.name','u.school_id','ur.institution_id']);
-        return view('tagore.device-integrations.index',compact('roles','devices','punches','locations','institutions','staff'));
+        return view('tagore.device-integrations.index',compact('roles','devices','punches','employeeAttendance','locations','institutions','staff'));
     }
 
     public function store(Request $request)
