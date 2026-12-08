@@ -287,7 +287,7 @@ class ParityWorkflowController extends Controller
         $d=$request->validate(['institution_id'=>'required|integer','lending_id'=>'required|integer','amount'=>'required|numeric|min:0.01']);
         abort_unless(in_array((int)$d['institution_id'],$ids,true),403);
         $loan=DB::table('books_lending as l')->join('books as b','b.book_code','=','l.book_code_no')
-            ->where('l.id',$d['lending_id'])->where('l.status','returned')->where('b.school_id',DB::table('tagore_institutions')->where('id',$d['institution_id'])->value('school_id'))
+            ->where('l.id',$d['lending_id'])->where('l.status','returned')->whereNull('l.deleted_at')->where('b.school_id',DB::table('tagore_institutions')->where('id',$d['institution_id'])->value('school_id'))
             ->first(['l.id','l.user_id']);
         abort_unless($loan && $loan->user_id,404);
         abort_if(DB::table('tagore_library_fines')->where('lending_id',$loan->id)->exists(),422,'A fine has already been assessed for this lending record.');

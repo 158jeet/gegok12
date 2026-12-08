@@ -307,6 +307,7 @@ class WebsiteController extends Controller
         abort_unless(is_array($snapshot) && !empty($snapshot['slug']) && !empty($snapshot['title']),422,'The selected revision snapshot is invalid.');
         $allowed=['slug','title','body','meta_title','meta_description','content_json','locale'];
         $snapshot=array_intersect_key($snapshot,array_flip($allowed));
+        abort_if(DB::table('tagore_cms_pages')->where('institution_id',$page->institution_id)->where('slug',$snapshot['slug'])->where('id','!=',$page->id)->exists(),422,'The revision URL is now used by another page; rename the other page before restoring.');
         DB::transaction(function()use($page,$snapshot,$request){
             $locked=DB::table('tagore_cms_pages')->where('id',$page->id)->lockForUpdate()->first();
             $version=(int)DB::table('tagore_cms_page_revisions')->where('page_id',$page->id)->max('version')+1;

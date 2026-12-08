@@ -1,0 +1,54 @@
+# MultiSchoolERP parity closure batch — 8 December 2026
+
+This batch extends PR #183 beyond the operational-audit foundation. It is a single integrated application change set on `work/erp-audit-closure-integration`; it does not claim that the full MultiSchoolERP programme is complete.
+
+## Implemented in this batch
+
+### Finance and reconciliation
+- Institution-scoped chart of accounts with account type and normal-balance validation.
+- Double-entry journal drafts with per-line debit/credit exclusivity and exact debit/credit balance checks.
+- Posting locks journal content; corrections use a compensating reversal rather than mutating posted lines.
+- Finance periods cannot overlap. Closed periods block posting and depreciation; period close is blocked by draft journals or unmatched imported bank statement lines.
+- Bank statement lines can be recorded and matched only to a posted journal line for the same institution/account, with bank-side debit/credit mapped to the opposite ledger-side direction and exact amount matching.
+- Posted-entry trial-balance movements are displayed by ledger account.
+
+### Fixed assets
+- Serial number and straight-line depreciation policy fields.
+- Custodian/department assignment history.
+- Monthly straight-line depreciation is capped at salvage value and recorded as an asset event; rerunning the same month is idempotent.
+- Maintenance records have independent approval/rejection.
+- Disposal requests have independent approval/rejection; a requester cannot approve their own request.
+
+### Hostel operations
+- Institution-scoped mess stock items and append-only receipts, consumption, wastage and positive adjustment movements.
+- Stock cannot be driven below zero; duplicate item names are rejected.
+
+### Academics
+- Timetable slots are scoped to the institution's active academic year and class.
+- Teacher, room, class-period and class-time overlaps are rejected.
+- Substitution requests require an active same-institution teacher, matching weekday, no regular timetable conflict and no approved substitution overlap; Principal/Owner decision is recorded.
+
+### Library
+- Institution-mapped reservations against the existing library catalogue.
+- Fine assessment against a returned lending record and partial/full fine settlement with overpayment prevention.
+- Student/parent reservations are limited to the signed-in account.
+
+### Website editor
+- Page revision history is visible in the website workspace.
+- A prior revision can be restored into a draft; the current live page remains unchanged until the restored draft is reviewed and published.
+
+## Added acceptance coverage
+- Balanced/unbalanced journal posting, reversal immutability and duplicate reversal prevention.
+- Closed-period posting rejection and period-close rejection with unmatched bank statement lines.
+- Bank statement-to-ledger matching.
+- Negative mess-stock prevention.
+- Idempotent, salvage-capped asset depreciation.
+- Website revision restoration without changing the live page before republishing.
+
+## Still gated / not claimed complete
+- Payment gateway and bank APIs require the chosen provider, merchant credentials, webhook signing details and settlement sample files.
+- RealTime T304F biometric ingestion requires the exact model/firmware/protocol and a real punch export for adapter validation.
+- Live transport GPS requires the tracking provider/API credentials and vehicle-device mapping.
+- SMS/WhatsApp DLT delivery receipts and retry behaviour require the selected provider account and registered templates.
+- Mobile offline sync and AI assistant governance still require full role-by-role acceptance, including tenant-isolation and permission tests.
+- No production migration or deployment is authorized by this batch. Exact-head ERP CI, full acceptance, backup/restore verification and production smoke remain release gates.

@@ -32,7 +32,7 @@ return new class extends Migration {
             $table->foreign('closed_by')->references('id')->on('users')->nullOnDelete();
             $table->timestamp('closed_at')->nullable();
             $table->timestamps();
-            $table->index(['institution_id', 'status', 'starts_on', 'ends_on']);
+            $table->index(['institution_id', 'status', 'starts_on', 'ends_on'], 'tag_fin_period_scope_idx');
         });
 
         Schema::create('tagore_finance_journals', function (Blueprint $table) {
@@ -127,7 +127,7 @@ return new class extends Migration {
             $table->foreign('approved_by')->references('id')->on('users')->nullOnDelete();
             $table->timestamp('approved_at')->nullable();
             $table->timestamps();
-            $table->index(['institution_id', 'status', 'service_date']);
+            $table->index(['institution_id', 'status', 'service_date'], 'tag_asset_maint_scope_idx');
         });
 
         Schema::create('tagore_asset_disposals', function (Blueprint $table) {
@@ -171,7 +171,7 @@ return new class extends Migration {
             $table->unsignedInteger('performed_by');
             $table->foreign('performed_by')->references('id')->on('users')->restrictOnDelete();
             $table->timestamps();
-            $table->index(['institution_id', 'stock_item_id', 'created_at']);
+            $table->index(['institution_id', 'stock_item_id', 'created_at'], 'tag_mess_move_scope_idx');
         });
 
         Schema::create('tagore_timetable_slots', function (Blueprint $table) {
@@ -210,7 +210,7 @@ return new class extends Migration {
             $table->foreign('substitute_teacher_id')->references('id')->on('users')->restrictOnDelete();
             $table->foreign('requested_by')->references('id')->on('users')->restrictOnDelete();
             $table->foreign('decided_by')->references('id')->on('users')->nullOnDelete();
-            $table->index(['institution_id', 'substitution_date', 'status']);
+            $table->index(['institution_id', 'substitution_date', 'status'], 'tag_timetable_sub_scope_idx');
         });
 
         Schema::create('tagore_library_reservations', function (Blueprint $table) {
