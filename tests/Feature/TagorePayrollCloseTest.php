@@ -29,8 +29,9 @@ class TagorePayrollCloseTest extends TestCase
             ?: User::factory()->create(['school_id' => $owner->school_id, 'usergroup_id' => 8]);
         $institution = DB::table('tagore_institutions')->where('school_id', $owner->school_id)
             ->where('status', 'active')->whereNull('deleted_at')->firstOrFail();
+        $month = sprintf('%04d-01', 1900 + DB::table('tagore_payroll_runs')->count());
         $runId = DB::table('tagore_payroll_runs')->insertGetId([
-            'institution_id' => $institution->id, 'month' => '1999-01', 'status' => $status,
+            'institution_id' => $institution->id, 'month' => $month, 'status' => $status,
             'gross_total' => 30000, 'deduction_total' => 3000, 'net_total' => 27000,
             'generated_by' => $owner->id, 'approved_by' => $teacher->id,
             'approved_at' => now(), 'paid_at' => $status === 'paid' ? now() : null,
