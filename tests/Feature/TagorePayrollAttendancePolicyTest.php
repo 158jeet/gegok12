@@ -61,22 +61,21 @@ class TagorePayrollAttendancePolicyTest extends TestCase
         $this->assertDatabaseHas('tagore_payroll_policies', ['id' => $policy->id, 'status' => 'approved', 'approved_by' => $accountant->id]);
 
         foreach ([
-            ['2026-11-02 08:00:00', 'forenoon', 1],
-            ['2026-11-02 13:00:00', 'afternoon', 1],
-            ['2026-11-03 08:00:00', 'forenoon', 1],
-            ['2026-11-03 13:00:00', 'afternoon', 0],
-        ] as [$date, $session, $status]) {
-            DB::table('attendances')->insert([
+            ['2026-11-02', 'present', 480],
+            ['2026-11-03', 'half_day', 240],
+        ] as [$date, $status, $minutes]) {
+            DB::table('tagore_employee_attendance')->insert([
+                'institution_id' => $institution->id,
                 'school_id' => $institution->school_id,
-                'academic_year_id' => $academicYearId,
-                'standardLink_id' => null,
-                'user_id' => $employee->id,
-                'date' => $date,
-                'session' => $session,
+                'employee_id' => $employee->id,
+                'attendance_date' => $date,
+                'check_in_at' => $date.' 08:00:00',
+                'check_out_at' => $date.' '.($status === 'present' ? '16:00:00' : '12:00:00'),
+                'work_minutes' => $minutes,
                 'status' => $status,
-                'reason_id' => null,
-                'remarks' => null,
-                'recorded_by' => $owner->id,
+                'source' => 'manual',
+                'approved_by' => $accountant->id,
+                'approved_at' => now(),
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
@@ -114,6 +113,18 @@ class TagorePayrollAttendancePolicyTest extends TestCase
             ->assertRedirect()->assertSessionHas('success');
         $this->actingAs($accountant)->patch(route('tagore.payroll.paid', $run->id))
             ->assertRedirect()->assertSessionHas('success');
+        $closer = User::factory()->create([
+            'school_id' => $institution->school_id,
+            'usergroup_id' => 8,
+            'name' => 'QA Independent Payroll Closer',
+        ]);
+        DB::table('tagore_user_roles')->insert([
+            'user_id' => $closer->id, 'role_id' => $accountsRoleId, 'institution_id' => $institution->id,
+            'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->actingAs($closer)->patch(route('tagore.payroll.close', $run->id))
+            ->assertRedirect()->assertSessionHas('success');
+        $this->assertDatabaseHas('tagore_payroll_runs', ['id' => $run->id, 'status' => 'closed', 'closed_by' => $closer->id]);
         $this->actingAs($employee)->get(route('tagore.payroll.my-payslips'))
             ->assertOk()->assertSee('2026-11')->assertSee('15,720.00');
     }
