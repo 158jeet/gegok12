@@ -15,5 +15,7 @@ class TagoreOfflineSyncTest extends TestCase
         $this->assertTrue($routes->contains('api/v2/tagore/sync/login'));
         $this->assertTrue($routes->contains('api/v2/tagore/sync/bootstrap'));
         $this->assertTrue($routes->contains('api/v2/tagore/sync/push'));
+        $this->assertTrue($routes->contains('api/v2/tagore/sync/conflicts'));
+        $this->assertTrue($routes->contains('api/v2/tagore/sync/conflicts/{clientChangeId}/resolve'));
     }
 }
