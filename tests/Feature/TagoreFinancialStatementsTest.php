@@ -67,7 +67,7 @@ class TagoreFinancialStatementsTest extends TestCase
             'institution_id' => $institution->id,
             'from' => today()->toDateString(),
             'to' => today()->toDateString(),
-        ]))->assertOk()->assertSee('Income & expenditure statement')->assertSee('Balance sheet')
+        ]))->assertOk()->assertSee('Income & expenditure statement', false)->assertSee('Balance sheet')
             ->assertViewHas('incomeTotal', 1000.0)
             ->assertViewHas('expenseTotal', 0.0)
             ->assertViewHas('netSurplus', 1000.0)
