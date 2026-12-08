@@ -88,6 +88,9 @@
   @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','ACCOUNTS','HR','TRANSPORT','TRANSPORT_INCHARGE','HOSTEL','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE','TEACHER'])->isNotEmpty())
     <a class="tg-side-link" href="{{ route('tagore.operations.index') }}"><span class="tg-side-icon">⋮</span>All operations</a>
   @endif
+  @if($roles->intersect(['OWNER','ACCOUNTS','PRINCIPAL','COORDINATOR','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE','TEACHER','LIBRARIAN'])->isNotEmpty())
+    <a class="tg-side-link" href="{{ route('tagore.parity-workflows.index') }}"><span class="tg-side-icon">▤</span>Finance & workflows</a>
+  @endif
   @endif
 </aside>
 

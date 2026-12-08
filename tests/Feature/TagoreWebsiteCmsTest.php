@@ -67,6 +67,42 @@ class TagoreWebsiteCmsTest extends TestCase
 
     }
 
+    public function test_owner_can_restore_a_past_page_revision_as_a_draft_without_changing_the_live_page(): void
+    {
+        $owner=User::query()->where('email','owner@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
+        $institution=DB::table('tagore_institutions')->where('status','active')->whereNull('deleted_at')->firstOrFail();
+        $this->actingAs($owner)->post(route('tagore.website.site.store'),['institution_id'=>$institution->id])->assertRedirect();
+        $site=DB::table('tagore_website_sites')->where('institution_id',$institution->id)->firstOrFail();
+
+        $this->actingAs($owner)->post(route('tagore.website.pages.store'),[
+            'site_id'=>$site->id,'title'=>'Revision v1','slug'=>'revision-restore','locale'=>'en',
+            'body'=>'Original approved content','blocks_json'=>json_encode([['type'=>'hero','heading'=>'Version One','body'=>'Original block']]),
+        ])->assertRedirect();
+        $page=DB::table('tagore_cms_pages')->where('institution_id',$institution->id)->where('slug','revision-restore')->firstOrFail();
+        $this->actingAs($owner)->patch(route('tagore.website.pages.publish',$page->id))->assertRedirect();
+        $revisionOne=DB::table('tagore_cms_page_revisions')->where('page_id',$page->id)->where('event','publish')->orderBy('version')->firstOrFail();
+
+        $this->actingAs($owner)->post(route('tagore.website.pages.store'),[
+            'site_id'=>$site->id,'page_id'=>$page->id,'title'=>'Revision v2','slug'=>'revision-restore','locale'=>'en',
+            'body'=>'Newer published content','blocks_json'=>json_encode([['type'=>'hero','heading'=>'Version Two','body'=>'Newer block']]),
+        ])->assertRedirect();
+        $this->actingAs($owner)->patch(route('tagore.website.pages.publish',$page->id))->assertRedirect();
+        $this->get(route('tagore.website.public',['siteKey'=>$site->site_key,'slug'=>'revision-restore']))->assertOk()->assertSee('Newer block');
+
+        $this->actingAs($owner)->patch(route('tagore.website.pages.revisions.restore',[$page->id,$revisionOne->id]))->assertRedirect();
+        $stored=DB::table('tagore_cms_pages')->where('id',$page->id)->firstOrFail();
+        $draft=json_decode($stored->draft_snapshot_json,true);
+        $this->assertSame('Revision v2',$stored->title);
+        $this->assertSame('Revision v1',$draft['title']);
+        $this->assertDatabaseHas('tagore_cms_page_revisions',['page_id'=>$page->id,'event'=>'restore_draft']);
+        $this->get(route('tagore.website.public',['siteKey'=>$site->site_key,'slug'=>'revision-restore']))->assertOk()->assertSee('Newer block');
+        $preview=URL::temporarySignedRoute('tagore.website.preview',now()->addMinutes(5),['pageId'=>$page->id]);
+        $this->get($preview)->assertOk()->assertSee('Original block');
+
+        $this->actingAs($owner)->patch(route('tagore.website.pages.publish',$page->id))->assertRedirect();
+        $this->get(route('tagore.website.public',['siteKey'=>$site->site_key,'slug'=>'revision-restore']))->assertOk()->assertSee('Original block');
+    }
+
     public function test_website_navigation_rejects_external_url_injection(): void
     {
         $owner = User::query()->where('email', 'owner@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
