@@ -171,6 +171,49 @@ class DeviceIntegrationController extends Controller
         return response()->json(['accepted'=>true,'duplicate'=>$result['duplicate'],'event_id'=>$result['event_id']],$result['duplicate']?200:202);
     }
 
+    public function prepareAttendanceRoster(Request $request)
+    {
+        [$roles, $ids] = $this->scope($request);
+        $this->allow($roles, ['OWNER', 'HR']);
+        $data = $request->validate([
+            'institution_id' => ['required', 'integer'],
+            'attendance_date' => ['required', 'date', 'before_or_equal:today'],
+        ]);
+        $institutionId = (int) $data['institution_id'];
+        abort_unless(in_array($institutionId, $ids, true), 403);
+        $institution = DB::table('tagore_institutions')->where('id', $institutionId)
+            ->where('status', 'active')->whereNull('deleted_at')->first(['id', 'school_id']);
+        abort_unless($institution, 404);
+
+        $staffIds = DB::table('tagore_user_roles as ur')
+            ->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+            ->join('users as u', 'u.id', '=', 'ur.user_id')
+            ->where('ur.institution_id', $institutionId)->where('ur.status', 'active')->where('r.status', 'active')
+            ->whereNotIn('r.code', ['OWNER', 'PARENT', 'STUDENT'])
+            ->where('u.school_id', $institution->school_id)->where('u.status', 'active')->whereNull('u.deleted_at')
+            ->where(fn ($q) => $q->whereNull('ur.start_date')->orWhereDate('ur.start_date', '<=', $data['attendance_date']))
+            ->where(fn ($q) => $q->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', $data['attendance_date']))
+            ->distinct()->pluck('u.id');
+
+        $inserted = 0;
+        foreach ($staffIds as $employeeId) {
+            $inserted += DB::table('tagore_employee_attendance')->insertOrIgnore([
+                'institution_id' => $institutionId,
+                'school_id' => $institution->school_id,
+                'employee_id' => $employeeId,
+                'attendance_date' => $data['attendance_date'],
+                'work_minutes' => 0,
+                'status' => 'absent',
+                'source' => 'roster',
+                'remarks' => 'Daily roster placeholder; reconcile biometric punches and approve before payroll.',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        return back()->with('success', "Attendance roster prepared. New employee records: {$inserted}; existing records were preserved.");
+    }
+
     public function processAttendance(Request $request)
     {
         [$roles, $ids] = $this->scope($request);
