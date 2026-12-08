@@ -81,7 +81,7 @@ class SecurityController extends Controller
         $token=Str::random(64);
         $id=DB::table('tagore_security_gatepasses')->insertGetId($d+['token_hash'=>hash('sha256',$token),'status'=>'pending','created_at'=>now(),'updated_at'=>now()]);
         $this->event($request,(int)$d['institution_id'],'GATEPASS_REQUESTED','tagore_security_gatepasses',$id);
-        return back()->with('success','Gate pass requested (#'.$id.'). Token: '.$token);
+        return back()->with('success','Gate pass requested (#'.$id.').')->with('gatepass_token',$token)->with('gatepass_id',$id);
     }
 
     public function decidePass(Request $request,int $id)
