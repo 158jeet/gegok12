@@ -63,7 +63,8 @@ class OfflineSyncService
             ->when($academicYear, fn ($q) => $q->where('academic_year_id', $academicYear->id))
             ->where('class_teacher_id', $user->id)->where('status', 1)->whereNull('deleted_at')
             ->get(['id as standardLink_id', 'school_id', 'academic_year_id', 'class_teacher_id']);
-        $standardLinkIds = $links->pluck('standardLink_id')->merge($classTeacherLinks->pluck('standardLink_id'))->filter()->unique()->values();
+        $links = $links->merge($classTeacherLinks)->unique('standardLink_id')->values();
+        $standardLinkIds = $links->pluck('standardLink_id')->filter()->unique()->values();
 
         $students = DB::table('student_academics as sa')
             ->join('users as u', 'u.id', '=', 'sa.user_id')
