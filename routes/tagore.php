@@ -276,6 +276,8 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::patch('/device-integrations/{deviceId}/revoke', [DeviceIntegrationController::class, 'revoke'])->whereNumber('deviceId')->name('tagore.device-integrations.revoke');
     Route::patch('/device-integrations/punches/{punchId}/reconcile', [DeviceIntegrationController::class, 'reconcilePunch'])->whereNumber('punchId')->name('tagore.device-integrations.punches.reconcile');
     Route::patch('/device-integrations/punches/{punchId}/ignore', [DeviceIntegrationController::class, 'ignorePunch'])->whereNumber('punchId')->name('tagore.device-integrations.punches.ignore');
+    Route::post('/device-integrations/attendance/process', [DeviceIntegrationController::class, 'processAttendance'])->name('tagore.device-integrations.attendance.process');
+    Route::patch('/device-integrations/attendance/{attendanceId}/approve', [DeviceIntegrationController::class, 'approveAttendance'])->whereNumber('attendanceId')->name('tagore.device-integrations.attendance.approve');
     Route::get('/communication', [CommunicationController::class, 'index'])->name('tagore.communication.index');
     Route::get('/reports', [ReportController::class, 'index'])->name('tagore.reports.index');
     Route::get('/reports/usage', [UsageAnalyticsController::class, 'index'])->name('tagore.reports.usage');
