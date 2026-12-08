@@ -40,6 +40,7 @@
 @forelse($runs as $run)<tr><td>{{ $run->month }}</td><td>{{ optional($institutions->firstWhere('id',$run->institution_id))->display_name }}</td><td>{{ $run->status }}</td><td>₹{{ number_format($run->gross_total,2) }}</td><td>₹{{ number_format($run->deduction_total,2) }}</td><td>₹{{ number_format($run->net_total,2) }}</td><td>
 @if($run->status==='processed')<form method="POST" action="{{ route('tagore.payroll.approve',$run->id) }}" style="display:inline">@csrf @method('PATCH')<button class="tg-btn">Approve</button></form>@endif
 @if($run->status==='approved')<form method="POST" action="{{ route('tagore.payroll.paid',$run->id) }}" style="display:inline">@csrf @method('PATCH')<button class="tg-btn primary">Mark paid</button></form>@endif
+@if($run->status==='paid' && (int)$run->generated_by !== (int)auth()->id() && (int)($run->approved_by ?? 0) !== (int)auth()->id() && ($roles->contains('OWNER') || $roles->contains('ACCOUNTS')))<form method="POST" action="{{ route('tagore.payroll.close',$run->id) }}" style="display:inline">@csrf @method('PATCH')<button class="tg-btn primary">Close payroll</button></form>@endif
 </td></tr>@empty<tr><td colspan="7">No payroll runs yet.</td></tr>@endforelse
 </tbody></table></div></section>
 </div></div>
