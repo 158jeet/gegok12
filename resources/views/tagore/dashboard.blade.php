@@ -91,6 +91,9 @@
   @if($roles->intersect(['OWNER','ACCOUNTS','PRINCIPAL','COORDINATOR','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE','TEACHER','LIBRARIAN'])->isNotEmpty())
     <a class="tg-side-link" href="{{ route('tagore.parity-workflows.index') }}"><span class="tg-side-icon">▤</span>Finance & workflows</a>
   @endif
+  @if($roles->intersect(['OWNER','ACCOUNTS','HR'])->isNotEmpty())
+    <a class="tg-side-link" href="{{ route('tagore.device-integrations.index') }}"><span class="tg-side-icon">⌁</span>Device integrations</a>
+  @endif
   @endif
 </aside>
 

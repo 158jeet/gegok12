@@ -44,6 +44,14 @@ This batch extends PR #183 beyond the operational-audit foundation. It is a sing
 - Negative mess-stock prevention.
 - Idempotent, salvage-capped asset depreciation.
 - Website revision restoration without changing the live page before republishing.
+- Device HMAC signature/replay validation, same-key conflict rejection, natural punch dedupe, GPS vehicle mapping and institution-scoped HR reconciliation.
+
+### Secure device ingestion foundation
+- Owner-managed device registration, one-time secret provisioning, secret rotation and revocation.
+- HMAC-SHA256 signatures over timestamp + exact raw JSON bytes, a five-minute replay window, 16 KB payload limit and API rate limiting.
+- Per-device idempotency keys, payload-conflict rejection and natural biometric-punch / GPS-location duplicate suppression.
+- Biometric punches are retained in a pending reconciliation queue and can only be mapped by Owner/HR to an active employee in the same institution.
+- GPS locations are accepted only when the registration number maps to an active vehicle in the device's institution.
 
 ## Still gated / not claimed complete
 - Payment gateway and bank APIs require the chosen provider, merchant credentials, webhook signing details and settlement sample files.
