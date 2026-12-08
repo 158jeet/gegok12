@@ -31,11 +31,22 @@
 @if($roles->contains('PARENT'))
 <div class="tg-grid">@foreach($slots->get($meeting->id, collect()) as $slot)
 <div class="tg-module"><b>{{ \Carbon\Carbon::parse($slot->starts_at)->format('h:i A') }} – {{ \Carbon\Carbon::parse($slot->ends_at)->format('h:i A') }}</b>
+@if((int) $slot->booked_count < (int) $slot->capacity)
 <form method="POST" action="{{ route('tagore.meetings.book', $slot->id) }}">@csrf
 <label class="tg-field"><span>Child</span><select name="student_id" required>@foreach($children as $child)<option value="{{ $child->id }}">{{ $child->name }}</option>@endforeach</select></label>
 <label class="tg-field"><span>Note for teacher (optional)</span><input name="parent_notes" maxlength="1000"></label>
-<button class="tg-btn primary" type="submit">Book this slot</button></form></div>
+<button class="tg-btn primary" type="submit">Book this slot</button></form>
+@else<span class="tg-status warning">Slot full</span>@endif</div>
 @endforeach</div>
+@if($bookings->get($meeting->id, collect())->isNotEmpty())
+<div class="tg-module" style="margin-top:14px"><b>Your meeting bookings</b>
+@foreach($bookings->get($meeting->id, collect()) as $booking)
+<div class="tg-list-item"><div><b>{{ $booking->student_name }}</b><div class="tg-list-meta">{{ ucfirst($booking->status) }} · {{ $booking->parent_notes ?: 'No note provided' }}</div></div>
+@if($booking->status === 'booked')<form method="POST" action="{{ route('tagore.meetings.cancel', $booking->id) }}">@csrf @method('PATCH')<button class="tg-btn" type="submit">Cancel booking</button></form>@endif
+</div>
+@endforeach
+</div>
+@endif
 @endif
 @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty())
 <h4>Parent bookings</h4>@foreach($bookings->get($meeting->id, collect()) as $booking)
