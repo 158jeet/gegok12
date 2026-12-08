@@ -1,6 +1,6 @@
 <x-layouts.app>
 <div class="container py-4">
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-3"><div><h1 class="mb-1">Attendance corrections</h1><p class="text-muted mb-0">Parent / student requests require independent Principal, Coordinator or Owner approval. Original attendance remains unchanged until approval.</p></div><a class="btn btn-outline-primary" href="{{ route('tagore.dashboard') }}">ERP home</a></div>
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-3"><div><h1 class="mb-1">Attendance corrections</h1><p class="text-muted mb-0">Parent / student requests require independent Principal, Coordinator or Owner approval. Original attendance remains unchanged until approval.</p></div>@if($isParent)<a class="btn btn-outline-primary" href="{{ route('tagore.parent.dashboard') }}">Parent home</a>@endif</div>
 @if(session('success'))<div class="alert alert-success">{{ session('success') }}</div>@endif
 @if($errors->any())<div class="alert alert-danger">{{ $errors->first() }}</div>@endif
 @if(!$isManager)
