@@ -78,8 +78,11 @@ class AttendanceQrController extends Controller
             abort_unless(!$pass->consumed_at && now()->lt($pass->expires_at), 409, 'Attendance pass is expired or has already been used.');
 
             if ($roles->contains('TEACHER') && !$roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR'])->isNotEmpty()) {
-                abort_unless(DB::table('class_teacher_links')->where('school_id', $pass->school_id)
-                    ->where('teacher_id', $request->user()->id)->where('standardLink_id', $pass->standard_link_id)->exists(), 403);
+                $classTeacher = DB::table('standards_link')->where('id', $pass->standard_link_id)
+                    ->where('school_id', $pass->school_id)->where('class_teacher_id', $request->user()->id)->exists();
+                $subjectTeacher = DB::table('class_teacher_links')->where('school_id', $pass->school_id)
+                    ->where('teacher_id', $request->user()->id)->where('standardLink_id', $pass->standard_link_id)->exists();
+                abort_unless($classTeacher || $subjectTeacher, 403);
             }
 
             $assignment = DB::table('student_academics')->where('school_id', $pass->school_id)
