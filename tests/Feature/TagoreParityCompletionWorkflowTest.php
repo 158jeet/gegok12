@@ -232,4 +232,47 @@ class TagoreParityCompletionWorkflowTest extends TestCase
             'id'=>$bankLine->id,'status'=>'matched','matched_journal_id'=>$journal->id,'matched_line_id'=>$line->id,
         ]);
     }
+
+    public function test_parent_library_workspace_exposes_only_the_signed_in_borrowers_records(): void
+    {
+        [$owner, $institution] = $this->ownerAndInstitution();
+        $parent = User::factory()->create([
+            'school_id' => $institution->school_id,
+            'usergroup_id' => 5,
+            'name' => 'QA Library Parent',
+        ]);
+        $otherBorrower = User::factory()->create([
+            'school_id' => $institution->school_id,
+            'usergroup_id' => 6,
+            'name' => 'QA Other Borrower Secret',
+        ]);
+        $parentRoleId = (int) DB::table('tagore_roles')->where('code', 'PARENT')->value('id');
+        $this->assertGreaterThan(0, $parentRoleId);
+        DB::table('tagore_user_roles')->insert([
+            'user_id' => $parent->id,
+            'role_id' => $parentRoleId,
+            'institution_id' => $institution->id,
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $bookId = DB::table('books')->where('school_id', $institution->school_id)->value('id');
+        $this->assertNotNull($bookId, 'The demo institution must have at least one catalogue book.');
+        DB::table('tagore_library_reservations')->insert([
+            [
+                'institution_id' => $institution->id, 'book_id' => $bookId, 'user_id' => $parent->id,
+                'status' => 'queued', 'created_at' => now(), 'updated_at' => now(),
+            ],
+            [
+                'institution_id' => $institution->id, 'book_id' => $bookId, 'user_id' => $otherBorrower->id,
+                'status' => 'queued', 'created_at' => now(), 'updated_at' => now(),
+            ],
+        ]);
+
+        $this->actingAs($parent)->get(route('tagore.parity-workflows.index'))
+            ->assertOk()
+            ->assertSee('QA Library Parent')
+            ->assertDontSee('QA Other Borrower Secret')
+            ->assertSee('Library reservations');
+    }
 }

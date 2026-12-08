@@ -15,11 +15,16 @@ class ParityWorkflowController extends Controller
     public function index(Request $request): View
     {
         [$roles, $ids] = $this->scope($request);
-        $this->allow($roles, ['OWNER','ACCOUNTS','PRINCIPAL','COORDINATOR','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE','TEACHER','LIBRARIAN']);
+        $this->allow($roles, ['OWNER','ACCOUNTS','PRINCIPAL','COORDINATOR','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE','TEACHER','LIBRARIAN','STUDENT','PARENT']);
         $institutions = DB::table('tagore_institutions')->whereIn('id', $ids)->where('status','active')->whereNull('deleted_at')->orderBy('display_name')->get(['id','display_name','school_id']);
         $schoolIds = $institutions->pluck('school_id')->filter()->unique()->values()->all();
         $books = DB::table('books')->whereIn('school_id',$schoolIds)->orderBy('title')->limit(500)->get(['id','title','book_code','availability']);
-        $staff = DB::table('users')->whereIn('school_id',$schoolIds)->where('status','active')->whereNull('deleted_at')->orderBy('name')->limit(500)->get(['id','name','school_id']);
+        $staffQuery = DB::table('users')->whereIn('school_id',$schoolIds)->where('status','active')->whereNull('deleted_at');
+        if ($roles->intersect(['STUDENT','PARENT'])->isNotEmpty()) {
+            // Self-service accounts must not receive the institution-wide borrower directory.
+            $staffQuery->where('id', $request->user()->id);
+        }
+        $staff = $staffQuery->orderBy('name')->limit(500)->get(['id','name','school_id']);
         $classes = DB::table('standards_link')->whereIn('school_id',$schoolIds)->where('status',1)->whereNull('deleted_at')->orderBy('id')->get(['id','school_id','standard_id','section_id']);
         $accounts = DB::table('tagore_finance_accounts')->whereIn('institution_id',$ids)->where('status','active')->orderBy('institution_id')->orderBy('code')->get();
         $ledgerBalances = DB::table('tagore_finance_accounts as a')
@@ -60,9 +65,15 @@ class ParityWorkflowController extends Controller
         $slots = DB::table('tagore_timetable_slots')->whereIn('institution_id',$ids)->where('status','active')->orderBy('day_of_week')->orderBy('period_no')->limit(200)->get();
         $substitutions = DB::table('tagore_timetable_substitutions as s')->join('users as original','original.id','=','s.original_teacher_id')->join('users as substitute','substitute.id','=','s.substitute_teacher_id')
             ->whereIn('s.institution_id',$ids)->orderByDesc('s.id')->limit(100)->get(['s.*','original.name as original_teacher_name','substitute.name as substitute_teacher_name']);
-        $reservations = DB::table('tagore_library_reservations as r')->join('books as b','b.id','=','r.book_id')->join('users as u','u.id','=','r.user_id')
-            ->whereIn('r.institution_id',$ids)->orderByDesc('r.id')->limit(100)->get(['r.*','b.title as book_title','u.name as borrower_name']);
-        $fines = DB::table('tagore_library_fines as f')->join('users as u','u.id','=','f.user_id')->whereIn('f.institution_id',$ids)->orderByDesc('f.id')->limit(100)->get(['f.*','u.name as borrower_name']);
+        $reservationQuery = DB::table('tagore_library_reservations as r')->join('books as b','b.id','=','r.book_id')->join('users as u','u.id','=','r.user_id')
+            ->whereIn('r.institution_id',$ids);
+        $fineQuery = DB::table('tagore_library_fines as f')->join('users as u','u.id','=','f.user_id')->whereIn('f.institution_id',$ids);
+        if($roles->intersect(['STUDENT','PARENT'])->isNotEmpty()){
+            $reservationQuery->where('r.user_id',$request->user()->id);
+            $fineQuery->where('f.user_id',$request->user()->id);
+        }
+        $reservations = $reservationQuery->orderByDesc('r.id')->limit(100)->get(['r.*','b.title as book_title','u.name as borrower_name']);
+        $fines = $fineQuery->orderByDesc('f.id')->limit(100)->get(['f.*','u.name as borrower_name']);
         return view('tagore.parity-workflows.index', compact('roles','institutions','schoolIds','books','staff','classes','accounts','ledgerBalances','statementSummary','budgets','currentUserId','journals','periods','bankLines','journalLines','assets','maintenance','disposals','stock','stockMovements','slots','substitutions','reservations','fines'));
     }
 
