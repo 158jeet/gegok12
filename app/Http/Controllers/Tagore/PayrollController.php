@@ -128,6 +128,15 @@ class PayrollController extends Controller
         return back()->with('success','Payroll marked paid.');
     }
 
+    public function close(Request $request, int $runId, PayrollService $service)
+    {
+        [$roles, $institutionIds] = $this->scopedContext($request, ['ACCOUNTS']);
+        $run = DB::table('tagore_payroll_runs')->where('id', $runId)->first();
+        abort_unless($run && in_array((int) $run->institution_id, $institutionIds, true), 404);
+        $service->close($runId, (int) $request->user()->id);
+        return back()->with('success', 'Payroll run closed and locked against further edits.');
+    }
+
     public function payslip(Request $request,int $itemId)
     {
         [$roles,$institutionIds]=$this->scopedContext($request, ['PRINCIPAL','ACCOUNTS','HR']);
