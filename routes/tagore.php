@@ -18,6 +18,7 @@ use App\Http\Controllers\Tagore\FamilyOnlinePaymentController;
 use App\Http\Controllers\Tagore\ParentDashboardController;
 use App\Http\Controllers\Tagore\StudentParentMigrationController;
 use App\Http\Controllers\Tagore\StudentLifecycleController;
+use App\Http\Controllers\Tagore\StudentLifecycleActionController;
 use App\Http\Controllers\Tagore\TaskController;
 use App\Http\Controllers\Tagore\PayrollController;
 use App\Http\Controllers\Tagore\InventoryController;
@@ -53,6 +54,9 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('tagore.dashboard');
     Route::get('/admin/student-promotion', [StudentLifecycleController::class, 'index'])->name('tagore.students.promotion.index');
     Route::post('/students/promote', [StudentLifecycleController::class, 'promote'])->name('tagore.students.promote');
+    Route::get('/students/lifecycle', [StudentLifecycleActionController::class, 'index'])->name('tagore.students.lifecycle.index');
+    Route::post('/students/lifecycle/actions', [StudentLifecycleActionController::class, 'store'])->name('tagore.students.lifecycle.store');
+    Route::post('/students/lifecycle/actions/{actionId}/undo', [StudentLifecycleActionController::class, 'undo'])->whereNumber('actionId')->name('tagore.students.lifecycle.undo');
     Route::get('/system/performance', [PerformanceController::class, 'index'])->name('tagore.performance');
     Route::get('/dashboard/department/{departmentId}', [DashboardController::class, 'departmentProfile'])->whereNumber('departmentId')->name('tagore.department.profile');
     Route::get('/parent', [ParentDashboardController::class, 'index'])->name('tagore.parent.dashboard');

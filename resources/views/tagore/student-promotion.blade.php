@@ -4,6 +4,7 @@
             <div>
                 <h1 class="mb-1">Student Promotion</h1>
                 <p class="text-muted mb-0">Promote a selected batch into the next academic year. Source-year records remain unchanged.</p>
+                <a class="btn btn-sm btn-outline-primary mt-2" href="{{ route('tagore.students.lifecycle.index') }}">Open student lifecycle register</a>
             </div>
         </div>
 

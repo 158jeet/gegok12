@@ -40,7 +40,7 @@
     @endif
   @endif
   @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR'])->isNotEmpty())
-    <a class="tg-side-link" href="{{ route('tagore.students.promotion.index') }}"><span class="tg-side-icon">⇧</span>Student promotion</a>
+    <a class="tg-side-link" href="{{ route('tagore.students.lifecycle.index') }}"><span class="tg-side-icon">⇧</span>Student lifecycle &amp; promotion</a>
     <a class="tg-side-link" href="{{ route('tagore.tasks.index') }}"><span class="tg-side-icon">✓</span>Work management</a>
     <a class="tg-side-link" href="{{ route('tagore.staff.leave') }}"><span class="tg-side-icon">◷</span>People & leave</a>
   @endif
@@ -464,7 +464,7 @@
           <a class="tg-module" href="{{ route('tagore.diary.index') }}"><b>Daily diary</b><span>Class updates and parent-facing school communication</span></a>
           @endif
           @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR'])->isNotEmpty())
-          <a class="tg-module" href="{{ route('tagore.students.promotion.index') }}"><b>Student lifecycle</b><span>Academic-year promotion and student progression</span></a>
+          <a class="tg-module" href="{{ route('tagore.students.lifecycle.index') }}"><b>Student lifecycle</b><span>Promotion, withdrawal, transfer, re-admission and audited reversal</span></a>
           @endif
           @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty())
           <a class="tg-module" href="{{ route('tagore.fieldwork.studio') }}"><b>Forms & fieldwork</b><span>Build forms, launch campaigns and review submissions</span></a>
