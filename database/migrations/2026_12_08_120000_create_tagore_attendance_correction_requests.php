@@ -21,9 +21,9 @@ return new class extends Migration {
             $table->boolean('original_status');
             $table->boolean('requested_status');
             $table->unsignedInteger('original_reason_id')->nullable();
-            $table->foreign('original_reason_id')->references('id')->on('absent_reasons')->nullOnDelete();
+            $table->foreign('original_reason_id', 'tag_att_corr_orig_reason_fk')->references('id')->on('absent_reasons')->nullOnDelete();
             $table->unsignedInteger('requested_reason_id')->nullable();
-            $table->foreign('requested_reason_id')->references('id')->on('absent_reasons')->nullOnDelete();
+            $table->foreign('requested_reason_id', 'tag_att_corr_req_reason_fk')->references('id')->on('absent_reasons')->nullOnDelete();
             $table->text('original_remarks')->nullable();
             $table->text('requested_remarks')->nullable();
             $table->string('status', 20)->default('pending');
