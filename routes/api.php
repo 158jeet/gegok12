@@ -44,6 +44,9 @@ Route::group([
 
     Route::post('/tagore/sync/bootstrap', [\App\Http\Controllers\Api\TagoreSyncController::class, 'bootstrap']);
     Route::post('/tagore/sync/push', [\App\Http\Controllers\Api\TagoreSyncController::class, 'push']);
+    Route::get('/tagore/sync/conflicts', [\App\Http\Controllers\Api\TagoreSyncController::class, 'conflicts']);
+    Route::post('/tagore/sync/conflicts/{clientChangeId}/resolve', [\App\Http\Controllers\Api\TagoreSyncController::class, 'resolveConflict'])
+        ->where('clientChangeId', '[A-Za-z0-9._:-]+');
 
     //Logout
     Route::get('/tagore/transport/trip/{tripId}/live', [TagoreMobileController::class, 'liveTransport'])->whereNumber('tripId');
