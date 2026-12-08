@@ -152,7 +152,7 @@ class TagoreLibraryCirculationWorkflowTest extends TestCase
             'institution_id' => $institution->id, 'book_id' => $bookId,
             'borrower_id' => $otherStudent->id, 'library_card_no' => $otherCard,
             'due_date' => today()->addDays(7)->toDateString(),
-        ])->assertStatus(422);
+        ])->assertRedirect()->assertSessionHasErrors('borrower_id');
         $this->assertSame(1, (int) DB::table('books')->where('id', $bookId)->value('availability'));
 
         $this->actingAs($owner)->post(route('tagore.library.reservations.fulfill', $reservationId), [
@@ -202,18 +202,17 @@ class TagoreLibraryCirculationWorkflowTest extends TestCase
             'library_card_no' => $nextCard, 'book_limit' => 2, 'status' => 1,
             'expiry_date' => today()->addYear()->toDateString(), 'created_at' => now(), 'updated_at' => now(),
         ]);
-        $reservationId = DB::table('tagore_library_reservations')->insertGetId([
-            'institution_id' => $institution->id, 'book_id' => $bookId, 'user_id' => $nextStudent->id,
-            'status' => 'queued', 'created_at' => now(), 'updated_at' => now(),
-        ]);
-
         $this->actingAs($owner)->post(route('tagore.library.issue'), [
             'institution_id' => $institution->id, 'book_id' => $bookId,
             'borrower_id' => $student->id, 'library_card_no' => $cardNo,
             'due_date' => today()->addDays(7)->toDateString(),
-        ])->assertRedirect();
+        ])->assertRedirect()->assertSessionHas('success');
         $loanId = (int) DB::table('books_lending')->where('book_id', $bookId)->value('id');
-        $this->actingAs($owner)->patch(route('tagore.library.return', $loanId))->assertRedirect();
+        $reservationId = DB::table('tagore_library_reservations')->insertGetId([
+            'institution_id' => $institution->id, 'book_id' => $bookId, 'user_id' => $nextStudent->id,
+            'status' => 'queued', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->actingAs($owner)->patch(route('tagore.library.return', $loanId))->assertRedirect()->assertSessionHas('success');
 
         $this->assertDatabaseHas('tagore_library_reservations', [
             'id' => $reservationId, 'status' => 'ready', 'reserved_until' => today()->addDays(2)->toDateString(),

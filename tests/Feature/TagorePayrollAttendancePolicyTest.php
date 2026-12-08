@@ -115,6 +115,6 @@ class TagorePayrollAttendancePolicyTest extends TestCase
         $this->actingAs($accountant)->patch(route('tagore.payroll.paid', $run->id))
             ->assertRedirect()->assertSessionHas('success');
         $this->actingAs($employee)->get(route('tagore.payroll.my-payslips'))
-            ->assertOk()->assertSee('2026-11')->assertSee('15720.00');
+            ->assertOk()->assertSee('2026-11')->assertSee('15,720.00');
     }
 }
