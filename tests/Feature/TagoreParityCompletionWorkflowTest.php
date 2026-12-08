@@ -102,6 +102,25 @@ class TagoreParityCompletionWorkflowTest extends TestCase
         $this->assertDatabaseHas('tagore_finance_periods',['id'=>$periodId,'status'=>'closed']);
     }
 
+    public function test_finance_period_cannot_close_with_unreconciled_bank_statement_lines(): void
+    {
+        [$owner,$institution]=$this->ownerAndInstitution();
+        $accountId=$this->createAccount((int)$institution->id,'QA-RECON-'.bin2hex(random_bytes(3)));
+        $periodId=DB::table('tagore_finance_periods')->insertGetId([
+            'institution_id'=>$institution->id,'starts_on'=>today()->startOfMonth()->toDateString(),
+            'ends_on'=>today()->endOfMonth()->toDateString(),'status'=>'open',
+            'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        DB::table('tagore_finance_bank_statement_lines')->insert([
+            'institution_id'=>$institution->id,'account_id'=>$accountId,'bank_reference'=>'QA-UNMATCHED-'.bin2hex(random_bytes(3)),
+            'transaction_date'=>today()->toDateString(),'amount'=>25,'direction'=>'debit','description'=>'Unmatched QA statement line',
+            'status'=>'unmatched','imported_by'=>$owner->id,'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        $this->actingAs($owner)->patch(route('tagore.parity-workflows.finance.periods.close',$periodId))
+            ->assertStatus(422);
+        $this->assertDatabaseHas('tagore_finance_periods',['id'=>$periodId,'status'=>'open']);
+    }
+
     public function test_mess_stock_movements_are_scoped_and_cannot_drive_inventory_negative(): void
     {
         [$owner,$institution]=$this->ownerAndInstitution();

@@ -90,9 +90,13 @@ class ParityWorkflowController extends Controller
             abort_unless($journal && in_array((int)$journal->institution_id,$ids,true),404);
             abort_unless($journal->status==='draft',422,'Only draft journals can be posted.');
             $this->assertOpenPeriod((int)$journal->institution_id,(string)$journal->entry_date);
+            $invalidLines=DB::table('tagore_finance_journal_lines')->where('journal_id',$journalId)->where(function($query){
+                $query->where(function($line){$line->where('debit','>',0)->where('credit','>',0);})
+                    ->orWhere(function($line){$line->where('debit','<=',0)->where('credit','<=',0);});
+            })->count();
             $totals=DB::table('tagore_finance_journal_lines')->where('journal_id',$journalId)
                 ->selectRaw('COALESCE(SUM(debit),0) as debit_total, COALESCE(SUM(credit),0) as credit_total')->first();
-            if(!$totals || (float)$totals->debit_total<=0 || abs((float)$totals->debit_total-(float)$totals->credit_total)>0.009)
+            if($invalidLines>0 || !$totals || (float)$totals->debit_total<=0 || abs((float)$totals->debit_total-(float)$totals->credit_total)>0.009)
                 throw ValidationException::withMessages(['journal'=>'Journal is not balanced; posting was refused.']);
             DB::table('tagore_finance_journals')->where('id',$journalId)->update(['status'=>'posted','posted_by'=>$request->user()->id,'posted_at'=>now(),'updated_at'=>now()]);
         });
@@ -168,8 +172,8 @@ class ParityWorkflowController extends Controller
         [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','ACCOUNTS']);
         $data=$request->validate(['institution_id'=>'required|integer','starts_on'=>'required|date','ends_on'=>'required|date|after_or_equal:starts_on']);
         abort_unless(in_array((int)$data['institution_id'],$ids,true),403);
-        abort_if(DB::table('tagore_finance_periods')->where('institution_id',$data['institution_id'])->where('status','open')
-            ->whereDate('starts_on','<=',$data['ends_on'])->whereDate('ends_on','>=',$data['starts_on'])->exists(),422,'An open finance period already overlaps these dates.');
+        abort_if(DB::table('tagore_finance_periods')->where('institution_id',$data['institution_id'])
+            ->whereDate('starts_on','<=',$data['ends_on'])->whereDate('ends_on','>=',$data['starts_on'])->exists(),422,'A finance period already exists for overlapping dates.');
         DB::table('tagore_finance_periods')->insert($data+['status'=>'open','created_at'=>now(),'updated_at'=>now()]);
         return back()->with('success','Finance period opened.');
     }
@@ -504,10 +508,11 @@ class ParityWorkflowController extends Controller
             ->where(fn($q)=>$q->whereNull('ur.end_date')->orWhereDate('ur.end_date','>=',today()))
             ->pluck('r.code')->unique()->values();
         if($roles->contains('OWNER') || $roles->contains('ACCOUNTS')) $ids=DB::table('tagore_institutions')->where('status','active')->whereNull('deleted_at')->pluck('id')->map(fn($id)=>(int)$id)->all();
-        else $ids=DB::table('tagore_user_roles')->where('user_id',$request->user()->id)->where('status','active')->whereNotNull('institution_id')
-            ->where(fn($q)=>$q->whereNull('start_date')->orWhereDate('start_date','<=',today()))
-            ->where(fn($q)=>$q->whereNull('end_date')->orWhereDate('end_date','>=',today()))
-            ->pluck('institution_id')->map(fn($id)=>(int)$id)->unique()->values()->all();
+        else $ids=DB::table('tagore_user_roles as ur')->join('tagore_roles as r','r.id','=','ur.role_id')
+            ->where('ur.user_id',$request->user()->id)->where('ur.status','active')->where('r.status','active')->whereNotNull('ur.institution_id')
+            ->where(fn($q)=>$q->whereNull('ur.start_date')->orWhereDate('ur.start_date','<=',today()))
+            ->where(fn($q)=>$q->whereNull('ur.end_date')->orWhereDate('ur.end_date','>=',today()))
+            ->pluck('ur.institution_id')->map(fn($id)=>(int)$id)->unique()->values()->all();
         return [$roles,$ids];
     }
 
@@ -519,7 +524,7 @@ class ParityWorkflowController extends Controller
     private function hasRole(int $userId,string $roleCode,int $institutionId): bool
     {
         return DB::table('tagore_user_roles as ur')->join('tagore_roles as r','r.id','=','ur.role_id')
-            ->where('ur.user_id',$userId)->where('r.code',$roleCode)->where('ur.institution_id',$institutionId)->where('ur.status','active')
+            ->where('ur.user_id',$userId)->where('r.code',$roleCode)->where('r.status','active')->where('ur.institution_id',$institutionId)->where('ur.status','active')
             ->where(fn($q)=>$q->whereNull('ur.start_date')->orWhereDate('ur.start_date','<=',today()))
             ->where(fn($q)=>$q->whereNull('ur.end_date')->orWhereDate('ur.end_date','>=',today()))->exists();
     }
