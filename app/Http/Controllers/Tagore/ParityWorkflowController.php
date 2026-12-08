@@ -77,6 +77,106 @@ class ParityWorkflowController extends Controller
         return view('tagore.parity-workflows.index', compact('roles','institutions','schoolIds','books','staff','classes','accounts','ledgerBalances','statementSummary','budgets','currentUserId','journals','periods','bankLines','journalLines','assets','maintenance','disposals','stock','stockMovements','slots','substitutions','reservations','fines'));
     }
 
+    public function financialStatements(Request $request): View
+    {
+        [$roles, $ids] = $this->scope($request);
+        $this->allow($roles, ['OWNER', 'ACCOUNTS']);
+        $data = $request->validate([
+            'institution_id' => ['nullable', 'integer'],
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date'],
+        ]);
+        $institutionId = (int) ($data['institution_id'] ?? ($ids[0] ?? 0));
+        abort_unless(in_array($institutionId, $ids, true), 403);
+        $institution = DB::table('tagore_institutions')->where('id', $institutionId)
+            ->where('status', 'active')->whereNull('deleted_at')->first();
+        abort_unless($institution, 404);
+        $from = Carbon::parse($data['from'] ?? now()->startOfYear()->toDateString())->toDateString();
+        $to = Carbon::parse($data['to'] ?? today()->toDateString())->toDateString();
+        abort_if($from > $to, 422, 'Statement start date must be on or before its end date.');
+
+        $periodMovements = DB::table('tagore_finance_journal_lines as l')
+            ->join('tagore_finance_journals as j', 'j.id', '=', 'l.journal_id')
+            ->where('j.institution_id', $institutionId)->where('j.status', 'posted')
+            ->whereDate('j.entry_date', '>=', $from)->whereDate('j.entry_date', '<=', $to)
+            ->groupBy('l.account_id')
+            ->selectRaw('l.account_id, COALESCE(SUM(l.debit),0) as debit_total, COALESCE(SUM(l.credit),0) as credit_total')
+            ->get()->keyBy('account_id');
+
+        $openingMovements = DB::table('tagore_finance_journal_lines as l')
+            ->join('tagore_finance_journals as j', 'j.id', '=', 'l.journal_id')
+            ->where('j.institution_id', $institutionId)->where('j.status', 'posted')
+            ->whereDate('j.entry_date', '<', $from)
+            ->groupBy('l.account_id')
+            ->selectRaw('l.account_id, COALESCE(SUM(l.debit),0) as debit_total, COALESCE(SUM(l.credit),0) as credit_total')
+            ->get()->keyBy('account_id');
+
+        $accounts = DB::table('tagore_finance_accounts')->where('institution_id', $institutionId)
+            ->where('status', 'active')->orderBy('code')->get();
+        $rows = $accounts->map(function ($account) use ($periodMovements, $openingMovements) {
+            $period = $periodMovements->get($account->id);
+            $before = $openingMovements->get($account->id);
+            $periodDebit = (float) ($period->debit_total ?? 0);
+            $periodCredit = (float) ($period->credit_total ?? 0);
+            $beforeDebit = (float) ($before->debit_total ?? 0);
+            $beforeCredit = (float) ($before->credit_total ?? 0);
+            $debitNormal = $account->normal_balance === 'debit';
+            $opening = (float) $account->opening_balance + ($debitNormal ? $beforeDebit - $beforeCredit : $beforeCredit - $beforeDebit);
+            $periodMovement = $debitNormal ? $periodDebit - $periodCredit : $periodCredit - $periodDebit;
+            $closing = round($opening + $periodMovement, 2);
+            $periodAmount = match ($account->account_type) {
+                'income' => round($periodCredit - $periodDebit, 2),
+                'expense' => round($periodDebit - $periodCredit, 2),
+                default => 0.0,
+            };
+            $account->period_debit = round($periodDebit, 2);
+            $account->period_credit = round($periodCredit, 2);
+            $account->opening_balance_at_start = round($opening, 2);
+            $account->period_movement = round($periodMovement, 2);
+            $account->closing_balance = $closing;
+            $account->period_amount = $periodAmount;
+            return $account;
+        });
+
+        $incomeRows = $rows->where('account_type', 'income')->values();
+        $expenseRows = $rows->where('account_type', 'expense')->values();
+        $assetRows = $rows->where('account_type', 'asset')->values();
+        $liabilityRows = $rows->where('account_type', 'liability')->values();
+        $equityRows = $rows->where('account_type', 'equity')->values();
+        $incomeTotal = round((float) $incomeRows->sum('period_amount'), 2);
+        $expenseTotal = round((float) $expenseRows->sum('period_amount'), 2);
+        $netSurplus = round($incomeTotal - $expenseTotal, 2);
+        $assetTotal = round((float) $assetRows->sum('closing_balance'), 2);
+        $liabilityTotal = round((float) $liabilityRows->sum('closing_balance'), 2);
+        $equityTotal = round((float) $equityRows->sum('closing_balance'), 2);
+        $equityIncludingSurplus = round($equityTotal + $netSurplus, 2);
+        $balanceDifference = round($assetTotal - $liabilityTotal - $equityIncludingSurplus, 2);
+
+        $trialDebit = 0.0;
+        $trialCredit = 0.0;
+        foreach ($rows as $row) {
+            if ($row->closing_balance >= 0) {
+                if ($row->normal_balance === 'debit') $trialDebit += $row->closing_balance;
+                else $trialCredit += $row->closing_balance;
+            } else {
+                if ($row->normal_balance === 'debit') $trialCredit += abs($row->closing_balance);
+                else $trialDebit += abs($row->closing_balance);
+            }
+        }
+        $cashRows = $assetRows->filter(fn ($row) => preg_match('/cash|bank|petty/i', $row->code.' '.$row->name))->values();
+        $cashOpening = round((float) $cashRows->sum('opening_balance_at_start'), 2);
+        $cashMovement = round((float) $cashRows->sum('period_movement'), 2);
+        $cashClosing = round((float) $cashRows->sum('closing_balance'), 2);
+
+        return view('tagore.finance.statements', compact(
+            'institution', 'institutionId', 'from', 'to', 'incomeRows', 'expenseRows',
+            'assetRows', 'liabilityRows', 'equityRows', 'incomeTotal', 'expenseTotal',
+            'netSurplus', 'assetTotal', 'liabilityTotal', 'equityTotal', 'equityIncludingSurplus',
+            'balanceDifference', 'trialDebit', 'trialCredit', 'cashRows', 'cashOpening',
+            'cashMovement', 'cashClosing'
+        ));
+    }
+
     public function storeJournal(Request $request)
     {
         [$roles,$ids] = $this->scope($request); $this->allow($roles,['OWNER','ACCOUNTS']);
