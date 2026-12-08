@@ -185,4 +185,14 @@ class TagoreOperationalAuditSchedulingTest extends TestCase
                 ->count());
         }
     }
+
+    public function test_deployment_verifier_fails_closed_when_daily_audit_instances_are_missing(): void
+    {
+        DB::table('tagore_operational_audit_instances')->delete();
+
+        $this->artisan('tagore:audits:verify-deployment', [
+            '--date' => now()->toDateString(),
+        ])->assertExitCode(1);
+    }
+
 }
