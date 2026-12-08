@@ -65,6 +65,9 @@ class TagoreStaffAttendanceProcessingTest extends TestCase
         $date = today()->toDateString();
         $this->punch($owner, $institution, $employee, $date.' 08:00:00', 'in');
         $this->punch($owner, $institution, $employee, $date.' 16:00:00', 'out');
+        $this->actingAs($owner)->post(route('tagore.device-integrations.attendance.prepare'), [
+            'institution_id' => $institution->id, 'attendance_date' => $date,
+        ])->assertRedirect();
 
         $this->actingAs($owner)->post(route('tagore.device-integrations.attendance.process'), [
             'institution_id' => $institution->id, 'attendance_date' => $date,
@@ -90,6 +93,34 @@ class TagoreStaffAttendanceProcessingTest extends TestCase
             ->whereDate('attendance_date', $date)->count());
     }
 
+    public function test_daily_roster_creates_absent_pending_records_for_staff_without_punches(): void
+    {
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
+        $institution = DB::table('tagore_institutions')->where('school_id', $owner->school_id)
+            ->where('status', 'active')->whereNull('deleted_at')->firstOrFail();
+        $employee = User::factory()->create(['school_id' => $institution->school_id, 'usergroup_id' => 5]);
+        $teacherRoleId = (int) DB::table('tagore_roles')->where('code', 'TEACHER')->value('id');
+        DB::table('tagore_user_roles')->insert([
+            'user_id' => $employee->id, 'role_id' => $teacherRoleId, 'institution_id' => $institution->id,
+            'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $date = today()->toDateString();
+
+        $payload = ['institution_id' => $institution->id, 'attendance_date' => $date];
+        $this->actingAs($owner)->post(route('tagore.device-integrations.attendance.prepare'), $payload)
+            ->assertRedirect()->assertSessionHas('success');
+        $this->actingAs($owner)->post(route('tagore.device-integrations.attendance.prepare'), $payload)
+            ->assertRedirect();
+
+        $this->assertSame(1, DB::table('tagore_employee_attendance')->where('institution_id', $institution->id)
+            ->where('employee_id', $employee->id)->whereDate('attendance_date', $date)->count());
+        $record = DB::table('tagore_employee_attendance')->where('employee_id', $employee->id)
+            ->whereDate('attendance_date', $date)->firstOrFail();
+        $this->assertSame('absent', $record->status);
+        $this->assertSame('roster', $record->source);
+        $this->assertNull($record->approved_at);
+    }
+
     public function test_out_only_biometric_event_does_not_get_misclassified_as_check_in(): void
     {
         $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
@@ -103,6 +134,9 @@ class TagoreStaffAttendanceProcessingTest extends TestCase
         ]);
         $date = today()->toDateString();
         $this->punch($owner, $institution, $employee, $date.' 17:00:00', 'out');
+        $this->actingAs($owner)->post(route('tagore.device-integrations.attendance.prepare'), [
+            'institution_id' => $institution->id, 'attendance_date' => $date,
+        ])->assertRedirect();
 
         $this->actingAs($owner)->post(route('tagore.device-integrations.attendance.process'), [
             'institution_id' => $institution->id, 'attendance_date' => $date,
