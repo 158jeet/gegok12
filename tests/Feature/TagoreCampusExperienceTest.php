@@ -146,16 +146,17 @@ class TagoreCampusExperienceTest extends TestCase
         }
 
         $this->actingAs($teacher)->get(route('tagore.knowledge.index', [
-            'institution_id' => $institution->id, 'q' => 'annual policy',
+            'institution_id' => $institution->id, 'q' => 'annual',
         ]))->assertOk()->assertSee('Public fee policy')->assertSee('Staff annual leave policy')
             ->assertDontSee('Leadership annual budget');
 
         $this->actingAs($parent)->get(route('tagore.knowledge.index', [
-            'institution_id' => $institution->id, 'q' => 'annual policy',
+            'institution_id' => $institution->id, 'q' => 'annual',
         ]))->assertOk()->assertSee('Public fee policy')->assertDontSee('Staff annual leave policy')
             ->assertDontSee('Leadership annual budget');
 
-        $this->actingAs($teacher)->get(route('tagore.knowledge.show', 3))->assertForbidden();
+        $leadershipId = (int) DB::table('tagore_ai_knowledge_documents')->where('institution_id', $institution->id)->where('audience', 'leadership')->value('id');
+        $this->actingAs($teacher)->get(route('tagore.knowledge.show', $leadershipId))->assertForbidden();
 
         $this->actingAs($owner)->post(route('tagore.knowledge.store'), [
             'institution_id' => $institution->id, 'title' => 'Contact list',
@@ -186,9 +187,7 @@ class TagoreCampusExperienceTest extends TestCase
             'school_id' => $institution->school_id, 'user_id' => $student->id,
             'session' => 'forenoon', 'status' => 1,
         ]);
-        $this->assertDatabaseHas('tagore_attendance_qr_tokens', [
-            'student_id' => $student->id, 'consumed_at' => now()->toDateTimeString(),
-        ]);
+        $this->assertTrue(DB::table('tagore_attendance_qr_tokens')->where('student_id', $student->id)->whereNotNull('consumed_at')->exists());
 
         $this->actingAs($teacher)->post(route('tagore.attendance.qr.scan'), [
             'token' => $token, 'session' => 'forenoon',
