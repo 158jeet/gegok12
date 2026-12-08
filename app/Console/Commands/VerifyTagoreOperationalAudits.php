@@ -1,10 +1,10 @@
 <?php
 
-namespace App\\Console\\Commands;
+namespace App\Console\Commands;
 
-use Carbon\\Carbon;
-use Illuminate\\Console\\Command;
-use Illuminate\\Support\\Facades\\DB;
+use Carbon\Carbon;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 
 class VerifyTagoreOperationalAudits extends Command
 {
@@ -22,7 +22,7 @@ class VerifyTagoreOperationalAudits extends Command
             ->where('status', 'active')
             ->whereNull('deleted_at')
             ->orderBy('id')
-            ->get(['id', 'display_name']);
+            ->get(['id']);
 
         if ($institutions->isEmpty()) {
             $this->error('No active institutions exist; daily operational audit coverage cannot be verified.');
@@ -55,7 +55,9 @@ class VerifyTagoreOperationalAudits extends Command
                     continue;
                 }
 
-                if (!$this->hasApplicableScope((string) $template->scope_type, $institutionId)) {
+                $scopeType = strtoupper(trim((string) $template->scope_type));
+                $scopeIds = $this->applicableScopeIds($scopeType, $institutionId);
+                if ($scopeIds === []) {
                     continue;
                 }
 
@@ -80,18 +82,22 @@ class VerifyTagoreOperationalAudits extends Command
                 }
 
                 foreach ($assignments->distinct()->get(['ur.user_id']) as $assignment) {
-                    $expected++;
-                    $exists = DB::table('tagore_operational_audit_instances')
-                        ->whereDate('scheduled_for', $date)
-                        ->where('institution_id', $institutionId)
-                        ->where('template_id', $template->id)
-                        ->where('template_code', $template->template_code)
-                        ->where('assigned_role_code', strtoupper((string) $template->role_code))
-                        ->where('assignee_user_id', $assignment->user_id)
-                        ->exists();
+                    foreach ($scopeIds as $scopeId) {
+                        $expected++;
+                        $exists = DB::table('tagore_operational_audit_instances')
+                            ->whereDate('scheduled_for', $date)
+                            ->where('institution_id', $institutionId)
+                            ->where('template_id', $template->id)
+                            ->where('template_code', $template->template_code)
+                            ->where('assigned_role_code', strtoupper((string) $template->role_code))
+                            ->where('scope_type', $scopeType)
+                            ->where('scope_id', $scopeId)
+                            ->where('assignee_user_id', $assignment->user_id)
+                            ->exists();
 
-                    if (!$exists) {
-                        $missing[] = $institution->display_name.' / '.$template->template_code.' / user '.$assignment->user_id;
+                        if (!$exists) {
+                            $missing[] = $institutionId.'/'.$template->template_code.'/user-'.$assignment->user_id.'/'.$scopeType.'-'.$scopeId;
+                        }
                     }
                 }
             }
@@ -102,7 +108,7 @@ class VerifyTagoreOperationalAudits extends Command
             ->count();
 
         if ($total === 0 || $expected === 0) {
-            $this->error("No usable daily audit coverage was generated for {$date} (instances: {$total}, expected assignments: {$expected}).");
+            $this->error("No usable daily audit coverage was generated for {$date} (instances: {$total}, expected assignments/scopes: {$expected}).");
             return self::FAILURE;
         }
 
@@ -111,28 +117,26 @@ class VerifyTagoreOperationalAudits extends Command
             return self::FAILURE;
         }
 
-        $this->info("Verified {$total} operational audit instance(s) for {$date}; all {$expected} active assignments across effective daily templates are covered.");
+        $this->info("Verified {$total} operational audit instance(s) for {$date}; all {$expected} active assignment/scope combinations across effective daily templates are covered.");
         return self::SUCCESS;
     }
 
-    private function hasApplicableScope(string $scopeType, int $institutionId): bool
+    private function applicableScopeIds(string $scopeType, int $institutionId): array
     {
-        return match (strtoupper(trim($scopeType))) {
-            'INSTITUTION' => true,
-            'HOSTEL', 'ROOM' => DB::table('tagore_hostel_rooms')
-                ->where('institution_id', $institutionId)->where('status', 'active')->exists(),
-            'DEPARTMENT' => DB::table('tagore_departments')
-                ->where('institution_id', $institutionId)->where('status', 'active')->exists(),
+        return match ($scopeType) {
+            'INSTITUTION' => [$institutionId],
+            'HOSTEL' => DB::table('tagore_hostel_rooms')->where('institution_id', $institutionId)->where('status', 'active')->exists()
+                ? [$institutionId] : [],
+            'DEPARTMENT' => DB::table('tagore_departments')->where('institution_id', $institutionId)->where('status', 'active')->orderBy('id')->pluck('id')->map(fn ($id) => (int) $id)->all(),
             'CLASS' => DB::table('standards_link as sl')
                 ->join('tagore_institutions as ti', 'ti.school_id', '=', 'sl.school_id')
-                ->where('ti.id', $institutionId)->where('sl.status', 1)->whereNull('sl.deleted_at')->exists(),
-            'SECTION' => DB::table('tagore_academic_sections')
-                ->where('institution_id', $institutionId)->where('status', 'active')->exists(),
-            'TRANSPORT' => DB::table('tagore_transport_routes')
-                ->where('institution_id', $institutionId)->where('status', 'active')->exists(),
-            'VEHICLE' => DB::table('tagore_transport_vehicles')
-                ->where('institution_id', $institutionId)->where('status', 'active')->exists(),
-            default => false,
+                ->where('ti.id', $institutionId)->where('sl.status', 1)->whereNull('sl.deleted_at')
+                ->orderBy('sl.id')->pluck('sl.id')->map(fn ($id) => (int) $id)->all(),
+            'SECTION' => DB::table('tagore_academic_sections')->where('institution_id', $institutionId)->where('status', 'active')->orderBy('id')->pluck('id')->map(fn ($id) => (int) $id)->all(),
+            'ROOM' => DB::table('tagore_hostel_rooms')->where('institution_id', $institutionId)->where('status', 'active')->orderBy('id')->pluck('id')->map(fn ($id) => (int) $id)->all(),
+            'TRANSPORT' => DB::table('tagore_transport_routes')->where('institution_id', $institutionId)->where('status', 'active')->orderBy('id')->pluck('id')->map(fn ($id) => (int) $id)->all(),
+            'VEHICLE' => DB::table('tagore_transport_vehicles')->where('institution_id', $institutionId)->where('status', 'active')->orderBy('id')->pluck('id')->map(fn ($id) => (int) $id)->all(),
+            default => [],
         };
     }
 }
