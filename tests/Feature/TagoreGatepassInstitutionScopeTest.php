@@ -122,10 +122,9 @@ class TagoreGatepassInstitutionScopeTest extends TestCase
             'valid_until' => now()->addHour()->toDateTimeString(),
         ])->assertRedirect();
 
-        $message = (string) $created->getSession()->get('success');
-        preg_match('/Token: ([A-Za-z0-9]+)/', $message, $matches);
-        $this->assertNotEmpty($matches[1] ?? null, 'The newly issued gatepass token must be available once to the issuing operator.');
-        $token = $matches[1];
+        $token = (string) $created->getSession()->get('gatepass_token');
+        $this->assertNotEmpty($token, 'The newly issued gatepass token must be available once to the issuing operator.');
+        $this->assertSame(64, strlen($token));
         $pass = DB::table('tagore_security_gatepasses')->where('token_hash', hash('sha256', $token))->first();
         $this->assertNotNull($pass);
 
