@@ -193,8 +193,14 @@ class DeviceIntegrationController extends Controller
         $skipped = 0;
         foreach ($punches->groupBy('mapped_user_id') as $employeeId => $employeePunches) {
             DB::transaction(function () use ($employeeId, $employeePunches, $institution, $institutionId, $data, &$processed, &$skipped) {
-                $employee = DB::table('users')->where('id', $employeeId)->where('school_id', $institution->school_id)
-                    ->where('status', 'active')->whereNull('deleted_at')->first(['id']);
+                $employee = DB::table('users as u')->join('tagore_user_roles as ur', 'ur.user_id', '=', 'u.id')
+                    ->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+                    ->where('u.id', $employeeId)->where('u.school_id', $institution->school_id)
+                    ->where('ur.institution_id', $institutionId)->where('ur.status', 'active')->where('r.status', 'active')
+                    ->where('u.status', 'active')->whereNull('u.deleted_at')
+                    ->where(fn ($q) => $q->whereNull('ur.start_date')->orWhereDate('ur.start_date', '<=', today()))
+                    ->where(fn ($q) => $q->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', today()))
+                    ->first(['u.id']);
                 if (!$employee) {
                     $skipped++;
                     return;
@@ -263,6 +269,7 @@ class DeviceIntegrationController extends Controller
             ->whereIn('institution_id', $ids)->first();
         abort_unless($record, 404);
         abort_if($record->approved_at, 409, 'Staff attendance has already been approved.');
+        abort_if((int) $record->employee_id === (int) $request->user()->id, 403, 'Employees cannot approve their own attendance.');
         DB::table('tagore_employee_attendance')->where('id', $attendanceId)->update([
             'status' => $data['decision'],
             'remarks' => $data['remarks'] ?? $record->remarks,
