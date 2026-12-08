@@ -52,6 +52,19 @@ This batch extends PR #183 beyond the operational-audit foundation. It is a sing
 - Per-device idempotency keys, payload-conflict rejection and natural biometric-punch / GPS-location duplicate suppression.
 - Biometric punches are retained in a pending reconciliation queue and can only be mapped by Owner/HR to an active employee in the same institution.
 - GPS locations are accepted only when the registration number maps to an active vehicle in the device's institution.
+- A local gateway can normalize proprietary clock/tracker output and sign the canonical JSON request; the device itself need not implement HMAC if the gateway is on a trusted local network.
+
+Example gateway signing logic (Node.js):
+
+```js
+const body = JSON.stringify(payload);
+const timestamp = Math.floor(Date.now() / 1000).toString();
+const signature = crypto.createHmac('sha256', deviceSecret)
+  .update(`${timestamp}.${body}`)
+  .digest('hex');
+// POST the exact same body bytes with X-Tagore-Timestamp,
+// X-Tagore-Signature and Idempotency-Key headers.
+```
 
 ## Still gated / not claimed complete
 - Payment gateway and bank APIs require the chosen provider, merchant credentials, webhook signing details and settlement sample files.

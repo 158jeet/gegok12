@@ -27,7 +27,10 @@ class DeviceIntegrationController extends Controller
             ->orderByDesc('l.observed_at')->limit(100)->get(['l.*','v.registration_no','d.device_name']);
         $institutions=DB::table('tagore_institutions')->whereIn('id',$ids)->where('status','active')->whereNull('deleted_at')->orderBy('display_name')->get(['id','display_name','school_id']);
         $schoolIds=DB::table('tagore_institutions')->whereIn('id',$ids)->pluck('school_id')->filter()->unique()->values()->all();
-        $staff=DB::table('users')->whereIn('school_id',$schoolIds)->where('status','active')->whereNull('deleted_at')->orderBy('name')->limit(500)->get(['id','name','school_id']);
+        $staff=DB::table('users as u')->join('tagore_user_roles as ur','ur.user_id','=','u.id')->join('tagore_roles as r','r.id','=','ur.role_id')
+            ->whereIn('ur.institution_id',$ids)->whereIn('u.school_id',$schoolIds)->where('u.status','active')->whereNull('u.deleted_at')->where('ur.status','active')->where('r.status','active')
+            ->whereIn('r.code',['TEACHER','PRINCIPAL','COORDINATOR','ACCOUNTS','HR','CASHIER','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE','TRANSPORT_INCHARGE'])
+            ->orderBy('u.name')->limit(500)->distinct()->get(['u.id','u.name','u.school_id','ur.institution_id']);
         return view('tagore.device-integrations.index',compact('roles','devices','punches','locations','institutions','staff'));
     }
 
@@ -171,7 +174,7 @@ class DeviceIntegrationController extends Controller
             $punch=DB::table('tagore_device_biometric_punches')->where('id',$punchId)->whereIn('institution_id',$ids)->lockForUpdate()->first();
             abort_unless($punch,404);
             abort_unless($punch->status==='pending',422,'Only pending biometric punches can be reconciled.');
-            abort_unless(DB::table('tagore_user_roles as ur')->join('users as u','u.id','=','ur.user_id')->where('ur.user_id',$d['user_id'])->where('ur.institution_id',$punch->institution_id)->where('ur.status','active')->where('u.status','active')->whereNull('u.deleted_at')->exists(),422,'Employee must be an active user with an active role assignment in this institution.');
+            abort_unless(DB::table('tagore_user_roles as ur')->join('tagore_roles as r','r.id','=','ur.role_id')->join('users as u','u.id','=','ur.user_id')->join('tagore_institutions as i','i.id','=','ur.institution_id')->where('ur.user_id',$d['user_id'])->where('ur.institution_id',$punch->institution_id)->whereColumn('u.school_id','i.school_id')->where('ur.status','active')->where('r.status','active')->where('u.status','active')->whereNull('u.deleted_at')->exists(),422,'Employee must be an active user with an active role assignment in this institution.');
             DB::table('tagore_device_biometric_punches')->where('id',$punchId)->update([
                 'mapped_user_id'=>$d['user_id'],'status'=>'reconciled','reconciled_by'=>$request->user()->id,
                 'reconciled_at'=>now(),'reconciliation_note'=>$d['note']??null,'updated_at'=>now(),
