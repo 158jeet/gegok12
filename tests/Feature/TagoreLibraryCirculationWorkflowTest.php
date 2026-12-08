@@ -220,7 +220,7 @@ class TagoreLibraryCirculationWorkflowTest extends TestCase
         ]);
         $this->assertDatabaseHas('notifications', [
             'notifiable_id' => $nextStudent->id,
-            'type' => \\App\\Notifications\\NewMessageNotification::class,
+            'type' => \App\Notifications\NewMessageNotification::class,
         ]);
         $this->assertDatabaseHas('tagore_library_circulation_events', [
             'reservation_id' => $reservationId, 'event_type' => 'reservation_ready',

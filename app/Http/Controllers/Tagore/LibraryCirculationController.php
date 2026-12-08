@@ -261,8 +261,8 @@ class LibraryCirculationController extends Controller
         if (!DB::table('users')->where('id', $userId)->exists()) return;
         DB::table('notifications')->insert([
             'id' => (string) Str::uuid(),
-            'type' => \\App\\Notifications\\NewMessageNotification::class,
-            'notifiable_type' => \\App\\Models\\User::class,
+            'type' => \App\Notifications\NewMessageNotification::class,
+            'notifiable_type' => \App\Models\User::class,
             'notifiable_id' => $userId,
             'data' => json_encode(['data' => ['title' => $title, 'message' => $message, 'url' => $url]], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
             'read_at' => null, 'created_at' => now(), 'updated_at' => now(),
