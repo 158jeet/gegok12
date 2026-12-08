@@ -69,6 +69,18 @@ const signature = crypto.createHmac('sha256', deviceSecret)
 // X-Tagore-Signature and Idempotency-Key headers.
 ```
 
+## Remaining software acceptance not yet closed
+- Student 360 document timeline, bulk import, transfer/withdrawal/re-admission and audited undo still need complete role-by-role acceptance.
+- Attendance register corrections/approvals, parent alerts, QR flows and application of reconciled biometric punches to daily attendance remain.
+- Homework assignment → student/parent submission → grading/feedback needs full acceptance.
+- Payroll/HR lifecycle, statutory deductions, attendance-to-payroll, payslip approvals and payroll close need end-to-end validation.
+- Inventory PO approval, goods receipt (GRN), issue/return, reorder alerts and stock valuation need workflow closure.
+- Library barcode/ISBN, issue/return and reservation fulfillment remain beyond the new reservation/fine workflow.
+- Hostel parent portal, hostel-fee ledger automation and mess procurement remain beyond the new stock movement ledger.
+- Visitor QR presentation, emergency contact capture and incident evidence workflow remain beyond existing OTP and gate-pass token checks.
+- Dashboard drill-downs, surveys/PTM/alumni and full mobile offline conflict handling still need role-specific acceptance.
+- AI assistant permission-filtered retrieval, citations, PII controls and tenant-isolation tests remain.
+
 ## Still gated / not claimed complete
 - Payment gateway and bank APIs require the chosen provider, merchant credentials, webhook signing details and settlement sample files.
 - RealTime T304F biometric ingestion requires the exact model/firmware/protocol and a real punch export for adapter validation.

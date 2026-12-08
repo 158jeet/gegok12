@@ -152,7 +152,7 @@ class TagoreParityCompletionWorkflowTest extends TestCase
             'decision'=>'approved','approval_note'=>'Independent owner review complete.',
         ])->assertRedirect()->assertSessionHas('success');
         $this->assertDatabaseHas('tagore_finance_budgets',['id'=>$budget->id,'status'=>'approved','approved_by'=>$owner->id]);
-        $this->actingAs($owner)->get(route('tagore.parity-workflows.index'))->assertOk()->assertSee('Budget control & variance')->assertSee('QA-BUDGET');
+        $this->actingAs($owner)->get(route('tagore.parity-workflows.index'))->assertOk()->assertSee('Budget control and variance')->assertSee('QA-BUDGET')->assertSee('100.00');
 
         $response=$this->actingAs($owner)->get(route('tagore.parity-workflows.finance.tally-export',[
             'institution_id'=>$institution->id,'from'=>$start,'to'=>$end,
