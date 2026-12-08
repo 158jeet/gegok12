@@ -34,6 +34,11 @@
 <section class="di-card di-section"><h2>Process reconciled staff attendance</h2>
 <p>Convert mapped punches into one employee/day record. First IN and last OUT punches are paired; unknown-direction events are inferred only as earliest/latest and remain marked in the source ledger. HR must approve the daily result before payroll can use it.</p>
 @if($roles->intersect(['OWNER','HR'])->isNotEmpty())
+<form class="di-form" method="POST" action="{{ route('tagore.device-integrations.attendance.prepare') }}">@csrf
+<label class="di-field">Institution<select name="institution_id" required>@foreach($institutions as $i)<option value="{{ $i->id }}">{{ $i->display_name }}</option>@endforeach</select></label>
+<label class="di-field">Attendance date<input type="date" name="attendance_date" value="{{ today()->toDateString() }}" max="{{ today()->toDateString() }}" required></label>
+<div class="di-wide"><button class="tg-btn" type="submit">Prepare staff roster (default absent)</button></div></form>
+<p class="muted">Roster preparation is idempotent. It creates pending absent records for active staff with no punches; reconciled biometric events update unapproved records. HR must approve each day before payroll uses it.</p>
 <form class="di-form" method="POST" action="{{ route('tagore.device-integrations.attendance.process') }}">@csrf
 <label class="di-field">Institution<select name="institution_id" required>@foreach($institutions as $i)<option value="{{ $i->id }}">{{ $i->display_name }}</option>@endforeach</select></label>
 <label class="di-field">Attendance date<input type="date" name="attendance_date" value="{{ today()->toDateString() }}" max="{{ today()->toDateString() }}" required></label>
