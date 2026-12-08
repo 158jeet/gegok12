@@ -153,10 +153,10 @@ jobs:
 
             # Create today's due audit instances immediately after bootstrap so
             # the Owner dashboard is not left empty until the next midnight tick.
-            $auditDate = Get-Date -Format 'yyyy-MM-dd'
-            docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml run --rm --no-deps app php artisan tagore:audits:generate "--date=$auditDate"
+            # Let Laravel resolve the date in the configured Asia/Kolkata application timezone.
+            docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml run --rm --no-deps app php artisan tagore:audits:generate
             if ($LASTEXITCODE -ne 0) { throw 'Initial daily operational audit generation failed.' }
-            docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml run --rm --no-deps app php artisan tagore:audits:verify-deployment "--date=$auditDate"
+            docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml run --rm --no-deps app php artisan tagore:audits:verify-deployment
             if ($LASTEXITCODE -ne 0) { throw 'Daily audit coverage verification failed; refusing production cutover.' }
 
             docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml run --rm --no-deps app php artisan optimize:clear
