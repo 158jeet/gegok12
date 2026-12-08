@@ -45,9 +45,9 @@ jobs:
         run: |
           if [ -f e2e/benchmark-output/audit-summary.md ]; then
             # GitHub limits each step summary to 1 MiB. Keep the full report in the
-# uploaded artifact and publish a bounded preview here.
-head -c 900000 e2e/benchmark-output/audit-summary.md >> "$GITHUB_STEP_SUMMARY"
-printf "\n\n> Inline summary truncated to 900 KB; download the workflow artifact for the complete report.\n" >> "$GITHUB_STEP_SUMMARY"
+            # uploaded artifact and publish a bounded preview here.
+            head -c 900000 e2e/benchmark-output/audit-summary.md >> "$GITHUB_STEP_SUMMARY"
+            printf "\n\n> Inline summary truncated to 900 KB; download the workflow artifact for the complete report.\n" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "## MultiSchoolERP audit" >> "$GITHUB_STEP_SUMMARY"
             echo "The crawler did not produce a summary. Inspect job logs." >> "$GITHUB_STEP_SUMMARY"

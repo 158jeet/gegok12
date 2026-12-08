@@ -225,4 +225,35 @@ class TagoreLibraryCirculationWorkflowTest extends TestCase
             'reservation_id' => $reservationId, 'event_type' => 'reservation_ready',
         ]);
     }
+    public function test_parent_can_reserve_for_linked_child_but_not_an_unlinked_student(): void
+    {
+        [$owner, $institution, $student, $cardNo, $bookId] = $this->fixture(1);
+        $parent = User::factory()->create([
+            'school_id' => $institution->school_id, 'usergroup_id' => 7, 'name' => 'Library parent account',
+        ]);
+        $parentRoleId = (int) DB::table('tagore_roles')->where('code', 'PARENT')->value('id');
+        DB::table('tagore_user_roles')->insert([
+            'user_id' => $parent->id, 'role_id' => $parentRoleId, 'institution_id' => $institution->id,
+            'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('tagore_parent_students')->insert([
+            'parent_user_id' => $parent->id, 'student_id' => $student->id, 'relationship' => 'parent',
+            'is_primary' => true, 'is_guardian' => true, 'status' => 'active',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->actingAs($parent)->post(route('tagore.library.reserve'), [
+            'institution_id' => $institution->id, 'book_id' => $bookId, 'borrower_id' => $student->id,
+        ])->assertRedirect()->assertSessionHas('success');
+        $this->assertDatabaseHas('tagore_library_reservations', [
+            'institution_id' => $institution->id, 'book_id' => $bookId, 'user_id' => $student->id, 'status' => 'queued',
+        ]);
+
+        $unlinkedStudent = User::factory()->create([
+            'school_id' => $institution->school_id, 'usergroup_id' => 6, 'name' => 'Unlinked library student',
+        ]);
+        $this->actingAs($parent)->post(route('tagore.library.reserve'), [
+            'institution_id' => $institution->id, 'book_id' => $bookId, 'borrower_id' => $unlinkedStudent->id,
+        ])->assertForbidden();
+    }
 }

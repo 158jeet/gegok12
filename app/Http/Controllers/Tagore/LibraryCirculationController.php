@@ -16,7 +16,7 @@ class LibraryCirculationController extends Controller
     public function index(Request $request): View
     {
         [$roles, $institutionIds] = $this->scope($request);
-        abort_unless($roles->intersect(array_merge(self::STAFF, ['STUDENT', 'PARENT']))->isNotEmpty(), 403);
+        abort_unless($roles->intersect(array_merge(self::STAFF, ['TEACHER', 'STUDENT', 'PARENT']))->isNotEmpty(), 403);
 
         $institutions = DB::table('tagore_institutions')->whereIn('id', $institutionIds)
             ->where('status', 'active')->whereNull('deleted_at')->orderBy('display_name')
@@ -77,6 +77,52 @@ class LibraryCirculationController extends Controller
             ->where('id', '<>', $bookId)->exists(), 422, 'This barcode is already assigned to another book in this institution.');
         DB::table('books')->where('id', $bookId)->update(['barcode' => trim($data['barcode']), 'updated_at' => now()]);
         return back()->with('success', 'Book barcode saved.');
+    }
+
+    public function reserve(Request $request)
+    {
+        [$roles, $ids] = $this->scope($request);
+        abort_unless($roles->intersect(array_merge(self::STAFF, ['TEACHER', 'STUDENT', 'PARENT']))->isNotEmpty(), 403);
+        $data = $request->validate([
+            'institution_id' => ['required', 'integer'],
+            'book_id' => ['required', 'integer'],
+            'borrower_id' => ['required', 'integer'],
+            'reserved_until' => ['nullable', 'date', 'after_or_equal:today'],
+        ]);
+        abort_unless(in_array((int) $data['institution_id'], $ids, true), 403);
+        $borrowerId = (int) $data['borrower_id'];
+        $actorId = (int) $request->user()->id;
+        if ($roles->contains('STUDENT')) {
+            abort_unless($borrowerId === $actorId, 403, 'Students may reserve only for their own account.');
+        } elseif ($roles->contains('PARENT')) {
+            abort_unless(DB::table('tagore_parent_students')->where('parent_user_id', $actorId)
+                ->where('student_id', $borrowerId)->where('status', 'active')->exists(), 403,
+                'Parents may reserve only for a linked child.');
+        }
+
+        DB::transaction(function () use ($data, $borrowerId, $actorId) {
+            $institution = DB::table('tagore_institutions')->where('id', $data['institution_id'])
+                ->where('status', 'active')->whereNull('deleted_at')->first();
+            abort_unless($institution, 404);
+            $book = DB::table('books')->where('id', $data['book_id'])
+                ->where('school_id', $institution->school_id)->lockForUpdate()->first();
+            abort_unless($book, 422, 'Book does not belong to the selected institution.');
+            abort_unless(DB::table('users')->where('id', $borrowerId)->where('school_id', $institution->school_id)
+                ->where('status', 'active')->whereNull('deleted_at')->exists(), 422,
+                'Borrower must be an active account in the selected institution.');
+            abort_if(DB::table('tagore_library_reservations')->where('institution_id', $institution->id)
+                ->where('book_id', $book->id)->where('user_id', $borrowerId)->whereIn('status', ['queued', 'ready'])->exists(),
+                422, 'This borrower already has an active reservation for the book.');
+            $reservationId = DB::table('tagore_library_reservations')->insertGetId([
+                'institution_id' => $institution->id, 'book_id' => $book->id, 'user_id' => $borrowerId,
+                'reserved_until' => $data['reserved_until'] ?? null, 'status' => 'queued',
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $this->event((int) $institution->id, (int) $book->id, $borrowerId, $actorId, 'reserved', ['reservation_id' => $reservationId]);
+            $this->notifyUser($borrowerId, 'Book reservation queued', $book->title.' has been added to the library reservation queue.', '/tagore/library');
+        }, 3);
+
+        return back()->with('success', 'Book reservation queued.');
     }
 
     public function issue(Request $request)

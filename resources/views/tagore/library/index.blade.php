@@ -1,6 +1,6 @@
-@extends('tagore.layouts.app')
+@extends('layouts.app')
 
-@section('content')
+@section('base-content')
 <div class="container-fluid py-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
         <div><h1 class="h3 mb-1">Library circulation</h1><p class="text-muted mb-0">Barcode-ready catalogue, card validation, issue/return register and reservation queue.</p></div>
@@ -24,10 +24,11 @@
     </div></section>
     @else
     <section class="card mb-4"><div class="card-header"><h2 class="h5 mb-0">Reserve a book</h2></div><div class="card-body">
-        <form method="POST" action="{{ route('tagore.parity-workflows.library.reservations.store') }}" class="row g-3">@csrf
-            <div class="col-md-4"><label class="form-label">Institution</label><select class="form-select" name="institution_id" required>@foreach($institutions as $institution)<option value="{{ $institution->id }}">{{ $institution->display_name }}</option>@endforeach</select></div>
-            <div class="col-md-5"><label class="form-label">Book</label><select class="form-select" name="book_id" required>@foreach($books as $book)<option value="{{ $book->id }}">{{ $book->title }} · {{ $book->barcode ?: $book->book_code }} · {{ $book->availability }} available</option>@endforeach</select></div>
-            <div class="col-md-3"><label class="form-label">Hold until</label><input class="form-control" type="date" name="reserved_until" min="{{ today()->toDateString() }}"></div>
+        <form method="POST" action="{{ route('tagore.library.reserve') }}" class="row g-3">@csrf
+            <div class="col-md-3"><label class="form-label">Institution</label><select class="form-select" name="institution_id" required>@foreach($institutions as $institution)<option value="{{ $institution->id }}">{{ $institution->display_name }}</option>@endforeach</select></div>
+            <div class="col-md-4"><label class="form-label">Book</label><select class="form-select" name="book_id" required>@foreach($books as $book)<option value="{{ $book->id }}">{{ $book->title }} · {{ $book->barcode ?: $book->book_code }} · {{ $book->availability }} available</option>@endforeach</select></div>
+            <div class="col-md-3"><label class="form-label">Reserve for</label><select class="form-select" name="borrower_id" required>@foreach($borrowers as $borrower)<option value="{{ $borrower->id }}">{{ $borrower->name }} · #{{ $borrower->id }}</option>@endforeach</select></div>
+            <div class="col-md-2"><label class="form-label">Hold until</label><input class="form-control" type="date" name="reserved_until" min="{{ today()->toDateString() }}"></div>
             <div class="col-12"><button class="btn btn-primary">Join reservation queue</button></div>
         </form>
     </div></section>

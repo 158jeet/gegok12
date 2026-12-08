@@ -56,6 +56,7 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::put('/profile/password', [\App\Http\Controllers\Tagore\ProfileController::class, 'updatePassword'])->name('tagore.profile.password');
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('tagore.dashboard');
     Route::get('/library', [LibraryCirculationController::class, 'index'])->name('tagore.library.index');
+    Route::post('/library/reserve', [LibraryCirculationController::class, 'reserve'])->name('tagore.library.reserve');
     Route::post('/library/issue', [LibraryCirculationController::class, 'issue'])->name('tagore.library.issue');
     Route::patch('/library/books/{bookId}/barcode', [LibraryCirculationController::class, 'updateBarcode'])->whereNumber('bookId')->name('tagore.library.books.barcode');
     Route::post('/library/reservations/{reservationId}/fulfill', [LibraryCirculationController::class, 'fulfillReservation'])->whereNumber('reservationId')->name('tagore.library.reservations.fulfill');
