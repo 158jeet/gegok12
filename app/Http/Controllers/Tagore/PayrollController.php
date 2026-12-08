@@ -152,7 +152,7 @@ class PayrollController extends Controller
             ->join('tagore_payroll_runs as r', 'r.id', '=', 'pi.payroll_run_id')
             ->join('tagore_institutions as i', 'i.id', '=', 'r.institution_id')
             ->where('pi.employee_id', $request->user()->id)
-            ->whereIn('r.status', ['approved', 'paid'])
+            ->whereIn('r.status', ['approved', 'paid', 'closed'])
             ->orderByDesc('r.month')->orderByDesc('pi.id')
             ->get(['pi.*', 'r.month', 'r.status as run_status', 'i.display_name as institution_name']);
         return view('tagore.payroll.my-payslips', compact('items'));
@@ -165,7 +165,7 @@ class PayrollController extends Controller
             ->join('users as u', 'u.id', '=', 'pi.employee_id')
             ->join('tagore_institutions as i', 'i.id', '=', 'r.institution_id')
             ->where('pi.id', $itemId)->where('pi.employee_id', $request->user()->id)
-            ->whereIn('r.status', ['approved', 'paid'])
+            ->whereIn('r.status', ['approved', 'paid', 'closed'])
             ->first(['pi.*', 'r.month', 'r.status as run_status', 'u.name as employee_name', 'u.email', 'i.display_name as institution_name']);
         abort_unless($item, 404);
         return Pdf::loadView('tagore.payroll.payslip', ['item' => $item])
