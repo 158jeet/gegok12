@@ -10,7 +10,9 @@ This batch extends PR #183 beyond the operational-audit foundation. It is a sing
 - Posting locks journal content; corrections use a compensating reversal rather than mutating posted lines.
 - Finance periods cannot overlap. Closed periods block posting and depreciation; period close is blocked by draft journals or unmatched imported bank statement lines.
 - Bank statement lines can be recorded and matched only to a posted journal line for the same institution/account, with bank-side debit/credit mapped to the opposite ledger-side direction and exact amount matching.
-- Posted-entry trial-balance movements are displayed by ledger account.
+- Posted-entry trial-balance movements and account-type financial summary are displayed.
+- Budget plans are institution/account/period scoped, saved as drafts, independently approved/rejected, and compared against posted ledger actuals.
+- Posted journal lines can be exported as a formula-injection-safe Tally ledger CSV for a selected institution/date range.
 
 ### Fixed assets
 - Serial number and straight-line depreciation policy fields.
@@ -39,6 +41,7 @@ This batch extends PR #183 beyond the operational-audit foundation. It is a sing
 
 ## Added acceptance coverage
 - Balanced/unbalanced journal posting, reversal immutability and duplicate reversal prevention.
+- Budget draft creation, independent approval (self-approval blocked), posted-ledger actual/variance and formula-injection-safe CSV export.
 - Closed-period posting rejection and period-close rejection with unmatched bank statement lines.
 - Bank statement-to-ledger matching.
 - Negative mess-stock prevention.

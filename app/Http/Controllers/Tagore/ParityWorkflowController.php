@@ -25,9 +25,27 @@ class ParityWorkflowController extends Controller
         $ledgerBalances = DB::table('tagore_finance_accounts as a')
             ->leftJoin('tagore_finance_journal_lines as l','l.account_id','=','a.id')
             ->leftJoin('tagore_finance_journals as j',function($join){$join->on('j.id','=','l.journal_id')->where('j.status','=','posted');})
-            ->whereIn('a.institution_id',$ids)->groupBy('a.id','a.institution_id','a.code','a.name','a.normal_balance','a.opening_balance')
+            ->whereIn('a.institution_id',$ids)->groupBy('a.id','a.institution_id','a.code','a.name','a.account_type','a.normal_balance','a.opening_balance')
             ->orderBy('a.institution_id')->orderBy('a.code')
-            ->selectRaw('a.id,a.institution_id,a.code,a.name,a.normal_balance,a.opening_balance,COALESCE(SUM(CASE WHEN j.id IS NOT NULL THEN l.debit ELSE 0 END),0) as debit_total,COALESCE(SUM(CASE WHEN j.id IS NOT NULL THEN l.credit ELSE 0 END),0) as credit_total')->get();
+            ->selectRaw('a.id,a.institution_id,a.code,a.name,a.account_type,a.normal_balance,a.opening_balance,COALESCE(SUM(CASE WHEN j.id IS NOT NULL THEN l.debit ELSE 0 END),0) as debit_total,COALESCE(SUM(CASE WHEN j.id IS NOT NULL THEN l.credit ELSE 0 END),0) as credit_total')->get();
+        $statementSummary=['asset'=>0.0,'liability'=>0.0,'equity'=>0.0,'income'=>0.0,'expense'=>0.0];
+        foreach($ledgerBalances as $balance){
+            $movement=$balance->normal_balance==='debit'?(float)$balance->debit_total-(float)$balance->credit_total:(float)$balance->credit_total-(float)$balance->debit_total;
+            $closing=(float)$balance->opening_balance+$movement;
+            if(array_key_exists($balance->account_type??'', $statementSummary)) $statementSummary[$balance->account_type]+=$closing;
+        }
+        $budgets=DB::table('tagore_finance_budgets as b')->join('tagore_finance_accounts as a','a.id','=','b.account_id')
+            ->whereIn('b.institution_id',$ids)->orderByDesc('b.period_start')->limit(100)
+            ->get(['b.*','a.code as account_code','a.name as account_name','a.normal_balance']);
+        foreach($budgets as $budget){
+            $totals=DB::table('tagore_finance_journal_lines as l')->join('tagore_finance_journals as j','j.id','=','l.journal_id')
+                ->where('j.institution_id',$budget->institution_id)->where('l.account_id',$budget->account_id)->where('j.status','posted')
+                ->whereDate('j.entry_date','>=',$budget->period_start)->whereDate('j.entry_date','<=',$budget->period_end)
+                ->selectRaw('COALESCE(SUM(l.debit),0) as debit_total,COALESCE(SUM(l.credit),0) as credit_total')->first();
+            $budget->actual_amount=$budget->normal_balance==='debit'?(float)$totals->debit_total-(float)$totals->credit_total:(float)$totals->credit_total-(float)$totals->debit_total;
+            $budget->variance=(float)$budget->budget_amount-(float)$budget->actual_amount;
+        }
+        $currentUserId=(int)$request->user()->id;
         $journals = DB::table('tagore_finance_journals')->whereIn('institution_id',$ids)->orderByDesc('entry_date')->orderByDesc('id')->limit(100)->get();
         $periods = DB::table('tagore_finance_periods')->whereIn('institution_id',$ids)->orderByDesc('starts_on')->limit(50)->get();
         $bankLines = DB::table('tagore_finance_bank_statement_lines as b')->join('tagore_finance_accounts as a','a.id','=','b.account_id')
@@ -45,7 +63,7 @@ class ParityWorkflowController extends Controller
         $reservations = DB::table('tagore_library_reservations as r')->join('books as b','b.id','=','r.book_id')->join('users as u','u.id','=','r.user_id')
             ->whereIn('r.institution_id',$ids)->orderByDesc('r.id')->limit(100)->get(['r.*','b.title as book_title','u.name as borrower_name']);
         $fines = DB::table('tagore_library_fines as f')->join('users as u','u.id','=','f.user_id')->whereIn('f.institution_id',$ids)->orderByDesc('f.id')->limit(100)->get(['f.*','u.name as borrower_name']);
-        return view('tagore.parity-workflows.index', compact('roles','institutions','schoolIds','books','staff','classes','accounts','ledgerBalances','journals','periods','bankLines','journalLines','assets','maintenance','disposals','stock','stockMovements','slots','substitutions','reservations','fines'));
+        return view('tagore.parity-workflows.index', compact('roles','institutions','schoolIds','books','staff','classes','accounts','ledgerBalances','statementSummary','budgets','currentUserId','journals','periods','bankLines','journalLines','assets','maintenance','disposals','stock','stockMovements','slots','substitutions','reservations','fines'));
     }
 
     public function storeJournal(Request $request)
@@ -165,6 +183,71 @@ class ParityWorkflowController extends Controller
             ]);
         });
         return back()->with('success','Bank statement line matched to a posted ledger entry.');
+    }
+
+    public function storeBudget(Request $request)
+    {
+        [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','ACCOUNTS']);
+        $d=$request->validate([
+            'institution_id'=>'required|integer','account_id'=>'required|integer','fiscal_year'=>'required|string|max:9',
+            'period_start'=>'required|date','period_end'=>'required|date|after_or_equal:period_start',
+            'budget_amount'=>'required|numeric|min:0.01','notes'=>'nullable|string|max:500',
+        ]);
+        $institutionId=(int)$d['institution_id']; abort_unless(in_array($institutionId,$ids,true),403);
+        abort_unless(DB::table('tagore_finance_accounts')->where('id',$d['account_id'])->where('institution_id',$institutionId)->where('status','active')->exists(),422,'Budget account must be active and belong to the selected institution.');
+        $closedOverlap=DB::table('tagore_finance_periods')->where('institution_id',$institutionId)->where('status','closed')
+            ->whereDate('starts_on','<=',$d['period_end'])->whereDate('ends_on','>=',$d['period_start'])->exists();
+        abort_if($closedOverlap,422,'A budget cannot be created across a closed finance period.');
+        abort_if(DB::table('tagore_finance_budgets')->where('institution_id',$institutionId)->where('account_id',$d['account_id'])
+            ->whereDate('period_start',$d['period_start'])->whereDate('period_end',$d['period_end'])->exists(),422,'A budget already exists for this account and date range.');
+        DB::table('tagore_finance_budgets')->insert([
+            'institution_id'=>$institutionId,'account_id'=>$d['account_id'],'fiscal_year'=>trim($d['fiscal_year']),
+            'period_start'=>$d['period_start'],'period_end'=>$d['period_end'],'budget_amount'=>round((float)$d['budget_amount'],2),
+            'status'=>'draft','notes'=>$d['notes']??null,'created_by'=>$request->user()->id,'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        return back()->with('success','Budget saved as draft. A different finance user must approve it.');
+    }
+
+    public function decideBudget(Request $request,int $budgetId)
+    {
+        [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','ACCOUNTS']);
+        $d=$request->validate(['decision'=>'required|in:approved,rejected','approval_note'=>'nullable|string|max:500']);
+        DB::transaction(function()use($budgetId,$ids,$d,$request){
+            $budget=DB::table('tagore_finance_budgets')->where('id',$budgetId)->lockForUpdate()->first();
+            abort_unless($budget && in_array((int)$budget->institution_id,$ids,true),404);
+            abort_unless($budget->status==='draft',422,'Only draft budgets can be reviewed.');
+            abort_if((int)$budget->created_by===(int)$request->user()->id,403,'A user cannot approve or reject their own budget.');
+            DB::table('tagore_finance_budgets')->where('id',$budgetId)->update([
+                'status'=>$d['decision'],'approved_by'=>$request->user()->id,'approved_at'=>now(),
+                'approval_note'=>$d['approval_note']??null,'updated_at'=>now(),
+            ]);
+        });
+        return back()->with('success','Budget '.$d['decision'].' by an independent finance reviewer.');
+    }
+
+    public function exportTally(Request $request)
+    {
+        [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','ACCOUNTS']);
+        $d=$request->validate(['institution_id'=>'required|integer','from'=>'required|date','to'=>'required|date|after_or_equal:from']);
+        $institutionId=(int)$d['institution_id']; abort_unless(in_array($institutionId,$ids,true),403);
+        $query=DB::table('tagore_finance_journal_lines as l')
+            ->join('tagore_finance_journals as j','j.id','=','l.journal_id')
+            ->join('tagore_finance_accounts as a','a.id','=','l.account_id')
+            ->where('j.institution_id',$institutionId)->where('j.status','posted')
+            ->whereDate('j.entry_date','>=',$d['from'])->whereDate('j.entry_date','<=',$d['to'])
+            ->orderBy('j.entry_date')->orderBy('j.voucher_no')->orderBy('l.id')
+            ->select(['j.entry_date','j.voucher_no','j.voucher_type','j.narration','a.code as ledger_code','a.name as ledger_name','l.line_memo','l.debit','l.credit']);
+        $filename='tagore-tally-ledger-'.$institutionId.'-'.$d['from'].'-'.$d['to'].'.csv';
+        return response()->streamDownload(function()use($query){
+            $out=fopen('php://output','w');
+            fputcsv($out,['Date','Voucher No','Voucher Type','Narration','Ledger Code','Ledger Name','Line Memo','Debit','Credit']);
+            $safe=function($value){$value=(string)$value;return preg_match('/^[=+@-]/',$value)?("'".$value):$value;};
+            foreach($query->cursor() as $line){
+                fputcsv($out,[$line->entry_date,$safe($line->voucher_no),$safe($line->voucher_type),$safe($line->narration),
+                    $safe($line->ledger_code),$safe($line->ledger_name),$safe($line->line_memo),number_format((float)$line->debit,2,'.',''),number_format((float)$line->credit,2,'.','')]);
+            }
+            fclose($out);
+        },$filename,['Content-Type'=>'text/csv; charset=UTF-8']);
     }
 
     public function createFinancePeriod(Request $request)

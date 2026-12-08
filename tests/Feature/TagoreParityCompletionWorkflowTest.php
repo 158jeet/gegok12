@@ -121,6 +121,47 @@ class TagoreParityCompletionWorkflowTest extends TestCase
         $this->assertDatabaseHas('tagore_finance_periods',['id'=>$periodId,'status'=>'open']);
     }
 
+    public function test_budget_requires_independent_approval_and_tally_export_contains_posted_ledger_lines(): void
+    {
+        [$owner,$institution]=$this->ownerAndInstitution();
+        $accountsUserId=DB::table('tagore_user_roles as ur')->join('tagore_roles as r','r.id','=','ur.role_id')
+            ->where('ur.institution_id',$institution->id)->where('ur.status','active')->where('r.status','active')
+            ->where('ur.user_id','!=',$owner->id)->where('r.code','ACCOUNTS')->value('ur.user_id');
+        $this->assertNotNull($accountsUserId,'Seeded institution must have an Accounts user for independent budget approval.');
+        $accountsUser=User::query()->findOrFail($accountsUserId);
+        $debit=$this->createAccount((int)$institution->id,'QA-BUDGET-'.bin2hex(random_bytes(3)));
+        $credit=$this->createAccount((int)$institution->id,'QA-OFFSET-'.bin2hex(random_bytes(3)));
+        $this->actingAs($owner)->post(route('tagore.parity-workflows.finance.journals.store'),[
+            'institution_id'=>$institution->id,'entry_date'=>today()->toDateString(),'voucher_type'=>'journal','narration'=>'QA budget actual',
+            'lines'=>[['account_id'=>$debit,'debit'=>100,'credit'=>0],['account_id'=>$credit,'debit'=>0,'credit'=>100]],
+        ])->assertRedirect();
+        $journal=DB::table('tagore_finance_journals')->where('narration','QA budget actual')->firstOrFail();
+        $this->actingAs($owner)->patch(route('tagore.parity-workflows.finance.journals.post',$journal->id))->assertRedirect();
+
+        $start=today()->startOfMonth()->toDateString();
+        $end=today()->endOfMonth()->toDateString();
+        $this->actingAs($accountsUser)->post(route('tagore.parity-workflows.finance.budgets.store'),[
+            'institution_id'=>$institution->id,'account_id'=>$debit,'fiscal_year'=>now()->format('Y').'-'.now()->addYear()->format('y'),
+            'period_start'=>$start,'period_end'=>$end,'budget_amount'=>150,'notes'=>'QA approved budget',
+        ])->assertRedirect()->assertSessionHas('success');
+        $budget=DB::table('tagore_finance_budgets')->where('institution_id',$institution->id)->where('account_id',$debit)->firstOrFail();
+        $this->actingAs($accountsUser)->patch(route('tagore.parity-workflows.finance.budgets.decision',$budget->id),[
+            'decision'=>'approved','approval_note'=>'Self approval must be rejected.',
+        ])->assertStatus(403);
+        $this->actingAs($owner)->patch(route('tagore.parity-workflows.finance.budgets.decision',$budget->id),[
+            'decision'=>'approved','approval_note'=>'Independent owner review complete.',
+        ])->assertRedirect()->assertSessionHas('success');
+        $this->assertDatabaseHas('tagore_finance_budgets',['id'=>$budget->id,'status'=>'approved','approved_by'=>$owner->id]);
+        $this->actingAs($owner)->get(route('tagore.parity-workflows.index'))->assertOk()->assertSee('Budget control & variance')->assertSee('QA-BUDGET');
+
+        $response=$this->actingAs($owner)->get(route('tagore.parity-workflows.finance.tally-export',[
+            'institution_id'=>$institution->id,'from'=>$start,'to'=>$end,
+        ]))->assertOk()->assertDownload('tagore-tally-ledger-'.$institution->id.'-'.$start.'-'.$end.'.csv');
+        $csv=$response->streamedContent();
+        $this->assertStringContainsString('QA budget actual',$csv);
+        $this->assertStringContainsString('QA-BUDGET',$csv);
+    }
+
     public function test_mess_stock_movements_are_scoped_and_cannot_drive_inventory_negative(): void
     {
         [$owner,$institution]=$this->ownerAndInstitution();
