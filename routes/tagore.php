@@ -250,6 +250,7 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::post('/parity-workflows/finance/budgets', [ParityWorkflowController::class, 'storeBudget'])->name('tagore.parity-workflows.finance.budgets.store');
     Route::patch('/parity-workflows/finance/budgets/{budgetId}/decision', [ParityWorkflowController::class, 'decideBudget'])->whereNumber('budgetId')->name('tagore.parity-workflows.finance.budgets.decision');
     Route::get('/parity-workflows/finance/tally-export', [ParityWorkflowController::class, 'exportTally'])->name('tagore.parity-workflows.finance.tally-export');
+    Route::get('/parity-workflows/finance/statements', [ParityWorkflowController::class, 'financialStatements'])->name('tagore.parity-workflows.finance.statements');
     Route::patch('/parity-workflows/finance/journals/{journalId}/post', [ParityWorkflowController::class, 'postJournal'])->whereNumber('journalId')->name('tagore.parity-workflows.finance.journals.post');
     Route::post('/parity-workflows/finance/journals/{journalId}/reverse', [ParityWorkflowController::class, 'reverseJournal'])->whereNumber('journalId')->name('tagore.parity-workflows.finance.journals.reverse');
     Route::post('/parity-workflows/finance/periods', [ParityWorkflowController::class, 'createFinancePeriod'])->name('tagore.parity-workflows.finance.periods.store');
