@@ -36,6 +36,7 @@
   @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty())
     <a class="tg-side-link" href="{{ route('tagore.examinations.index') }}"><span class="tg-side-icon">▤</span>Examinations</a>
     <a class="tg-side-link" href="{{ route('tagore.homework.index') }}"><span class="tg-side-icon">▤</span>Homework &amp; assignments</a>
+    <a class="tg-side-link" href="{{ route('tagore.payroll.my-payslips') }}"><span class="tg-side-icon">₹</span>My payslips</a>
     @if($roles->contains('OWNER') || $roles->contains('ACCOUNTS') || $roles->intersect(['PRINCIPAL','HR'])->isNotEmpty())
       <a class="tg-side-link" href="{{ route('tagore.biometric.index') }}"><span class="tg-side-icon">◉</span>Biometric devices</a>
     @endif
@@ -96,6 +97,9 @@
   @if($roles->intersect(['OWNER','ACCOUNTS','HR'])->isNotEmpty())
     <a class="tg-side-link" href="{{ route('tagore.device-integrations.index') }}"><span class="tg-side-icon">⌁</span>Device integrations</a>
   @endif
+  @endif
+  @if($roles->intersect(['OWNER','ACCOUNTS','PRINCIPAL','COORDINATOR','TEACHER','LIBRARIAN','STUDENT','PARENT'])->isNotEmpty())
+    <a class="tg-side-link" href="{{ route('tagore.library.index') }}"><span class="tg-side-icon">▣</span>Library</a>
   @endif
 </aside>
 

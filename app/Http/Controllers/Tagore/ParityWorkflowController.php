@@ -380,7 +380,11 @@ class ParityWorkflowController extends Controller
         [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','PRINCIPAL','LIBRARIAN']);
         $d=$request->validate(['institution_id'=>'required|integer','lending_id'=>'required|integer','amount'=>'required|numeric|min:0.01']);
         abort_unless(in_array((int)$d['institution_id'],$ids,true),403);
-        $loan=DB::table('books_lending as l')->join('books as b','b.book_code','=','l.book_code_no')
+        $loan=DB::table('books_lending as l')->join('books as b',function($join){
+                $join->on('b.id','=','l.book_id')->orOn(function($legacy){$legacy->on('b.book_code','=','l.book_code_no')->whereNull('l.book_id');});
+            })
+            ->join('users as borrower','borrower.id','=','l.user_id')
+            ->whereColumn('b.school_id','borrower.school_id')
             ->where('l.id',$d['lending_id'])->where('l.status','returned')->whereNull('l.deleted_at')->where('b.school_id',DB::table('tagore_institutions')->where('id',$d['institution_id'])->value('school_id'))
             ->first(['l.id','l.user_id']);
         abort_unless($loan && $loan->user_id,404);

@@ -1,0 +1,344 @@
+<?php
+
+namespace App\Http\Controllers\Tagore;
+
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+class LibraryCirculationController extends Controller
+{
+    private const STAFF = ['OWNER', 'ACCOUNTS', 'PRINCIPAL', 'COORDINATOR', 'LIBRARIAN'];
+
+    public function index(Request $request): View
+    {
+        [$roles, $institutionIds] = $this->scope($request);
+        abort_unless($roles->intersect(array_merge(self::STAFF, ['STUDENT', 'PARENT']))->isNotEmpty(), 403);
+
+        $institutions = DB::table('tagore_institutions')->whereIn('id', $institutionIds)
+            ->where('status', 'active')->whereNull('deleted_at')->orderBy('display_name')
+            ->get(['id', 'display_name', 'school_id']);
+        $schoolIds = $institutions->pluck('school_id')->unique()->values();
+        $search = trim((string) $request->query('search', ''));
+        $booksQuery = DB::table('books')->whereIn('school_id', $schoolIds);
+        if ($search !== '') {
+            $booksQuery->where(function ($query) use ($search) {
+                $like = '%'.$search.'%';
+                $query->where('title', 'like', $like)->orWhere('author', 'like', $like)
+                    ->orWhere('book_code', 'like', $like)->orWhere('barcode', 'like', $like)
+                    ->orWhere('isbn_number', 'like', $like);
+            });
+        }
+        $books = $booksQuery->orderBy('title')->limit(500)
+            ->get(['id', 'school_id', 'book_code', 'title', 'author', 'isbn_number', 'barcode', 'availability']);
+        $borrowerIds = $this->visibleBorrowerIds($request, $roles);
+        $borrowersQuery = DB::table('users')->whereIn('school_id', $schoolIds)->whereIn('usergroup_id', [5, 6, 8, 10, 11, 12, 13])
+            ->where('status', 'active')->whereNull('deleted_at');
+        if (!$roles->intersect(self::STAFF)->isNotEmpty()) $borrowersQuery->whereIn('id', $borrowerIds);
+        $borrowers = $borrowersQuery->orderBy('name')->limit(1000)->get(['id', 'name', 'school_id']);
+        $loans = DB::table('books_lending as l')
+            ->join('books as b', function ($join) {
+                $join->on('b.id', '=', 'l.book_id')->orOn(function ($legacy) {
+                    $legacy->on('b.book_code', '=', 'l.book_code_no')->whereNull('l.book_id');
+                });
+            })
+            ->join('users as u', 'u.id', '=', 'l.user_id')
+            ->join('schools as s', 's.id', '=', 'b.school_id')
+            ->whereColumn('b.school_id', 'u.school_id')
+            ->whereIn('s.id', $schoolIds)->whereNull('l.deleted_at')
+            ->when(!$roles->intersect(self::STAFF)->isNotEmpty(), fn ($q) => $q->whereIn('l.user_id', $borrowerIds))
+            ->orderByDesc('l.issue_date')->limit(300)
+            ->get(['l.*', 'b.id as book_id', 'b.title as book_title', 'b.barcode', 'u.name as borrower_name']);
+
+        $reservations = DB::table('tagore_library_reservations as r')
+            ->join('books as b', 'b.id', '=', 'r.book_id')
+            ->join('users as u', 'u.id', '=', 'r.user_id')
+            ->whereIn('r.institution_id', $institutionIds)
+            ->when(!$roles->intersect(self::STAFF)->isNotEmpty(), fn ($q) => $q->whereIn('r.user_id', $borrowerIds))
+            ->orderByRaw("CASE WHEN r.status = 'ready' THEN 0 WHEN r.status = 'queued' THEN 1 ELSE 2 END")
+            ->orderBy('r.created_at')->limit(200)
+            ->get(['r.*', 'b.title as book_title', 'b.barcode', 'u.name as borrower_name']);
+
+        return view('tagore.library.index', compact('roles', 'institutions', 'books', 'borrowers', 'loans', 'reservations', 'search'));
+    }
+
+    public function updateBarcode(Request $request, int $bookId)
+    {
+        [$roles, $ids] = $this->scope($request);
+        $this->authorizeStaff($roles);
+        $data = $request->validate(['barcode' => ['required', 'string', 'max:80', 'regex:/^[A-Za-z0-9._-]+$/']]);
+        $book = DB::table('books as b')->join('tagore_institutions as i', 'i.school_id', '=', 'b.school_id')
+            ->where('b.id', $bookId)->whereIn('i.id', $ids)->where('i.status', 'active')->first(['b.id', 'b.school_id']);
+        abort_unless($book, 404);
+        abort_if(DB::table('books')->where('school_id', $book->school_id)->where('barcode', $data['barcode'])
+            ->where('id', '<>', $bookId)->exists(), 422, 'This barcode is already assigned to another book in this institution.');
+        DB::table('books')->where('id', $bookId)->update(['barcode' => trim($data['barcode']), 'updated_at' => now()]);
+        return back()->with('success', 'Book barcode saved.');
+    }
+
+    public function issue(Request $request)
+    {
+        $data = $request->validate([
+            'institution_id' => ['required', 'integer'],
+            'book_id' => ['required', 'integer'],
+            'borrower_id' => ['required', 'integer'],
+            'library_card_no' => ['required', 'integer'],
+            'due_date' => ['required', 'date', 'after_or_equal:today'],
+        ]);
+        $userId = (int) $request->user()->id;
+
+        DB::transaction(function () use ($data, $userId, $request) {
+            [$roles, $ids] = $this->scope($request);
+            $this->authorizeStaff($roles);
+            abort_unless(in_array((int) $data['institution_id'], $ids, true), 403);
+
+            $institution = DB::table('tagore_institutions')->where('id', $data['institution_id'])
+                ->where('status', 'active')->whereNull('deleted_at')->first();
+            abort_unless($institution, 404);
+            $book = DB::table('books')->where('id', $data['book_id'])
+                ->where('school_id', $institution->school_id)->lockForUpdate()->first();
+            abort_unless($book, 422, 'Book does not belong to the selected institution.');
+            $this->createLoan($institution, $book, (int) $data['borrower_id'], (int) $data['library_card_no'],
+                $userId, $data['due_date'], null);
+        }, 3);
+
+        return back()->with('success', 'Book issued and the circulation ledger updated.');
+    }
+
+    public function fulfillReservation(Request $request, int $reservationId)
+    {
+        $data = $request->validate(['library_card_no' => ['required', 'integer'], 'due_date' => ['required', 'date', 'after_or_equal:today']]);
+        $userId = (int) $request->user()->id;
+
+        DB::transaction(function () use ($reservationId, $data, $userId, $request) {
+            [$roles, $ids] = $this->scope($request);
+            $this->authorizeStaff($roles);
+            $reservation = DB::table('tagore_library_reservations')->where('id', $reservationId)
+                ->whereIn('institution_id', $ids)->lockForUpdate()->first();
+            abort_unless($reservation, 404);
+            abort_unless(in_array($reservation->status, ['queued', 'ready'], true), 409, 'Reservation is no longer awaiting fulfillment.');
+            abort_if($reservation->reserved_until && $reservation->reserved_until < today()->toDateString(), 422, 'The reservation hold has expired.');
+
+            $institution = DB::table('tagore_institutions')->where('id', $reservation->institution_id)
+                ->where('status', 'active')->whereNull('deleted_at')->first();
+            abort_unless($institution, 404);
+            $book = DB::table('books')->where('id', $reservation->book_id)
+                ->where('school_id', $institution->school_id)->lockForUpdate()->first();
+            abort_unless($book, 404);
+            $this->createLoan($institution, $book, (int) $reservation->user_id, (int) $data['library_card_no'],
+                $userId, $data['due_date'], (int) $reservation->id);
+        }, 3);
+
+        return back()->with('success', 'Reserved book issued to the queued borrower.');
+    }
+
+    public function returnBook(Request $request, int $lendingId)
+    {
+        $userId = (int) $request->user()->id;
+        DB::transaction(function () use ($request, $lendingId, $userId) {
+            [$roles, $ids] = $this->scope($request);
+            $this->authorizeStaff($roles);
+            $loan = DB::table('books_lending as l')
+                ->join('books as b', function ($join) {
+                    $join->on('b.id', '=', 'l.book_id')->orOn(function ($legacy) {
+                        $legacy->on('b.book_code', '=', 'l.book_code_no')->whereNull('l.book_id');
+                    });
+                })
+                ->join('users as borrower', 'borrower.id', '=', 'l.user_id')
+                ->join('schools as s', 's.id', '=', 'b.school_id')
+                ->whereColumn('b.school_id', 'borrower.school_id')
+                ->join('tagore_institutions as i', 'i.school_id', '=', 's.id')
+                ->where('l.id', $lendingId)->whereIn('i.id', $ids)->where('i.status', 'active')
+                ->whereNull('l.deleted_at')->lockForUpdate()
+                ->first(['l.id', 'l.user_id', 'l.status', 'l.book_code_no', 'b.id as book_id', 'i.id as institution_id']);
+            abort_unless($loan, 404);
+            abort_unless($loan->status === 'pending', 409, 'Only an active loan can be returned.');
+
+            DB::table('books_lending')->where('id', $lendingId)->where('status', 'pending')->update([
+                'status' => 'returned', 'return_date' => today()->toDateString(), 'updated_at' => now(),
+            ]);
+            DB::table('books')->where('id', $loan->book_id)->increment('availability');
+            $this->event((int) $loan->institution_id, (int) $loan->book_id, (int) $loan->user_id, $userId,
+                'returned', ['lending_id' => $lendingId]);
+
+            $next = DB::table('tagore_library_reservations')->where('institution_id', $loan->institution_id)
+                ->where('book_id', $loan->book_id)->where('status', 'queued')->orderBy('created_at')->orderBy('id')
+                ->lockForUpdate()->first();
+            if ($next) {
+                DB::table('tagore_library_reservations')->where('id', $next->id)->update([
+                    'status' => 'ready', 'reserved_until' => today()->addDays(2)->toDateString(), 'updated_at' => now(),
+                ]);
+                $holdUntil = today()->addDays(2)->toDateString();
+                $this->event((int) $loan->institution_id, (int) $loan->book_id, (int) $next->user_id, $userId,
+                    'reservation_ready', ['reservation_id' => $next->id, 'hold_days' => 2]);
+                $bookTitle = (string) DB::table('books')->where('id', $loan->book_id)->value('title');
+                $this->notifyUser((int) $next->user_id, 'Reserved book is ready', $bookTitle.' is ready for collection until '.$holdUntil.'.', '/tagore/library');
+                $parentIds = DB::table('tagore_parent_students')->where('student_id', $next->user_id)->where('status', 'active')->pluck('parent_user_id');
+                foreach ($parentIds as $parentId) $this->notifyUser((int) $parentId, 'Library reservation ready', $bookTitle.' is ready for your child until '.$holdUntil.'.', '/tagore/library');
+            }
+        }, 3);
+
+        return back()->with('success', 'Book return recorded. The next queued reservation was moved to ready and an in-app notification was sent.');
+    }
+
+    public function cancelReservation(Request $request, int $reservationId)
+    {
+        [$roles, $ids] = $this->scope($request);
+        $reservation = DB::table('tagore_library_reservations')->where('id', $reservationId)
+            ->whereIn('institution_id', $ids)->first();
+        abort_unless($reservation, 404);
+        $self = (int) $reservation->user_id === (int) $request->user()->id;
+        $linkedChild = $roles->contains('PARENT') && DB::table('tagore_parent_students')->where('parent_user_id', $request->user()->id)
+            ->where('student_id', $reservation->user_id)->where('status', 'active')->exists();
+        abort_unless($self || $linkedChild || $roles->intersect(self::STAFF)->isNotEmpty(), 403);
+        abort_unless(in_array($reservation->status, ['queued', 'ready'], true), 409, 'Only an unfulfilled reservation can be cancelled.');
+        DB::table('tagore_library_reservations')->where('id', $reservationId)->update(['status' => 'cancelled', 'updated_at' => now()]);
+        $this->event((int) $reservation->institution_id, (int) $reservation->book_id, (int) $reservation->user_id,
+            (int) $request->user()->id, 'reservation_cancelled', ['reservation_id' => $reservationId]);
+
+        return back()->with('success', 'Reservation cancelled.');
+    }
+
+    private function createLoan(object $institution, object $book, int $borrowerId, int $cardNo, int $actorId, string $dueDate, ?int $reservationId): int
+    {
+        abort_if((int) $book->availability < 1, 422, 'No physical copy is currently available.');
+        $legacyBookCode = ctype_digit((string) $book->book_code) ? (int) $book->book_code : 0;
+        $borrower = DB::table('users')->where('id', $borrowerId)->where('school_id', $institution->school_id)
+            ->where('status', 'active')->whereNull('deleted_at')->first(['id']);
+        abort_unless($borrower, 422, 'Borrower must be an active account in the selected institution.');
+        $card = DB::table('library_card')->where('library_card_no', $cardNo)->where('school_id', $institution->school_id)
+            ->where('user_id', $borrowerId)->where('status', 1)->whereDate('expiry_date', '>=', today())
+            ->lockForUpdate()->first();
+        abort_unless($card, 422, 'An active, unexpired library card belonging to this borrower is required.');
+        $activeCount = DB::table('books_lending')->where('user_id', $borrowerId)->where('library_card_no', $cardNo)
+            ->where('status', 'pending')->whereNull('deleted_at')->count();
+        abort_if($activeCount >= (int) $card->book_limit, 422, 'The borrower has reached the active book limit on this library card.');
+        abort_if(DB::table('books_lending')->where('user_id', $borrowerId)->where('status', 'pending')->whereNull('deleted_at')
+            ->where(function ($query) use ($book, $legacyBookCode) {
+                $query->where('book_id', $book->id);
+                if ($legacyBookCode > 0) $query->orWhere(fn ($legacy) => $legacy->whereNull('book_id')->where('book_code_no', $legacyBookCode));
+            })->exists(), 422, 'This borrower already has an active loan for this book.');
+
+        $firstReservation = DB::table('tagore_library_reservations')->where('institution_id', $institution->id)
+            ->where('book_id', $book->id)->where(function ($query) {
+                $query->where('status', 'queued')->orWhere(function ($ready) {
+                    $ready->where('status', 'ready')->where(function ($hold) {
+                        $hold->whereNull('reserved_until')->orWhereDate('reserved_until', '>=', today());
+                    });
+                });
+            })
+            ->orderByRaw("CASE WHEN status = 'ready' THEN 0 ELSE 1 END")->orderBy('created_at')->orderBy('id')->first();
+        if ($firstReservation && (int) $firstReservation->user_id !== $borrowerId) {
+            throw ValidationException::withMessages(['borrower_id' => 'This copy is reserved for the next borrower in the queue.']);
+        }
+        if ($firstReservation) {
+            DB::table('tagore_library_reservations')->where('id', $firstReservation->id)->update([
+                'status' => 'fulfilled', 'fulfilled_at' => now(), 'updated_at' => now(),
+            ]);
+            $reservationId = (int) $firstReservation->id;
+        }
+
+        $loanId = DB::table('books_lending')->insertGetId([
+            'user_id' => $borrowerId, 'book_code_no' => $legacyBookCode, 'book_id' => $book->id,
+            'library_card_no' => $cardNo, 'issue_date' => today()->toDateString(),
+            'due_date' => $dueDate, 'return_date' => null, 'issued_by' => $actorId,
+            'status' => 'pending', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $updated = DB::table('books')->where('id', $book->id)->where('availability', '>', 0)->decrement('availability');
+        abort_unless($updated === 1, 409, 'The last available copy was issued by another transaction. Retry the issue.');
+        $this->event((int) $institution->id, (int) $book->id, $borrowerId, $actorId, 'issued', [
+            'lending_id' => $loanId, 'library_card_no' => $cardNo, 'due_date' => $dueDate, 'reservation_id' => $reservationId,
+        ]);
+
+        return (int) $loanId;
+    }
+
+    private function notifyUser(int $userId, string $title, string $message, string $url): void
+    {
+        if (!DB::table('users')->where('id', $userId)->exists()) return;
+        DB::table('notifications')->insert([
+            'id' => (string) Str::uuid(),
+            'type' => \\App\\Notifications\\NewMessageNotification::class,
+            'notifiable_type' => \\App\\Models\\User::class,
+            'notifiable_id' => $userId,
+            'data' => json_encode(['data' => ['title' => $title, 'message' => $message, 'url' => $url]], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
+            'read_at' => null, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+    }
+
+    private function event(int $institutionId, int $bookId, ?int $borrowerId, ?int $actorId, string $type, array $metadata = []): void
+    {
+        DB::table('tagore_library_circulation_events')->insert([
+            'institution_id' => $institutionId, 'book_id' => $bookId, 'borrower_id' => $borrowerId,
+            'actor_user_id' => $actorId, 'lending_id' => $metadata['lending_id'] ?? null,
+            'reservation_id' => $metadata['reservation_id'] ?? null,
+            'event_type' => $type, 'metadata_json' => json_encode($metadata, JSON_THROW_ON_ERROR),
+            'created_at' => now(),
+        ]);
+    }
+
+    private function visibleBorrowerIds(Request $request, $roles): array
+    {
+        $userId = (int) $request->user()->id;
+        if ($roles->contains('PARENT')) {
+            return DB::table('tagore_parent_students')->where('parent_user_id', $userId)->where('status', 'active')
+                ->pluck('student_id')->map(fn ($id) => (int) $id)->push($userId)->unique()->values()->all();
+        }
+
+        return [$userId];
+    }
+
+    private function authorizeStaff($roles): void
+    {
+        abort_unless($roles->intersect(self::STAFF)->isNotEmpty(), 403);
+    }
+
+    private function scope(Request $request): array
+    {
+        $userId = (int) $request->user()->id;
+        $roles = DB::table('tagore_user_roles as ur')->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+            ->where('ur.user_id', $userId)->where('ur.status', 'active')->where('r.status', 'active')
+            ->where(fn ($q) => $q->whereNull('ur.start_date')->orWhereDate('ur.start_date', '<=', today()))
+            ->where(fn ($q) => $q->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', today()))
+            ->pluck('r.code')->unique()->values();
+
+        $globalOwner = DB::table('tagore_user_roles as ur')->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+            ->where('ur.user_id', $userId)->whereNull('ur.institution_id')->where('ur.status', 'active')
+            ->where('r.status', 'active')->where('r.code', 'OWNER')
+            ->where(fn ($q) => $q->whereNull('ur.start_date')->orWhereDate('ur.start_date', '<=', today()))
+            ->where(fn ($q) => $q->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', today()))->exists();
+        $globalAccounts = DB::table('tagore_user_roles as ur')->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+            ->where('ur.user_id', $userId)->whereNull('ur.institution_id')->where('ur.status', 'active')
+            ->where('r.status', 'active')->where('r.code', 'ACCOUNTS')
+            ->where(fn ($q) => $q->whereNull('ur.start_date')->orWhereDate('ur.start_date', '<=', today()))
+            ->where(fn ($q) => $q->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', today()))->exists();
+        if ($globalOwner || $globalAccounts) {
+            $ids = DB::table('tagore_institutions')->where('status', 'active')->whereNull('deleted_at')->pluck('id')->map(fn ($id) => (int) $id)->all();
+            return [$roles, $ids];
+        }
+
+        $ids = DB::table('tagore_user_roles as ur')->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+            ->where('ur.user_id', $userId)->where('ur.status', 'active')->where('r.status', 'active')
+            ->whereNotNull('ur.institution_id')
+            ->where(fn ($q) => $q->whereNull('ur.start_date')->orWhereDate('ur.start_date', '<=', today()))
+            ->where(fn ($q) => $q->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', today()))
+            ->pluck('ur.institution_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
+
+        if ($roles->intersect(['STUDENT', 'PARENT'])->isNotEmpty()) {
+            $schoolIds = DB::table('users')->where('id', $userId)->pluck('school_id')->filter();
+            if ($roles->contains('PARENT')) {
+                $childSchoolIds = DB::table('tagore_parent_students as ps')->join('users as u', 'u.id', '=', 'ps.student_id')
+                    ->where('ps.parent_user_id', $userId)->where('ps.status', 'active')->pluck('u.school_id');
+                $schoolIds = $schoolIds->merge($childSchoolIds);
+            }
+            $mapped = DB::table('tagore_institutions')->whereIn('school_id', $schoolIds)->where('status', 'active')
+                ->whereNull('deleted_at')->pluck('id')->map(fn ($id) => (int) $id)->all();
+            $ids = array_values(array_unique(array_merge($ids, $mapped)));
+        }
+
+        return [$roles, $ids];
+    }
+}
