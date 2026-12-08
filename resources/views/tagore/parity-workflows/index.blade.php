@@ -8,7 +8,7 @@
 <header class="tg-topbar"><a class="tg-brand" href="{{ route('tagore.dashboard') }}" style="text-decoration:none"><img class="tg-logo" src="{{ asset('uploads/tgi-logo.webp') }}" alt="Tagore Group"><div><strong>Tagore ERP</strong><span>Integrated workflows</span></div></a><a class="tg-btn" href="{{ route('tagore.dashboard') }}">ERP Home</a></header>
 @if(session('success'))<div class="tg-alert success">{{ session('success') }}</div>@endif
 @if($errors->any())<div class="tg-alert danger"><strong>Action not completed:</strong> {{ $errors->first() }}</div>@endif
-<section class="tg-hero"><span class="tg-eyebrow">Operational completion pack</span><h1>Finance & institutional workflows</h1><p>Double-entry accounting, fixed assets, mess inventory, timetable substitutions and library circulation controls.</p></section>
+<section class="tg-hero"><span class="tg-eyebrow">Operational completion pack</span><h1>Finance & institutional workflows</h1><p>Double-entry accounting, fixed assets, mess inventory, timetable substitutions and library circulation controls.</p><a class="tg-btn primary" href="{{ route('tagore.parity-workflows.finance.statements') }}">Open financial statements</a></section>
 
 @if($roles->intersect(['OWNER','ACCOUNTS'])->isNotEmpty())
 <section class="pw-grid">
