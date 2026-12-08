@@ -195,4 +195,25 @@ class PayrollService
             DB::table('tagore_payroll_items')->where('payroll_run_id', $runId)->update(['status' => 'paid', 'paid_at' => now(), 'updated_at' => now()]);
         }, 3);
     }
+    public function close(int $runId, int $userId): void
+    {
+        DB::transaction(function () use ($runId, $userId) {
+            $run = DB::table('tagore_payroll_runs')->where('id', $runId)->lockForUpdate()->first();
+            if (!$run || $run->status !== 'paid') {
+                throw ValidationException::withMessages(['payroll' => 'Only fully paid payroll runs can be closed.']);
+            }
+            abort_if((int) $run->generated_by === $userId, 403, 'The payroll preparer cannot close their own payroll run.');
+            abort_if((int) ($run->approved_by ?? 0) === $userId, 403, 'The payroll approver cannot close the same payroll run.');
+            $items = DB::table('tagore_payroll_items')->where('payroll_run_id', $runId)->count();
+            $paid = DB::table('tagore_payroll_items')->where('payroll_run_id', $runId)->where('status', 'paid')->count();
+            abort_unless($items > 0 && $items === $paid, 422, 'Every payslip must be paid before payroll can be closed.');
+            DB::table('tagore_payroll_runs')->where('id', $runId)->update([
+                'status' => 'closed',
+                'closed_by' => $userId,
+                'closed_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }, 3);
+    }
+
 }
