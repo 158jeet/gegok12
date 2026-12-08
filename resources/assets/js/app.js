@@ -46,6 +46,7 @@ app.component = (name, component) => {
 
 
 app.component('example-component', () => import('./components/ExampleComponent.vue').then(m => m.default));
+app.component('qrcode-vue', () => import('qrcode.vue').then(m => m.default));
 
 //demo
 app.component('demo-tab', () => import('./components/demo/Tab.vue').then(m => m.default));
