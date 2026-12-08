@@ -41,6 +41,7 @@
   @endif
   @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR'])->isNotEmpty())
     <a class="tg-side-link" href="{{ route('tagore.students.lifecycle.index') }}"><span class="tg-side-icon">⇧</span>Student lifecycle &amp; promotion</a>
+    <a class="tg-side-link" href="{{ route('tagore.attendance.corrections.index') }}"><span class="tg-side-icon">✓</span>Attendance corrections</a>
     <a class="tg-side-link" href="{{ route('tagore.tasks.index') }}"><span class="tg-side-icon">✓</span>Work management</a>
     <a class="tg-side-link" href="{{ route('tagore.staff.leave') }}"><span class="tg-side-icon">◷</span>People & leave</a>
   @endif

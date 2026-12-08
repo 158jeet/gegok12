@@ -19,6 +19,7 @@ use App\Http\Controllers\Tagore\ParentDashboardController;
 use App\Http\Controllers\Tagore\StudentParentMigrationController;
 use App\Http\Controllers\Tagore\StudentLifecycleController;
 use App\Http\Controllers\Tagore\StudentLifecycleActionController;
+use App\Http\Controllers\Tagore\AttendanceCorrectionController;
 use App\Http\Controllers\Tagore\TaskController;
 use App\Http\Controllers\Tagore\PayrollController;
 use App\Http\Controllers\Tagore\InventoryController;
@@ -57,6 +58,9 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::get('/students/lifecycle', [StudentLifecycleActionController::class, 'index'])->name('tagore.students.lifecycle.index');
     Route::post('/students/lifecycle/actions', [StudentLifecycleActionController::class, 'store'])->name('tagore.students.lifecycle.store');
     Route::post('/students/lifecycle/actions/{actionId}/undo', [StudentLifecycleActionController::class, 'undo'])->whereNumber('actionId')->name('tagore.students.lifecycle.undo');
+    Route::get('/attendance/corrections', [AttendanceCorrectionController::class, 'index'])->name('tagore.attendance.corrections.index');
+    Route::post('/attendance/corrections', [AttendanceCorrectionController::class, 'store'])->name('tagore.attendance.corrections.store');
+    Route::patch('/attendance/corrections/{correctionId}', [AttendanceCorrectionController::class, 'decide'])->whereNumber('correctionId')->name('tagore.attendance.corrections.decide');
     Route::get('/system/performance', [PerformanceController::class, 'index'])->name('tagore.performance');
     Route::get('/dashboard/department/{departmentId}', [DashboardController::class, 'departmentProfile'])->whereNumber('departmentId')->name('tagore.department.profile');
     Route::get('/parent', [ParentDashboardController::class, 'index'])->name('tagore.parent.dashboard');
