@@ -96,6 +96,11 @@ class TagoreStaffAttendanceProcessingTest extends TestCase
         $institution = DB::table('tagore_institutions')->where('school_id', $owner->school_id)
             ->where('status', 'active')->whereNull('deleted_at')->firstOrFail();
         $employee = User::factory()->create(['school_id' => $institution->school_id, 'usergroup_id' => 5]);
+        $hrRoleId = (int) DB::table('tagore_roles')->where('code', 'HR')->value('id');
+        DB::table('tagore_user_roles')->insert([
+            'user_id' => $employee->id, 'role_id' => $hrRoleId, 'institution_id' => $institution->id,
+            'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
+        ]);
         $date = today()->toDateString();
         $this->punch($owner, $institution, $employee, $date.' 17:00:00', 'out');
 
