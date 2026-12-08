@@ -106,7 +106,16 @@ class TagoreCampusExperienceTest extends TestCase
             'parent_user_id' => $parent->id, 'student_id' => $student->id, 'status' => 'booked',
         ]);
 
+        $bookingId = (int) DB::table('tagore_parent_teacher_meeting_bookings')
+            ->where('meeting_id', $meeting->id)->where('student_id', $student->id)->value('id');
+        $this->actingAs($parent)->patch(route('tagore.meetings.cancel', $bookingId))->assertRedirect();
         $this->actingAs($parent)->post(route('tagore.meetings.book', $slots[1]->id), [
+            'student_id' => $student->id,
+        ])->assertRedirect()->assertSessionHas('success');
+        $this->assertDatabaseHas('tagore_parent_teacher_meeting_bookings', [
+            'id' => $bookingId, 'slot_id' => $slots[1]->id, 'status' => 'booked',
+        ]);
+        $this->actingAs($parent)->post(route('tagore.meetings.book', $slots[2]->id), [
             'student_id' => $student->id,
         ])->assertStatus(409);
     }
