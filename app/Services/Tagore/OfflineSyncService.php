@@ -348,7 +348,7 @@ class OfflineSyncService
 
         $attendance->fill([
             'status' => (int) $payload['status'],
-            'reason_id' => $payload['reason_id'] ?? 0,
+            'reason_id' => $payload['reason_id'] ?? null,
             'remarks' => $payload['remarks'] ?? null,
             'recorded_by' => $user->id,
         ]);
