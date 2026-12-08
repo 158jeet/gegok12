@@ -609,6 +609,19 @@
     @endif
   </section>
   @endif
+<section class="tg-section" aria-label="Additional campus workflows">
+  <div class="tg-module-grid">
+    @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER','PARENT'])->isNotEmpty())
+    <a class="tg-module" href="{{ route('tagore.meetings.index') }}"><b>Parent–teacher meetings</b><span>Schedule conferences, book family slots and record meeting outcomes</span></a>
+    @endif
+    @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER','ACCOUNTS','PARENT','STUDENT'])->isNotEmpty())
+    <a class="tg-module" href="{{ route('tagore.knowledge.index') }}"><b>Knowledge assistant</b><span>Search approved institution guidance with role-filtered citations</span></a>
+    @endif
+    @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER','PARENT','STUDENT'])->isNotEmpty())
+    <a class="tg-module" href="{{ route('tagore.attendance.qr.index') }}"><b>Attendance pass & scanner</b><span>Issue a single-use pass and verify attendance at the school desk</span></a>
+    @endif
+  </div>
+</section>
 </main>
 </div>
 <nav class="tg-mobile-nav">
