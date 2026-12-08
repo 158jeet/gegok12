@@ -1,10 +1,10 @@
 <?php
 
-namespace App\\Console\\Commands;
+namespace App\Console\Commands;
 
-use Carbon\\Carbon;
-use Illuminate\\Console\\Command;
-use Illuminate\\Support\\Facades\\DB;
+use Carbon\Carbon;
+use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 
 class VerifyTagoreOperationalAudits extends Command
 {
