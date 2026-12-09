@@ -45,7 +45,14 @@
 <div class="di-wide"><button class="tg-btn primary" type="submit">Process reconciled punches</button></div></form>
 @endif
 <div class="di-scroll"><table class="di-table"><thead><tr><th>Institution</th><th>Employee</th><th>Date</th><th>Check-in</th><th>Check-out</th><th>Work minutes</th><th>Status / approval</th></tr></thead><tbody>
-@if($employeeAttendance->isNotEmpty())@foreach($employeeAttendance as $a)<tr><td>{{ $a->institution_name }}</td><td>{{ $a->employee_name }}</td><td>{{ $a->attendance_date }}</td><td>{{ $a->check_in_at ?: '—' }}</td><td>{{ $a->check_out_at ?: '—' }}</td><td>{{ $a->work_minutes }}</td><td>{{ strtoupper($a->status) }} @if($a->approved_at)<br>Approved {{ $a->approved_at }}@elseif($roles->intersect(['OWNER','HR'])->isNotEmpty())<form method="POST" action="{{ route('tagore.device-integrations.attendance.approve',$a->id) }}">@csrf @method('PATCH')<select name="decision"><option value="present">Present</option><option value="half_day">Half day</option><option value="absent">Absent</option><option value="leave">Leave</option></select><input name="remarks" maxlength="1000" placeholder="HR approval note"><button class="tg-btn">Approve for payroll</button></form>@else<br>Awaiting HR approval@endif</td></tr>@endforeach @else<tr><td colspan="7">No staff attendance has been processed yet.</td></tr>@endif
+<?php if ($employeeAttendance->isNotEmpty()): foreach ($employeeAttendance as $a): ?>
+<tr><td>{{ $a->institution_name }}</td><td>{{ $a->employee_name }}</td><td>{{ $a->attendance_date }}</td><td>{{ $a->check_in_at ?: '—' }}</td><td>{{ $a->check_out_at ?: '—' }}</td><td>{{ $a->work_minutes }}</td><td>{{ strtoupper($a->status) }}
+<?php if ($a->approved_at): ?><br>Approved {{ $a->approved_at }}<?php elseif ($roles->intersect(['OWNER','HR'])->isNotEmpty()): ?>
+<form method="POST" action="{{ route('tagore.device-integrations.attendance.approve',$a->id) }}">@csrf @method('PATCH')<select name="decision"><option value="present">Present</option><option value="half_day">Half day</option><option value="absent">Absent</option><option value="leave">Leave</option></select><input name="remarks" maxlength="1000" placeholder="HR approval note"><button class="tg-btn">Approve for payroll</button></form>
+<?php else: ?><br>Awaiting HR approval<?php endif; ?></td></tr>
+<?php endforeach; else: ?>
+<tr><td colspan="7">No staff attendance has been processed yet.</td></tr>
+<?php endif; ?>
 </tbody></table></div>
 </section>
 
