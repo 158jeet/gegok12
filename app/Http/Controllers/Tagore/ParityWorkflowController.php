@@ -167,6 +167,28 @@ class ParityWorkflowController extends Controller
         $cashOpening = round((float) $cashRows->sum('opening_balance_at_start'), 2);
         $cashMovement = round((float) $cashRows->sum('period_movement'), 2);
         $cashClosing = round((float) $cashRows->sum('closing_balance'), 2);
+        $cashAccountIds = $cashRows->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $cashFlowMovements = DB::table('tagore_finance_journal_lines as l')
+            ->join('tagore_finance_journals as j', 'j.id', '=', 'l.journal_id')
+            ->join('tagore_finance_accounts as a', 'a.id', '=', 'l.account_id')
+            ->where('j.institution_id', $institutionId)->where('j.status', 'posted')
+            ->whereDate('j.entry_date', '>=', $from)->whereDate('j.entry_date', '<=', $to)
+            ->whereExists(function ($query) use ($cashAccountIds) {
+                $query->selectRaw('1')->from('tagore_finance_journal_lines as cash_line')
+                    ->whereColumn('cash_line.journal_id', 'j.id')->whereIn('cash_line.account_id', $cashAccountIds);
+            })
+            ->whereNotIn('l.account_id', $cashAccountIds)
+            ->groupBy('a.cash_flow_activity')
+            ->selectRaw("COALESCE(a.cash_flow_activity, 'unclassified') as activity, COALESCE(SUM(l.credit - l.debit), 0) as amount")
+            ->get()->keyBy('activity');
+        $cashFlowRows = collect(['operating', 'investing', 'financing', 'unclassified'])->mapWithKeys(fn ($activity) => [
+            $activity => round((float) ($cashFlowMovements->get($activity)->amount ?? 0), 2),
+        ]);
+        $cashFlowTotal = round((float) $cashFlowRows->sum(), 2);
+        $cashFlowUnclassified = (float) $cashFlowRows->get('unclassified', 0);
+        $cashFlowDifference = round($cashMovement - $cashFlowTotal, 2);
+        $cashFlowComplete = $cashAccountIds !== [] && abs($cashFlowUnclassified) < 0.01 && abs($cashFlowDifference) < 0.01;
+        $cashFlowAccounts = $accounts->filter(fn ($account) => !in_array((int) $account->id, $cashAccountIds, true))->values();
 
         $institutions = DB::table('tagore_institutions')->whereIn('id', $ids)
             ->where('status', 'active')->whereNull('deleted_at')->orderBy('display_name')
@@ -177,7 +199,8 @@ class ParityWorkflowController extends Controller
             'assetRows', 'liabilityRows', 'equityRows', 'incomeTotal', 'expenseTotal',
             'netSurplus', 'assetTotal', 'liabilityTotal', 'equityTotal', 'equityIncludingSurplus',
             'balanceDifference', 'trialDebit', 'trialCredit', 'cashRows', 'cashOpening',
-            'cashMovement', 'cashClosing'
+            'cashMovement', 'cashClosing', 'cashFlowRows', 'cashFlowTotal', 'cashFlowUnclassified',
+            'cashFlowDifference', 'cashFlowComplete', 'cashFlowAccounts'
         ));
     }
 
@@ -397,7 +420,7 @@ class ParityWorkflowController extends Controller
     public function storeFinanceAccount(Request $request)
     {
         [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','ACCOUNTS']);
-        $d=$request->validate(['institution_id'=>'required|integer','code'=>'required|string|max:32','name'=>'required|string|max:160','account_type'=>'required|in:asset,liability,equity,income,expense','normal_balance'=>'required|in:debit,credit','parent_id'=>'nullable|integer','opening_balance'=>'required|numeric|min:0']);
+        $d=$request->validate(['institution_id'=>'required|integer','code'=>'required|string|max:32','name'=>'required|string|max:160','account_type'=>'required|in:asset,liability,equity,income,expense','normal_balance'=>'required|in:debit,credit','cash_flow_activity'=>'nullable|in:operating,investing,financing','parent_id'=>'nullable|integer','opening_balance'=>'required|numeric|min:0']);
         abort_unless(in_array((int)$d['institution_id'],$ids,true),403);
         $d['code']=strtoupper(trim($d['code']));
         $expectedNormalBalance=in_array($d['account_type'],['asset','expense'],true)?'debit':'credit';
@@ -406,6 +429,39 @@ class ParityWorkflowController extends Controller
         if(!empty($d['parent_id'])) abort_unless(DB::table('tagore_finance_accounts')->where('id',$d['parent_id'])->where('institution_id',$d['institution_id'])->exists(),422,'Parent account is outside this institution.');
         DB::table('tagore_finance_accounts')->insert($d+['status'=>'active','created_at'=>now(),'updated_at'=>now()]);
         return back()->with('success','Ledger account created.');
+    }
+
+    public function updateCashFlowActivity(Request $request, int $accountId)
+    {
+        [$roles, $ids] = $this->scope($request);
+        $this->allow($roles, ['OWNER', 'ACCOUNTS']);
+        $data = $request->validate(['cash_flow_activity' => ['nullable', 'in:operating,investing,financing']]);
+        $account = DB::table('tagore_finance_accounts')->where('id', $accountId)
+            ->whereIn('institution_id', $ids)->first();
+        abort_unless($account, 404);
+        $previous = $account->cash_flow_activity ?? null;
+        $next = $data['cash_flow_activity'] ?? null;
+        if ($previous === $next) return back()->with('success', 'Cash-flow classification is unchanged.');
+
+        DB::transaction(function () use ($request, $account, $previous, $next) {
+            DB::table('tagore_finance_accounts')->where('id', $account->id)->update([
+                'cash_flow_activity' => $next,
+                'cash_flow_activity_updated_by' => $request->user()->id,
+                'cash_flow_activity_updated_at' => now(),
+                'updated_at' => now(),
+            ]);
+            DB::table('tagore_finance_account_classification_events')->insert([
+                'institution_id' => $account->institution_id,
+                'account_id' => $account->id,
+                'previous_activity' => $previous,
+                'new_activity' => $next,
+                'changed_by' => $request->user()->id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        });
+
+        return back()->with('success', 'Cash-flow classification updated and audit-recorded.');
     }
 
     public function configureAssetDepreciation(Request $request)

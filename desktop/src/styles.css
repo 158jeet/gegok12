@@ -1,1 +1,17 @@
 :root{font-family:Segoe UI,Arial,sans-serif;color:#18212f;background:#f3f6fa}*{box-sizing:border-box}body{margin:0}.shell{max-width:1180px;margin:auto;padding:20px}header{display:flex;justify-content:space-between;background:#111827;color:white;padding:16px 20px;border-radius:14px;margin-bottom:18px}header strong{font-size:20px}.card{background:#fff;padding:28px;border-radius:14px;box-shadow:0 8px 30px #0001;max-width:520px;margin:50px auto}label{display:block;margin:14px 0;font-weight:600}input{width:100%;padding:11px;margin-top:6px;border:1px solid #d6dbe3;border-radius:8px}button{border:0;border-radius:8px;padding:10px 15px;background:#1f6feb;color:#fff;cursor:pointer}.toolbar{display:flex;gap:10px;align-items:center;background:#fff;padding:12px;border-radius:12px;margin-bottom:15px}.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}.student{background:#fff;border-radius:12px;padding:15px}.actions{display:flex;gap:7px;margin-top:12px}.actions button{flex:1}.present{background:#198754}.absent{background:#c92a2a}#loginError{color:#c92a2a}
+.conflict-panel{max-width:none;margin:16px 0;padding:20px}
+.conflict-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.conflict-heading h2{margin:0;font-size:20px}
+.conflict-count{font-size:13px;font-weight:700;color:#8a3b12;background:#fff1e6;padding:6px 10px;border-radius:999px}
+.conflict{border:1px solid #e1e6ee;border-radius:12px;padding:16px;margin:14px 0;background:#fbfcfe}
+.conflict h3{margin:0 0 5px;font-size:16px}
+.conflict p{font-size:13px;color:#596579;overflow-wrap:anywhere}
+.comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.comparison>div{min-width:0}
+.comparison pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:220px;overflow:auto;background:#f0f3f8;border-radius:8px;padding:10px;font-size:12px}
+.keep-server{background:#4b5563}
+.use-client{background:#0b6bcb}
+.conflict-error{color:#b42318;font-weight:600}
+@media(max-width:700px){.comparison{grid-template-columns:1fr}.conflict-panel{padding:14px}.conflict-heading{align-items:flex-start;flex-direction:column}}
+
+.session-picker{display:flex;align-items:center;gap:8px;margin:0;font-size:13px}.session-picker select{padding:8px;border:1px solid #d6dbe3;border-radius:8px;background:#fff}

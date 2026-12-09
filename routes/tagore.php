@@ -244,6 +244,7 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::get('/transport', [TransportController::class, 'index'])->name('tagore.transport.index');
     Route::get('/parity-workflows', [ParityWorkflowController::class, 'index'])->name('tagore.parity-workflows.index');
     Route::post('/parity-workflows/finance/accounts', [ParityWorkflowController::class, 'storeFinanceAccount'])->name('tagore.parity-workflows.finance.accounts.store');
+    Route::patch('/parity-workflows/finance/accounts/{accountId}/cash-flow-activity', [ParityWorkflowController::class, 'updateCashFlowActivity'])->whereNumber('accountId')->name('tagore.parity-workflows.finance.accounts.cash-flow-activity');
     Route::post('/parity-workflows/finance/journals', [ParityWorkflowController::class, 'storeJournal'])->name('tagore.parity-workflows.finance.journals.store');
     Route::post('/parity-workflows/finance/bank-lines', [ParityWorkflowController::class, 'storeBankLine'])->name('tagore.parity-workflows.finance.bank-lines.store');
     Route::patch('/parity-workflows/finance/bank-lines/{bankLineId}/match', [ParityWorkflowController::class, 'matchBankLine'])->whereNumber('bankLineId')->name('tagore.parity-workflows.finance.bank-lines.match');
@@ -377,6 +378,9 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::post('/security/visitor/{id}/checkout', [SecurityController::class, 'checkOut'])->whereNumber('id')->name('tagore.security.visitor.checkout');
     Route::post('/security/gatepass', [SecurityController::class, 'gatepass'])->name('tagore.security.gatepass');
     Route::patch('/security/gatepass/{id}/decide', [SecurityController::class, 'decidePass'])->whereNumber('id')->name('tagore.security.gatepass.decide');
+    Route::post('/security/incidents', [SecurityController::class, 'storeIncident'])->name('tagore.security.incidents.store');
+    Route::patch('/security/incidents/{incidentId}/status', [SecurityController::class, 'updateIncidentStatus'])->whereNumber('incidentId')->name('tagore.security.incidents.status');
+    Route::get('/security/incidents/{incidentId}/evidence/{evidenceId}', [SecurityController::class, 'downloadIncidentEvidence'])->whereNumber('incidentId')->whereNumber('evidenceId')->name('tagore.security.incidents.evidence');
     Route::post('/reports', [ReportController::class, 'save'])->name('tagore.reports.save');
     Route::get('/reports/{id}/export', [ReportController::class, 'export'])->whereNumber('id')->name('tagore.reports.export');
     Route::post('/communication/audience-preview', [CommunicationController::class, 'previewAudience'])->name('tagore.communication.audience.preview');

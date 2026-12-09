@@ -86,6 +86,25 @@ class TagoreFinancialStatementsTest extends TestCase
             'institution_id' => $institution->id,
             'from' => today()->toDateString(),
             'to' => today()->toDateString(),
+        ]))->assertOk()
+            ->assertViewHas('cashFlowComplete', false)
+            ->assertViewHas('cashFlowUnclassified', 1000.0);
+
+        $this->actingAs($owner)->patch(route('tagore.parity-workflows.finance.accounts.cash-flow-activity', $incomeId), [
+            'cash_flow_activity' => 'operating',
+        ])->assertRedirect();
+        $this->assertDatabaseHas('tagore_finance_accounts', [
+            'id' => $incomeId, 'cash_flow_activity' => 'operating', 'cash_flow_activity_updated_by' => $owner->id,
+        ]);
+        $this->assertDatabaseHas('tagore_finance_account_classification_events', [
+            'institution_id' => $institution->id, 'account_id' => $incomeId,
+            'previous_activity' => null, 'new_activity' => 'operating', 'changed_by' => $owner->id,
+        ]);
+
+        $this->actingAs($owner)->get(route('tagore.parity-workflows.finance.statements', [
+            'institution_id' => $institution->id,
+            'from' => today()->toDateString(),
+            'to' => today()->toDateString(),
         ]))->assertOk()->assertSee('Income & expenditure statement', false)->assertSee('Balance sheet')
             ->assertViewHas('incomeTotal', 1000.0)
             ->assertViewHas('expenseTotal', 0.0)
@@ -95,6 +114,10 @@ class TagoreFinancialStatementsTest extends TestCase
             ->assertViewHas('balanceDifference', 0.0)
             ->assertViewHas('trialDebit', 1000.0)
             ->assertViewHas('trialCredit', 1000.0)
-            ->assertViewHas('cashClosing', 1000.0);
+            ->assertViewHas('cashClosing', 1000.0)
+            ->assertViewHas('cashFlowComplete', true)
+            ->assertViewHas('cashFlowDifference', 0.0)
+            ->assertViewHas('cashFlowRows', fn ($rows) => $rows['operating'] === 1000.0 && $rows['unclassified'] === 0.0)
+            ->assertSee('Cash flow statement', false);
     }
 }
