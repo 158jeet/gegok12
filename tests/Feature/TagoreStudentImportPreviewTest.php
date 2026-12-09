@@ -127,8 +127,8 @@ class TagoreStudentImportPreviewTest extends TestCase
 
         $admissionOne = 'IMP'.strtoupper(Str::random(9));
         $admissionTwo = 'IMP'.strtoupper(Str::random(9));
-        $emailOne = 'student-one-'.Str::random(8).'@tagore-demo.local';
-        $emailTwo = 'student-two-'.Str::random(8).'@tagore-demo.local';
+        $emailOne = strtolower('student-one-'.Str::random(8).'@tagore-demo.local');
+        $emailTwo = strtolower('student-two-'.Str::random(8).'@tagore-demo.local');
         $mobileOne = '9'.random_int(100000000, 999999999);
         $mobileTwo = '9'.random_int(100000000, 999999999);
         $parentMobileOne = '8'.random_int(100000000, 999999999);
