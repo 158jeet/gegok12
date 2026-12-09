@@ -8,6 +8,7 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Requests\ImportMemberRequest;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use App\Http\Controllers\Controller;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Exports\StudentFormatExport;
@@ -47,7 +48,9 @@ class ImportMemberController extends Controller
      */
     public function index()
     {
-        //
+        if ($this->usesTagoreStudentImportCentre()) {
+            return redirect()->route('tagore.student-import.index')->with('info', 'Use the staged Tagore import centre for row validation and atomic approval.');
+        }
         return view('admin/member/import/import');
     }
 
@@ -65,7 +68,9 @@ class ImportMemberController extends Controller
      */
     public function importUsers(ImportMemberRequest $request)
     {
-        // 
+        if ($this->usesTagoreStudentImportCentre()) {
+            return redirect()->route('tagore.student-import.index')->with('info', 'Tagore student imports must use the preview-and-approve workflow.');
+        }
         try
         {
             Excel::import(new UsersImport, $request->file('import_file'));
@@ -123,7 +128,10 @@ class ImportMemberController extends Controller
      * @return void
      */
     public function downloadFormat(Request $request)
-    {      
+    {
+        if ($this->usesTagoreStudentImportCentre()) {
+            return redirect()->route('tagore.student-import.index');
+        }
         $classes = Standard::orderBy('name')
                 ->pluck('name')
                 ->toArray();
@@ -142,5 +150,15 @@ class ImportMemberController extends Controller
         //     LOGNAME_DOWNLOAD_SAMPLE_FORMAT,
         //     $message
         // );
+    }
+
+    private function usesTagoreStudentImportCentre(): bool
+    {
+        $userId = Auth::id();
+        if (!$userId) return false;
+        return DB::table('tagore_user_roles as ur')
+            ->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+            ->where('ur.user_id', $userId)->where('ur.status', 'active')
+            ->whereIn('r.code', ['OWNER', 'PRINCIPAL'])->exists();
     }
 }

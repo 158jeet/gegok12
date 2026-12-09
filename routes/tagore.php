@@ -18,6 +18,7 @@ use App\Http\Controllers\Tagore\FamilyOnlinePaymentController;
 use App\Http\Controllers\Tagore\ParentDashboardController;
 use App\Http\Controllers\Tagore\StudentParentMigrationController;
 use App\Http\Controllers\Tagore\StudentLifecycleController;
+use App\Http\Controllers\Tagore\StudentImportController;
 use App\Http\Controllers\Tagore\StudentLifecycleActionController;
 use App\Http\Controllers\Tagore\AttendanceCorrectionController;
 use App\Http\Controllers\Tagore\AttendanceQrController;
@@ -147,6 +148,10 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::post('/admin/academic-structure/section', [AcademicStructureController::class, 'storeSection'])->name('tagore.academic.section');
     Route::get('/admin/student-parent-migration', [StudentParentMigrationController::class, 'index'])->name('tagore.migration.student-parent');
     Route::post('/admin/student-parent-migration/sync', [StudentParentMigrationController::class, 'sync'])->name('tagore.migration.student-parent.sync');
+    Route::get('/students/import', [StudentImportController::class, 'index'])->name('tagore.student-import.index');
+    Route::post('/students/import/preview', [StudentImportController::class, 'preview'])->name('tagore.student-import.preview');
+    Route::get('/students/import/{batchId}', [StudentImportController::class, 'show'])->whereNumber('batchId')->name('tagore.student-import.show');
+    Route::post('/students/import/{batchId}/apply', [StudentImportController::class, 'apply'])->whereNumber('batchId')->name('tagore.student-import.apply');
     Route::get('/fieldwork/studio', [FieldworkFormController::class, 'studio'])->name('tagore.fieldwork.studio');
     Route::get('/fieldwork/my-campaigns', [FieldworkFormController::class, 'myCampaigns'])->name('tagore.fieldwork.campaigns.mine');
     Route::get('/fieldwork/forms', [FieldworkFormController::class, 'index'])->name('tagore.fieldwork.forms.index');

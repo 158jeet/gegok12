@@ -223,8 +223,15 @@ class SecurityController extends Controller
         $incident=DB::table('tagore_security_incidents')->where('id',$incidentId)->whereIn('institution_id',$ids)->first();
         abort_unless($incident,404);
         $evidence=DB::table('tagore_security_incident_evidence')->where('id',$evidenceId)->where('incident_id',$incidentId)->first();
-        abort_unless($evidence && Storage::disk('local')->exists($evidence->storage_path),404);
-        return Storage::disk('local')->download($evidence->storage_path,$evidence->original_name,[
+        $disk=Storage::disk('local');
+        abort_unless($evidence && $disk->exists($evidence->storage_path),404);
+        $currentHash=hash_file('sha256',$disk->path($evidence->storage_path));
+        if(!is_string($currentHash) || !hash_equals((string)$evidence->sha256,$currentHash)) {
+            $this->event($request,(int)$incident->institution_id,'SECURITY_INCIDENT_EVIDENCE_INTEGRITY_FAILURE',
+                'tagore_security_incident_evidence',(int)$evidence->id,['expected_sha256'=>$evidence->sha256]);
+            abort(409,'Evidence integrity verification failed. The stored file must not be relied on.');
+        }
+        return $disk->download($evidence->storage_path,$evidence->original_name,[
             'Content-Type'=>$evidence->mime_type,'X-Content-Type-Options'=>'nosniff',
         ]);
     }

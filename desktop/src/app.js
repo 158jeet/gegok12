@@ -133,6 +133,8 @@ async function queue(student, status) {
     setStatus('Reconnect once to establish the server version before recording offline attendance.');
     return;
   }
+  const now = new Date();
+  const localDate = [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-');
   const change = {
     client_change_id: crypto.randomUUID(),
     entity: 'attendance',
@@ -142,7 +144,7 @@ async function queue(student, status) {
     payload: {
       student_id: student.id,
       standard_link_id: student.standardLink_id,
-      date: new Date().toISOString().slice(0, 10),
+      date: localDate,
       session: state.session,
       status,
       remarks: null

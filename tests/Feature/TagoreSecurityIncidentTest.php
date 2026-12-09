@@ -91,6 +91,15 @@ class TagoreSecurityIncidentTest extends TestCase
             'status' => 'investigating',
         ])->assertRedirect();
 
+        Storage::disk('local')->put($path, 'tampered evidence');
+        $this->actingAs($owner)->get(route('tagore.security.incidents.evidence', [$incidentId, $evidenceId]))
+            ->assertStatus(409);
+        $this->assertDatabaseHas('tagore_security_events', [
+            'institution_id' => $institution->id,
+            'event_type' => 'SECURITY_INCIDENT_EVIDENCE_INTEGRITY_FAILURE',
+            'subject_id' => $evidenceId,
+        ]);
+
         $this->assertDatabaseHas('tagore_security_incidents', ['id' => $incidentId, 'status' => 'investigating', 'reviewed_by' => $owner->id]);
         $this->assertDatabaseHas('tagore_security_events', [
             'institution_id' => $institution->id,
