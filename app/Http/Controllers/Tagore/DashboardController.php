@@ -20,6 +20,7 @@ class DashboardController extends Controller
         }
         $analyticsStart = now()->subDays($analyticsDays - 1)->startOfDay();
         $roles = $this->roles($userId);
+        $driverRecord = DB::table('tagore_transport_drivers as d')->join('tagore_institutions as i', 'i.id', '=', 'd.institution_id')->where('d.user_id', $userId)->where('d.status', 'active')->where('i.status', 'active')->whereNull('i.deleted_at')->exists();
         $isParent = $roles->contains('PARENT');
         $children = $this->childrenForUser($userId, $isParent);
         $institutions = DB::table('tagore_institutions as i')->join('schools as s', 's.id', '=', 'i.school_id')->where('i.status', 'active');
@@ -457,7 +458,7 @@ class DashboardController extends Controller
             $stats['open_tasks'] = 0;
             $stats['overdue_tasks'] = 0;
         }
-        return view('tagore.dashboard', compact('roles', 'children', 'stats', 'erp', 'institutions', 'managerCommand', 'analyticsDays', 'ownerConsole'));
+        return view('tagore.dashboard', compact('roles', 'children', 'stats', 'erp', 'institutions', 'managerCommand', 'analyticsDays', 'ownerConsole', 'driverRecord'));
     }
 
 

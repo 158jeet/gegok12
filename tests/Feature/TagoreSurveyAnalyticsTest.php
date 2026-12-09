@@ -58,6 +58,32 @@ class TagoreSurveyAnalyticsTest extends TestCase
             ->assertDontSee('PRIVATE-ANSWER-GAMMA');
     }
 
+    public function test_non_anonymous_survey_response_is_institution_scoped_and_single_use(): void
+    {
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
+        $institution = DB::table('tagore_institutions')->where('school_id', $owner->school_id)
+            ->where('status', 'active')->whereNull('deleted_at')->firstOrFail();
+        $student = User::factory()->create([
+            'school_id' => $institution->school_id, 'usergroup_id' => 6,
+            'name' => 'QA Survey Student', 'email' => 'survey-student-'.uniqid().'@tagore-demo.local',
+        ]);
+        $surveyId = DB::table('tagore_surveys')->insertGetId([
+            'institution_id' => $institution->id, 'title' => 'Single-use survey',
+            'questions_json' => json_encode([['id' => 'q1', 'text' => 'Rate', 'type' => 'rating']]),
+            'anonymous' => 0, 'status' => 'published', 'published_at' => now(),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $payload = ['answers_json' => json_encode(['q1' => 5])];
+        $this->actingAs($student)->postJson(route('tagore.learning.survey.respond', $surveyId), $payload)
+            ->assertOk()->assertJsonPath('ok', true);
+        $this->assertDatabaseHas('tagore_survey_responses', [
+            'survey_id' => $surveyId, 'user_id' => $student->id,
+        ]);
+        $this->actingAs($student)->postJson(route('tagore.learning.survey.respond', $surveyId), $payload)
+            ->assertStatus(409);
+    }
+
     public function test_survey_results_are_institution_scoped(): void
     {
         $principal = User::query()->where('email', 'principal@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();

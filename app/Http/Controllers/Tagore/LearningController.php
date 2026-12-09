@@ -153,12 +153,39 @@ class LearningController extends Controller
         return view('tagore.learning.survey-results', compact('survey', 'responses', 'participants', 'questionResults'));
     }
 
-    public function surveyResponse(Request $request,int $surveyId)
+    public function surveyResponse(Request $request, int $surveyId)
     {
-        $survey=DB::table('tagore_surveys')->where('id',$surveyId)->where('status','published')->first(); abort_unless($survey,404);
-        $d=$request->validate(['answers_json'=>'required|json']);
-        DB::table('tagore_survey_responses')->insert(['survey_id'=>$surveyId,'user_id'=>$survey->anonymous?null:$request->user()->id,'answers_json'=>$d['answers_json'],'created_at'=>now(),'updated_at'=>now()]);
-        return response()->json(['ok'=>true]);
+        $survey = DB::table('tagore_surveys')->where('id', $surveyId)->where('status', 'published')->first();
+        abort_unless($survey, 404);
+
+        $roles = $this->roles($request);
+        $schoolId = DB::table('tagore_institutions')->where('id', $survey->institution_id)
+            ->where('status', 'active')->whereNull('deleted_at')->value('school_id');
+        abort_unless($schoolId, 404);
+        $allowedSchoolIds = [(int) $request->user()->school_id];
+        if ($roles->contains('PARENT')) {
+            $linkedSchoolIds = DB::table('tagore_parent_students as ps')
+                ->join('users as child', 'child.id', '=', 'ps.student_id')
+                ->where('ps.parent_user_id', $request->user()->id)->where('ps.status', 'active')
+                ->whereNull('child.deleted_at')->pluck('child.school_id')->map(fn ($id) => (int) $id)->all();
+            $allowedSchoolIds = array_merge($allowedSchoolIds, $linkedSchoolIds);
+        }
+        abort_unless($roles->contains('OWNER') || in_array((int) $schoolId, $allowedSchoolIds, true), 403);
+
+        $data = $request->validate(['answers_json' => 'required|json']);
+        if (!$survey->anonymous) {
+            abort_if(DB::table('tagore_survey_responses')->where('survey_id', $surveyId)
+                ->where('user_id', $request->user()->id)->exists(), 409, 'You have already submitted this survey.');
+        }
+
+        DB::table('tagore_survey_responses')->insert([
+            'survey_id' => $surveyId,
+            'user_id' => $survey->anonymous ? null : $request->user()->id,
+            'answers_json' => $data['answers_json'],
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        return response()->json(['ok' => true]);
     }
 
     public function order(Request $request)
