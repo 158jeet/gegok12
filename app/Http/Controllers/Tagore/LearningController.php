@@ -18,8 +18,12 @@ class LearningController extends Controller
         $courses=DB::table('tagore_course_records')->whereIn('institution_id',$ids)->orderBy('title')->get();
         $content=DB::table('tagore_content_records')->whereIn('institution_id',$ids)->orderByDesc('id')->limit(100)->get();
         $surveys=DB::table('tagore_surveys')->whereIn('institution_id',$ids)->orderByDesc('id')->limit(100)->get();
+        $surveyAnalytics=DB::table('tagore_survey_responses')->whereIn('survey_id',$surveys->pluck('id'))
+            ->groupBy('survey_id')->select('survey_id')->selectRaw('COUNT(*) as response_count')
+            ->selectRaw('COUNT(DISTINCT user_id) as participant_count')->selectRaw('MAX(created_at) as last_response_at')
+            ->get()->keyBy('survey_id');
         $products=DB::table('tagore_store_products')->whereIn('institution_id',$ids)->orderBy('name')->get();
-        return view('tagore.learning.index',compact('roles','institutions','rooms','courses','content','surveys','products'));
+        return view('tagore.learning.index',compact('roles','institutions','rooms','courses','content','surveys','surveyAnalytics','products'));
     }
 
     public function room(Request $request)
@@ -97,6 +101,56 @@ class LearningController extends Controller
             ['progress'=>(float)$d['progress'],'last_accessed_at'=>now(),'updated_at'=>now(),'created_at'=>now()]
         );
         return response()->json(['ok'=>true]);
+    }
+
+    public function surveyResults(Request $request, int $surveyId): View
+    {
+        [$roles, $ids] = $this->context($request);
+        abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL', 'COORDINATOR', 'TEACHER'])->isNotEmpty(), 403);
+        $survey = DB::table('tagore_surveys')->where('id', $surveyId)
+            ->whereIn('institution_id', $ids)->where('status', 'published')->first();
+        abort_unless($survey, 404);
+
+        $responses = DB::table('tagore_survey_responses')->where('survey_id', $surveyId)
+            ->orderBy('created_at')->get(['answers_json', 'user_id', 'created_at']);
+        $questions = json_decode((string) $survey->questions_json, true);
+        $questionResults = [];
+
+        foreach (is_array($questions) ? $questions : [] as $index => $question) {
+            $key = is_array($question) ? (string) ($question['id'] ?? $question['key'] ?? $index) : (string) $index;
+            $label = is_array($question)
+                ? (string) ($question['text'] ?? $question['question'] ?? $question['label'] ?? ('Question '.($index + 1)))
+                : ('Question '.($index + 1));
+            $type = is_array($question) ? strtolower((string) ($question['type'] ?? 'text')) : 'text';
+            $counts = [];
+            $answered = 0;
+
+            foreach ($responses as $response) {
+                $answers = json_decode((string) $response->answers_json, true);
+                $value = is_array($answers) ? ($answers[$key] ?? $answers[$index] ?? null) : null;
+                if ($value === null || $value === '') continue;
+                $answered++;
+
+                if (in_array($type, ['text', 'textarea', 'long_text', 'paragraph'], true)) continue;
+                foreach (is_array($value) ? $value : [$value] as $choice) {
+                    if (!is_scalar($choice) || trim((string) $choice) === '') continue;
+                    $choice = mb_substr(trim((string) $choice), 0, 120);
+                    $counts[$choice] = ($counts[$choice] ?? 0) + 1;
+                }
+            }
+
+            arsort($counts);
+            $questionResults[] = [
+                'label' => $label,
+                'type' => $type,
+                'answered' => $answered,
+                'distribution' => $counts,
+                'is_text' => in_array($type, ['text', 'textarea', 'long_text', 'paragraph'], true),
+            ];
+        }
+
+        $participants = $responses->pluck('user_id')->filter()->unique()->count();
+        return view('tagore.learning.survey-results', compact('survey', 'responses', 'participants', 'questionResults'));
     }
 
     public function surveyResponse(Request $request,int $surveyId)

@@ -343,6 +343,7 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::patch('/hostel/maintenance/{requestId}', [HostelController::class, 'updateMaintenance'])->whereNumber('requestId')->name('tagore.hostel.maintenance.update');
 
     Route::get('/learning', [LearningController::class, 'index'])->name('tagore.learning.index');
+    Route::get('/learning/surveys/{surveyId}/results', [LearningController::class, 'surveyResults'])->whereNumber('surveyId')->name('tagore.learning.survey.results');
     Route::get('/website', [\App\Http\Controllers\Tagore\WebsiteController::class, 'index'])->name('tagore.website.index');
     Route::post('/website/site', [\App\Http\Controllers\Tagore\WebsiteController::class, 'storeSite'])->name('tagore.website.site.store');
     Route::post('/website/media', [\App\Http\Controllers\Tagore\WebsiteController::class, 'storeMedia'])->name('tagore.website.media.store');
