@@ -20,6 +20,25 @@ class TagoreFinancialStatementsTest extends TestCase
         parent::tearDown();
     }
 
+    public function test_financial_statement_link_is_hidden_from_non_finance_roles(): void
+    {
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
+        $teacher = User::query()->where('email', 'teacher@tagore-demo.local')->firstOrFail();
+        $institution = DB::table('tagore_institutions')->where('school_id', $owner->school_id)
+            ->where('status', 'active')->whereNull('deleted_at')->firstOrFail();
+        $teacherRoleId = (int) DB::table('tagore_roles')->where('code', 'TEACHER')->value('id');
+
+        DB::table('tagore_user_roles')->insertOrIgnore([
+            'user_id' => $teacher->id, 'role_id' => $teacherRoleId, 'institution_id' => $institution->id,
+            'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->actingAs($teacher)->get(route('tagore.parity-workflows.index'))
+            ->assertOk()->assertDontSee('Open financial statements');
+        $this->actingAs($owner)->get(route('tagore.parity-workflows.index'))
+            ->assertOk()->assertSee('Open financial statements');
+    }
+
     public function test_formal_statements_include_posted_entries_and_exclude_drafts(): void
     {
         $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();

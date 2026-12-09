@@ -98,6 +98,16 @@ class TagoreDeviceIntegrationTest extends TestCase
         ]);
     }
 
+    public function test_device_integration_workspace_renders_staff_attendance_without_blade_errors(): void
+    {
+        [$owner] = $this->ownerInstitution();
+
+        $this->actingAs($owner)->get(route('tagore.device-integrations.index'))
+            ->assertOk()
+            ->assertSee('Process reconciled staff attendance')
+            ->assertSee('Recent vehicle locations');
+    }
+
     public function test_reconciled_punch_must_map_to_an_active_user_in_the_same_institution(): void
     {
         [$owner,$institution]=$this->ownerInstitution();
