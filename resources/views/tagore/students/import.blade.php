@@ -51,8 +51,8 @@
 <form method="POST" action="{{ route('tagore.student-import.apply',$batch->id) }}">@csrf<button class="tg-btn primary">Approve and import all {{ $batch->valid_rows }} rows</button></form>
 @endif
 
-<h3>Validated student rows</h3><div class="tg-table-wrap"><table><thead><tr><th>Excel row</th><th>Student</th><th>Admission no.</th><th>Class / section</th><th>Parent mobile</th><th>Parent action</th><th>Status</th></tr></thead><tbody>
-@forelse(($preview['rows'] ?? []) as $row)<tr><td>{{ $row['row'] }}</td><td>{{ $row['student_name'] }}</td><td>{{ $row['admission_number'] }}</td><td>{{ $row['class'] }} / {{ $row['section'] }}</td><td>{{ $row['parent_mobile'] }}</td><td>{{ $row['parent_action'] }}</td><td>{{ strtoupper($row['status']) }}</td></tr>@empty<tr><td colspan="7">No valid rows.</td></tr>@endforelse
+<h3>Validated student rows</h3><div class="tg-table-wrap"><table><thead><tr><th>Excel row</th><th>Student</th><th>Email</th><th>Admission no.</th><th>Class / section</th><th>Parent mobile</th><th>Parent action</th><th>Status</th></tr></thead><tbody>
+@forelse(($preview['rows'] ?? []) as $row)<tr><td>{{ $row['row'] }}</td><td>{{ $row['student_name'] }}</td><td>{{ $row['student_email'] ?? '—' }}</td><td>{{ $row['admission_number'] }}</td><td>{{ $row['class'] }} / {{ $row['section'] }}</td><td>{{ $row['parent_mobile'] }}</td><td>{{ $row['parent_action'] }}</td><td>{{ strtoupper($row['status']) }}</td></tr>@empty<tr><td colspan="8">No valid rows.</td></tr>@endforelse
 </tbody></table></div>
 
 @if(!empty($preview['errors']))<h3>Rows requiring correction</h3><div class="tg-table-wrap"><table><thead><tr><th>Excel row</th><th>Reason</th></tr></thead><tbody>@foreach($preview['errors'] as $error)<tr><td>{{ $error['row'] ?? '—' }}</td><td>{{ $error['message'] ?? 'Invalid row' }}</td></tr>@endforeach</tbody></table></div>@endif

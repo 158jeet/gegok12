@@ -123,11 +123,11 @@ class UsersImport implements ToCollection, WithHeadingRow
                 $admissionKey = strtolower($admissionNumber);
                 if (isset($this->seenAdmissions[$admissionKey])) throw new \RuntimeException('Duplicate admission number inside this workbook.');
                 $this->seenAdmissions[$admissionKey] = true;
-                if (User::where('school_id', $school_id)->where('registration_number', $admissionNumber)->exists()) {
+                if (User::withoutGlobalScopes()->where('school_id', $school_id)->where('registration_number', $admissionNumber)->exists()) {
                     throw new \RuntimeException('Admission number already exists in this institution.');
                 }
                 $studentEmail = empty($row['email']) ? null : strtolower(trim((string) $row['email']));
-                if ($studentEmail && User::where('school_id', $school_id)->where('email', $studentEmail)->exists()) {
+                if ($studentEmail && User::withoutGlobalScopes()->where('school_id', $school_id)->where('email', $studentEmail)->exists()) {
                     throw new \RuntimeException('Student email already exists in this institution.');
                 }
                 $dateOfBirth = $this->normalizeImportDate($row['date_of_birth']);
@@ -284,6 +284,7 @@ class UsersImport implements ToCollection, WithHeadingRow
                     $this->previewRows[] = [
                         'row' => $rowIndex + 2,
                         'student_name' => trim($student->firstname.' '.$student->lastname),
+                        'student_email' => $studentEmail,
                         'admission_number' => $admissionNumber,
                         'class' => $standard->name,
                         'section' => $section->name,

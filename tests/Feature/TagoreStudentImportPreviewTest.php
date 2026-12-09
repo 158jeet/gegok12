@@ -145,12 +145,19 @@ class TagoreStudentImportPreviewTest extends TestCase
             ->orderByDesc('id')->firstOrFail();
         $this->assertSame(2, (int) $batch->valid_rows);
         $this->assertSame(0, (int) $batch->invalid_rows);
+        $preview = json_decode($batch->preview_json, true);
+        $this->assertSame($emailTwo, $preview['rows'][1]['student_email']);
 
-        User::factory()->create([
+        $duplicateHolder = User::factory()->create([
             'school_id' => $institution->school_id, 'usergroup_id' => 7,
             'name' => 'QA duplicate email holder', 'email' => $emailTwo,
             'mobile_no' => '7'.random_int(100000000, 999999999),
         ]);
+        DB::table('users')->where('id', $duplicateHolder->id)->update([
+            'school_id' => $institution->school_id, 'usergroup_id' => 7, 'email' => $emailTwo,
+        ]);
+        $this->assertDatabaseHas('users', ['school_id' => $institution->school_id, 'email' => $emailTwo]);
+        $this->assertTrue(User::withoutGlobalScopes()->where('school_id', $institution->school_id)->where('email', $emailTwo)->exists());
         $userCountBeforeApply = User::query()->count();
 
         $this->actingAs($owner)->post(route('tagore.student-import.apply', $batch->id))
