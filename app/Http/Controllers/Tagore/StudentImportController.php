@@ -160,21 +160,33 @@ class StudentImportController extends Controller
     private function scope(Request $request): array
     {
         $userId = (int) $request->user()->id;
-        $roles = DB::table('tagore_user_roles as ur')
+        $isOwner = DB::table('tagore_user_roles as ur')
             ->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
-            ->where('ur.user_id', $userId)->where('ur.status', 'active')
-            ->pluck('r.code')->unique()->values();
-        if ($roles->contains('OWNER')) {
-            $ids = DB::table('tagore_institutions')->where('status', 'active')->whereNull('deleted_at')
-                ->pluck('id')->map(fn ($id) => (int) $id)->all();
-        } else {
-            $ids = DB::table('tagore_user_roles as ur')
-                ->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
-                ->join('tagore_institutions as i', 'i.id', '=', 'ur.institution_id')
-                ->where('ur.user_id', $userId)->where('ur.status', 'active')
-                ->where('r.code', 'PRINCIPAL')->where('i.status', 'active')->whereNull('i.deleted_at')
-                ->pluck('ur.institution_id')->map(fn ($id) => (int) $id)->all();
-        }
+            ->where('ur.user_id', $userId)->whereNull('ur.institution_id')
+            ->where('ur.status', 'active')->where('r.status', 'active')->where('r.code', 'OWNER')
+            ->where(function ($query) { $query->whereNull('ur.start_date')->orWhereDate('ur.start_date', '<=', today()); })
+            ->where(function ($query) { $query->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', today()); })
+            ->exists();
+
+        $principalIds = DB::table('tagore_user_roles as ur')
+            ->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+            ->join('tagore_institutions as i', 'i.id', '=', 'ur.institution_id')
+            ->where('ur.user_id', $userId)->whereNotNull('ur.institution_id')
+            ->where('ur.status', 'active')->where('r.status', 'active')->where('r.code', 'PRINCIPAL')
+            ->where('i.status', 'active')->whereNull('i.deleted_at')
+            ->where(function ($query) { $query->whereNull('ur.start_date')->orWhereDate('ur.start_date', '<=', today()); })
+            ->where(function ($query) { $query->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', today()); })
+            ->pluck('ur.institution_id')->map(fn ($id) => (int) $id)->unique()->values();
+
+        $roles = collect();
+        if ($isOwner) $roles->push('OWNER');
+        if ($principalIds->isNotEmpty()) $roles->push('PRINCIPAL');
+
+        $ids = $isOwner
+            ? DB::table('tagore_institutions')->where('status', 'active')->whereNull('deleted_at')
+                ->pluck('id')->map(fn ($id) => (int) $id)->all()
+            : $principalIds->all();
+
         return [$roles, $ids];
     }
 

@@ -44,6 +44,13 @@ class StudentLifecycleController extends Controller
             })
             ->exists();
         abort_unless($isOwner || $hasInstitutionManagerRole, 403);
+        $canImportStudents = $isOwner || DB::table('tagore_user_roles as ur')
+            ->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+            ->where('ur.user_id', $userId)->whereNotNull('ur.institution_id')
+            ->where('ur.status', 'active')->where('r.status', 'active')->where('r.code', 'PRINCIPAL')
+            ->where(function ($query) { $query->whereNull('ur.start_date')->orWhereDate('ur.start_date', '<=', today()); })
+            ->where(function ($query) { $query->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', today()); })
+            ->exists();
 
         $institutionsQuery = DB::table('tagore_institutions as i')
             ->where('i.status', 'active')
@@ -107,7 +114,7 @@ class StudentLifecycleController extends Controller
 
         return view('tagore.student-promotion', compact(
             'institutions', 'institution', 'institutionId', 'years', 'classes', 'students',
-            'sourceYearId', 'targetYearId'
+            'sourceYearId', 'targetYearId', 'canImportStudents'
         ));
     }
 
