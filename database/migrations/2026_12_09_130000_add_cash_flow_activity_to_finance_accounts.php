@@ -21,11 +21,14 @@ return new class extends Migration
         if (!Schema::hasTable('tagore_finance_account_classification_events')) {
             Schema::create('tagore_finance_account_classification_events', function (Blueprint $table) {
                 $table->id();
-                $table->unsignedBigInteger('institution_id')->index();
-                $table->unsignedBigInteger('account_id')->index();
+                $table->unsignedBigInteger('institution_id');
+                $table->index('institution_id', 'tfc_event_inst_idx');
+                $table->unsignedBigInteger('account_id');
+                $table->index('account_id', 'tfc_event_account_idx');
                 $table->string('previous_activity', 20)->nullable();
                 $table->string('new_activity', 20)->nullable();
-                $table->unsignedBigInteger('changed_by')->index();
+                $table->unsignedBigInteger('changed_by');
+                $table->index('changed_by', 'tfc_event_actor_idx');
                 $table->timestamps();
             });
         }
