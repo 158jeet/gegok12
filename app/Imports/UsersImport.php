@@ -20,7 +20,6 @@ use App\Traits\Common;
 use App\Models\State;
 use App\Models\City;
 use App\Models\User;
-use App\Models\Userprofile;
 use Carbon\Carbon;
 use PhpOffice\PhpSpreadsheet\Shared\Date as ExcelDate;
 use Exception;
@@ -124,7 +123,7 @@ class UsersImport implements ToCollection, WithHeadingRow
                 $admissionKey = strtolower($admissionNumber);
                 if (isset($this->seenAdmissions[$admissionKey])) throw new \RuntimeException('Duplicate admission number inside this workbook.');
                 $this->seenAdmissions[$admissionKey] = true;
-                if (Userprofile::where('school_id', $school_id)->where('registration_number', $admissionNumber)->exists()) {
+                if (User::where('school_id', $school_id)->where('registration_number', $admissionNumber)->exists()) {
                     throw new \RuntimeException('Admission number already exists in this institution.');
                 }
                 $studentEmail = empty($row['email']) ? null : strtolower(trim((string) $row['email']));
@@ -245,6 +244,7 @@ class UsersImport implements ToCollection, WithHeadingRow
                 $student->sibling_date_of_birth = str_getcsv((string) ($row['sibling_date_of_birth'] ?? ''));
                 $student->sibling_standard      = str_getcsv((string) ($row['sibling_class'] ?? ''));
                 $student->notes = $row['notes'] ?? null;
+                $student->name = trim($student->firstname.' '.$student->lastname);
 
                 // --- Parent resolution / build ---------------------------------------
                 $parent_status = User::where([
@@ -258,6 +258,7 @@ class UsersImport implements ToCollection, WithHeadingRow
                     $parent->parent            = 'add';
                     $parent->firstname         = $row['parent_firstname'];
                     $parent->lastname = $row['parent_lastname'] ?? null;
+                    $parent->name = trim($row['parent_firstname'].' '.($row['parent_lastname'] ?? ''));
                     $parent->mobile_no         = $row['parent_mobile_no'];
                     $parent->alternate_no = $row['parent_alternate_no'] ?? null;
                     $parent->qualification_id  = $qualification_id;
@@ -276,6 +277,7 @@ class UsersImport implements ToCollection, WithHeadingRow
                     $parent->select_id = $parent_status->id;
                     $parent->mobile_no = $parent_status->mobile_no;
                     $parent->firstname = $parent_status->name;
+                    $parent->name = $parent_status->name;
                 }
 
                 if ($this->previewOnly) {
@@ -298,13 +300,11 @@ class UsersImport implements ToCollection, WithHeadingRow
                 }
                 $avatar = '';
 
-                $studentProfile = $this->CreateUser($student, $school_id, $academic_year->id, $avatar, 6);
-                if (!$studentProfile || !$studentProfile->user_id) throw new \RuntimeException('Student account creation failed.');
-                $studentUser = User::find($studentProfile->user_id);
-                if (!$studentUser) throw new \RuntimeException('The newly created student login could not be loaded.');
+                $studentUser = $this->CreateUser($student, $school_id, $academic_year->id, $avatar, 6);
+                if (!$studentUser || !$studentUser->id) throw new \RuntimeException('Student account creation failed.');
                 $studentUser->password = Hash::make(Str::random(64));
                 $studentUser->save();
-                $parentUser = $this->CreateParent($studentProfile->user_id, $parent, $school_id, 7);
+                $parentUser = $this->CreateParent($studentUser->id, $parent, $school_id, 7);
                 if (!$parentUser || !$parentUser->id) throw new \RuntimeException('Parent account creation or linking failed.');
                 if (!$parent_status) {
                     $parentUser->password = Hash::make(Str::random(64));

@@ -33,7 +33,7 @@ class TagoreStudentImportPreviewTest extends TestCase
         $institution = DB::table('tagore_institutions')->where('school_id', $owner->school_id)
             ->where('status', 'active')->whereNull('deleted_at')->firstOrFail();
         $academicYear = DB::table('academic_years')->where('school_id', $institution->school_id)
-            ->where('status', 1)->whereNull('deleted_at')->firstOrFail();
+            ->where('status', 1)->whereNull('deleted_at')->orderByDesc('id')->firstOrFail();
         $standardLink = StandardLink::where('school_id', $institution->school_id)
             ->where('academic_year_id', $academicYear->id)->firstOrFail();
         $standard = Standard::findOrFail($standardLink->standard_id);
@@ -65,7 +65,7 @@ class TagoreStudentImportPreviewTest extends TestCase
         $this->assertSame(0, (int) $batch->invalid_rows);
         $this->assertSame((int) $academicYear->id, (int) $batch->academic_year_id);
         $this->assertSame($userCountBefore, User::query()->count());
-        $this->assertDatabaseMissing('userprofiles', ['registration_number' => $admission]);
+        $this->assertDatabaseMissing('users', ['registration_number' => $admission]);
         Storage::disk('local')->assertExists($batch->storage_path);
         $preview = json_decode($batch->preview_json, true);
         $this->assertSame($admission, $preview['rows'][0]['admission_number']);
@@ -107,7 +107,7 @@ class TagoreStudentImportPreviewTest extends TestCase
         $institution = DB::table('tagore_institutions')->where('school_id', $owner->school_id)
             ->where('status', 'active')->whereNull('deleted_at')->firstOrFail();
         $academicYear = DB::table('academic_years')->where('school_id', $institution->school_id)
-            ->where('status', 1)->whereNull('deleted_at')->firstOrFail();
+            ->where('status', 1)->whereNull('deleted_at')->orderByDesc('id')->firstOrFail();
         $standardLink = StandardLink::where('school_id', $institution->school_id)
             ->where('academic_year_id', $academicYear->id)->firstOrFail();
         $standard = Standard::findOrFail($standardLink->standard_id);
@@ -160,7 +160,7 @@ class TagoreStudentImportPreviewTest extends TestCase
         $this->assertSame('failed', $batch->status);
         $this->assertStringContainsString('Student email already exists', $batch->error_message);
         $this->assertSame($userCountBeforeApply, User::query()->count());
-        $this->assertDatabaseMissing('userprofiles', ['registration_number' => $admissionOne]);
+        $this->assertDatabaseMissing('users', ['registration_number' => $admissionOne]);
         $this->assertDatabaseHas('tagore_student_import_batch_events', [
             'batch_id' => $batch->id, 'event_type' => 'BATCH_APPLY_FAILED', 'actor_id' => $owner->id,
         ]);
