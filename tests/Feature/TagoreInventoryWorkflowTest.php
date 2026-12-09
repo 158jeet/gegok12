@@ -1,0 +1,177 @@
+<?php
+
+namespace Tests\Feature;
+
+use App\Models\User;
+use Illuminate\Support\Facades\DB;
+use Tests\TestCase;
+
+class TagoreInventoryWorkflowTest extends TestCase
+{
+    protected function setUp(): void
+    {
+        parent::setUp();
+        DB::beginTransaction();
+    }
+
+    protected function tearDown(): void
+    {
+        if (DB::transactionLevel() > 0) DB::rollBack();
+        parent::tearDown();
+    }
+
+    public function test_goods_receipts_support_partial_receipt_idempotency_and_weighted_average_valuation(): void
+    {
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
+        $institution = DB::table('tagore_institutions')->where('school_id', $owner->school_id)
+            ->where('status', 'active')->whereNull('deleted_at')->firstOrFail();
+        $vendorId = DB::table('tagore_inventory_vendors')->insertGetId([
+            'institution_id' => $institution->id,
+            'name' => 'QA GRN Vendor',
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $itemId = DB::table('tagore_inventory_items')->insertGetId([
+            'institution_id' => $institution->id,
+            'name' => 'QA GRN Paper',
+            'sku' => 'QA-GRN-' . bin2hex(random_bytes(3)),
+            'category' => 'Stationery',
+            'unit' => 'ream',
+            'quantity' => 10,
+            'reorder_level' => 5,
+            'unit_cost' => 10,
+            'vendor_id' => $vendorId,
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $poId = DB::table('tagore_inventory_purchase_orders')->insertGetId([
+            'institution_id' => $institution->id,
+            'vendor_id' => $vendorId,
+            'po_no' => 'QA-PO-' . bin2hex(random_bytes(4)),
+            'order_date' => today()->toDateString(),
+            'total_amount' => 200,
+            'status' => 'approved',
+            'approved_by' => $owner->id,
+            'approved_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $poLineId = DB::table('tagore_inventory_purchase_order_items')->insertGetId([
+            'purchase_order_id' => $poId,
+            'inventory_item_id' => $itemId,
+            'ordered_quantity' => 10,
+            'received_quantity' => 0,
+            'unit_cost' => 20,
+            'line_total' => 200,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $firstReceipt = [
+            'client_reference' => 'QA-CHALLAN-001',
+            'notes' => 'First partial receipt',
+            'lines_json' => json_encode([[
+                'purchase_order_item_id' => $poLineId,
+                'received_quantity' => 4,
+                'unit_cost' => 20,
+            ]]),
+        ];
+        $this->actingAs($owner)->patch(route('tagore.inventory.po.receive', $poId), $firstReceipt)
+            ->assertRedirect()->assertSessionHas('success');
+        $firstGrn = DB::table('tagore_inventory_goods_receipts')->where('client_reference', 'QA-CHALLAN-001')->firstOrFail();
+        $item = DB::table('tagore_inventory_items')->where('id', $itemId)->firstOrFail();
+        $this->assertEquals(14.000, (float) $item->quantity);
+        $this->assertEquals(12.86, (float) $item->unit_cost);
+        $this->assertDatabaseHas('tagore_inventory_purchase_orders', ['id' => $poId, 'status' => 'partial']);
+        $this->assertDatabaseHas('tagore_inventory_purchase_order_items', ['id' => $poLineId, 'received_quantity' => '4.000']);
+
+        // A repeated supplier reference is an idempotent replay, not a second stock receipt.
+        $this->actingAs($owner)->patch(route('tagore.inventory.po.receive', $poId), $firstReceipt)
+            ->assertRedirect()->assertSessionHas('success');
+        $this->assertSame(1, DB::table('tagore_inventory_goods_receipts')->where('client_reference', 'QA-CHALLAN-001')->count());
+        $this->assertEquals(14.000, (float) DB::table('tagore_inventory_items')->where('id', $itemId)->value('quantity'));
+
+        $this->actingAs($owner)->patch(route('tagore.inventory.po.receive', $poId), [
+            'client_reference' => 'QA-CHALLAN-002',
+            'notes' => 'Final receipt',
+            'lines_json' => json_encode([[
+                'purchase_order_item_id' => $poLineId,
+                'received_quantity' => 6,
+                'unit_cost' => 22,
+            ]]),
+        ])->assertRedirect()->assertSessionHas('success');
+        $this->assertDatabaseHas('tagore_inventory_purchase_orders', ['id' => $poId, 'status' => 'received']);
+        $this->assertEquals(20.000, (float) DB::table('tagore_inventory_items')->where('id', $itemId)->value('quantity'));
+        $this->assertSame(2, DB::table('tagore_inventory_goods_receipts')->where('purchase_order_id', $poId)->count());
+        $this->assertSame(2, DB::table('tagore_inventory_goods_receipt_lines')->count());
+
+        $this->actingAs($owner)->get(route('tagore.inventory.index'))
+            ->assertOk()->assertViewHas('valuation', fn ($value) => $value > 0);
+    }
+
+    public function test_stock_issue_return_and_adjustment_write_signed_quantity_deltas_and_prevent_negative_stock(): void
+    {
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
+        $institution = DB::table('tagore_institutions')->where('school_id', $owner->school_id)
+            ->where('status', 'active')->whereNull('deleted_at')->firstOrFail();
+        $itemId = DB::table('tagore_inventory_items')->insertGetId([
+            'institution_id' => $institution->id,
+            'name' => 'QA Issue Return Item',
+            'sku' => 'QA-MOVE-' . bin2hex(random_bytes(3)),
+            'category' => 'General',
+            'unit' => 'pcs',
+            'quantity' => 20,
+            'reorder_level' => 5,
+            'unit_cost' => 15,
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        foreach ([['issue', 3, 'Issued to Science Lab'], ['return', 1, 'Returned from Science Lab'], ['adjust', 5, 'Counted balance']] as [$type, $quantity, $notes]) {
+            $this->actingAs($owner)->post(route('tagore.inventory.movement'), [
+                'institution_id' => $institution->id,
+                'item_id' => $itemId,
+                'type' => $type,
+                'quantity' => $quantity,
+                'notes' => $notes,
+            ])->assertRedirect()->assertSessionHas('success');
+        }
+
+        $this->assertEquals(5.000, (float) DB::table('tagore_inventory_items')->where('id', $itemId)->value('quantity'));
+        $this->assertDatabaseHas('tagore_inventory_movements', ['inventory_item_id' => $itemId, 'movement_type' => 'issue', 'quantity' => '3.000']);
+        $this->assertDatabaseHas('tagore_inventory_movements', ['inventory_item_id' => $itemId, 'movement_type' => 'return', 'quantity' => '1.000']);
+        $this->assertDatabaseHas('tagore_inventory_movements', ['inventory_item_id' => $itemId, 'movement_type' => 'adjust', 'quantity' => '13.000']);
+
+        $this->actingAs($owner)->post(route('tagore.inventory.movement'), [
+            'institution_id' => $institution->id,
+            'item_id' => $itemId,
+            'type' => 'issue',
+            'quantity' => 6,
+            'notes' => 'Must not over-issue',
+        ])->assertSessionHasErrors('stock');
+        $this->assertEquals(5.000, (float) DB::table('tagore_inventory_items')->where('id', $itemId)->value('quantity'));
+    }
+
+    public function test_purchase_order_creator_cannot_approve_their_own_order(): void
+    {
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
+        $institution = DB::table('tagore_institutions')->where('school_id', $owner->school_id)
+            ->where('status', 'active')->whereNull('deleted_at')->firstOrFail();
+        $vendorId = DB::table('tagore_inventory_vendors')->insertGetId([
+            'institution_id' => $institution->id, 'name' => 'QA PO Approval Vendor', 'status' => 'active',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $poId = DB::table('tagore_inventory_purchase_orders')->insertGetId([
+            'institution_id' => $institution->id, 'vendor_id' => $vendorId,
+            'po_no' => 'QA-SELF-APPROVE-' . bin2hex(random_bytes(3)), 'order_date' => today()->toDateString(),
+            'total_amount' => 100, 'status' => 'draft', 'created_by' => $owner->id,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->actingAs($owner)->patch(route('tagore.inventory.po.approve', $poId))->assertForbidden();
+        $this->assertDatabaseHas('tagore_inventory_purchase_orders', ['id' => $poId, 'status' => 'draft', 'approved_by' => null]);
+    }
+}

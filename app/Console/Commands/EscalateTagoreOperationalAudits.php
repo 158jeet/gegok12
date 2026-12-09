@@ -30,13 +30,11 @@ class EscalateTagoreOperationalAudits extends Command
 
                 if ($updated === 1) {
                     $markedOverdue++;
-                    DB::table('tagore_operational_audit_events')->insert([
-                        'instance_id' => $instance->id,
-                        'actor_user_id' => null,
-                        'event_type' => 'overdue',
-                        'payload_json' => json_encode(['due_at' => $instance->due_at], JSON_THROW_ON_ERROR),
-                        'occurred_at' => $now,
-                    ]);
+                    app(\App\Services\Tagore\OperationalAuditService::class)->recordSystemEvent(
+                        (int) $instance->id,
+                        'overdue',
+                        ['due_at' => $instance->due_at]
+                    );
                 }
             });
         }

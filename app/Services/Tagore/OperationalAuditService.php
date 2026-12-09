@@ -257,6 +257,20 @@ class OperationalAuditService
                 throw new RuntimeException('Only submitted audits can be independently verified.');
             }
 
+            if ($passed && !$this->verifyEventIntegrity($instanceId)) {
+                throw new RuntimeException('The audit event history failed its integrity check; a passing verification is blocked.');
+            }
+
+            if ($passed) {
+                $unreviewedEvidence = DB::table('tagore_operational_audit_evidence')
+                    ->where('instance_id', $instanceId)
+                    ->where('review_status', '<>', 'accepted')
+                    ->count();
+                if ($unreviewedEvidence > 0) {
+                    throw new RuntimeException('Every attached evidence file must pass independent review before the audit can be marked as passed.');
+                }
+            }
+
             $now = now();
             DB::table('tagore_operational_audit_responses')->where('instance_id', $instanceId)->update([
                 'verification_status' => $passed ? 'passed' : 'failed',
@@ -312,14 +326,108 @@ class OperationalAuditService
             ->exists();
     }
 
+    /**
+     * Verify the append-only SHA-256 chain for one audit instance.
+     * Returns false on a missing, reordered, or modified event.
+     */
+    public function verifyEventIntegrity(int $instanceId): bool
+    {
+        $previousHash = str_repeat('0', 64);
+        $events = DB::table('tagore_operational_audit_events')
+            ->where('instance_id', $instanceId)
+            ->orderBy('id')
+            ->get();
+        if ($events->isEmpty()) {
+            return false;
+        }
+
+        foreach ($events as $event) {
+            if (!is_string($event->previous_hash) || !is_string($event->event_hash)
+                || !hash_equals($previousHash, $event->previous_hash)) {
+                return false;
+            }
+
+            $expectedHash = $this->eventHash(
+                (int) $event->instance_id,
+                $event->actor_user_id === null ? null : (int) $event->actor_user_id,
+                (string) $event->event_type,
+                (string) ($event->payload_json ?? 'null'),
+                (string) $event->occurred_at,
+                $previousHash
+            );
+
+            if (!hash_equals($expectedHash, $event->event_hash)) {
+                return false;
+            }
+
+            $previousHash = $event->event_hash;
+        }
+
+        $anchoredHead = DB::table('tagore_operational_audit_instances')
+            ->where('id', $instanceId)
+            ->value('event_chain_head');
+
+        return is_string($anchoredHead) && hash_equals($anchoredHead, $previousHash);
+    }
+
+    public function recordSystemEvent(int $instanceId, string $eventType, array $payload): void
+    {
+        DB::transaction(function () use ($instanceId, $eventType, $payload): void {
+            $exists = DB::table('tagore_operational_audit_instances')
+                ->where('id', $instanceId)->lockForUpdate()->exists();
+            if (!$exists) {
+                throw new InvalidArgumentException('Audit instance not found.');
+            }
+            $this->appendInstanceEvent($instanceId, null, $eventType, $payload);
+        });
+    }
+
     private function appendInstanceEvent(int $instanceId, ?int $actorUserId, string $eventType, array $payload): void
     {
+        // The caller already holds the instance transaction; serialize writers
+        // on that row so two concurrent events cannot fork the hash chain.
+        DB::table('tagore_operational_audit_instances')->where('id', $instanceId)->lockForUpdate()->first();
+        $lastHash = DB::table('tagore_operational_audit_events')
+            ->where('instance_id', $instanceId)
+            ->orderByDesc('id')
+            ->value('event_hash');
+        $anchoredHead = DB::table('tagore_operational_audit_instances')
+            ->where('id', $instanceId)
+            ->value('event_chain_head');
+        if (($lastHash !== null || $anchoredHead !== null) && !$this->verifyEventIntegrity($instanceId)) {
+            throw new RuntimeException('The existing audit event chain is invalid; no further events can be appended.');
+        }
+        $previousHash = (string) ($lastHash ?? str_repeat('0', 64));
+        $payloadJson = json_encode($payload, JSON_THROW_ON_ERROR);
+        $occurredAt = now()->toDateTimeString();
+        $eventHash = $this->eventHash($instanceId, $actorUserId, $eventType, $payloadJson, $occurredAt, $previousHash);
+
         DB::table('tagore_operational_audit_events')->insert([
             'instance_id' => $instanceId,
             'actor_user_id' => $actorUserId,
             'event_type' => $eventType,
-            'payload_json' => json_encode($payload, JSON_THROW_ON_ERROR),
-            'occurred_at' => now(),
+            'payload_json' => $payloadJson,
+            'occurred_at' => $occurredAt,
+            'previous_hash' => $previousHash,
+            'event_hash' => $eventHash,
         ]);
+
+        // Anchor the current tail on the instance row so deleting the final
+        // event cannot silently leave a chain that still verifies.
+        DB::table('tagore_operational_audit_instances')
+            ->where('id', $instanceId)
+            ->update(['event_chain_head' => $eventHash, 'updated_at' => now()]);
+    }
+
+    private function eventHash(int $instanceId, ?int $actorUserId, string $eventType, string $payloadJson, string $occurredAt, string $previousHash): string
+    {
+        return hash('sha256', json_encode([
+            $instanceId,
+            $actorUserId,
+            $eventType,
+            $payloadJson,
+            $occurredAt,
+            $previousHash,
+        ], JSON_THROW_ON_ERROR));
     }
 }

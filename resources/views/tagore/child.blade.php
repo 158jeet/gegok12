@@ -23,4 +23,45 @@
 <div class="tg-card" style="padding:18px"><div class="tg-section-head"><div><h2>Feedback history</h2><p>Conversations raised with the school</p></div></div>@if($feedback->isEmpty())<div class="tg-empty"><strong>No feedback yet</strong><span>Use the form to contact the school about this student.</span></div>@else<div class="tg-list">@foreach($feedback->take(8) as $item)<div class="tg-list-item"><div><div class="tg-list-title">{{ $item->subject }}</div><div class="tg-list-meta">{{ $item->category_name ?: 'General' }} · {{ $item->created_at }}</div></div><span class="tg-status">{{ ucfirst($item->status) }}</span></div>@endforeach</div>@endif</div>
 <div class="tg-card" style="padding:18px"><div class="tg-section-head"><div><h2>Contact school</h2><p>Send a message about {{ $student->name }}</p></div></div><form method="post" action="{{ route('tagore.feedback.submit', $student->id) }}">@csrf<div class="tg-field"><label>Subject</label><input name="subject" required maxlength="150" placeholder="What would you like to discuss?"></div><div class="tg-field" style="margin-top:10px"><label>Message</label><textarea name="message" required maxlength="5000" rows="5" placeholder="Write your message…"></textarea></div><button type="submit" style="margin-top:10px">Send to school</button></form></div>
 </section>
+<section class="tg-section tg-card" style="padding:18px">
+<div class="tg-section-head"><div><h2>Homework timeline</h2><p>Published assignments, submissions and teacher feedback</p></div></div>
+@if($homework->isEmpty())<div class="tg-empty"><strong>No homework records</strong><span>Published assignments will appear here with their submission status.</span></div>
+@else<div style="overflow:auto"><table class="table"><tr><th>Assignment</th><th>Subject</th><th>Due</th><th>Submitted</th><th>Marks</th><th>Status</th></tr>
+@foreach($homework as $item)<tr><td>{{ \Illuminate\Support\Str::limit(strip_tags($item->description ?: 'Homework'), 90) }}</td><td>{{ $item->subject_name ?: '—' }}</td><td>{{ $item->submission_date ?: '—' }}</td><td>{{ $item->submitted_on ?: 'Not submitted' }}</td><td>{{ $item->marks_obtained !== null ? $item->marks_obtained.' / '.$item->max_marks : '—' }}</td><td>{{ $item->submission_status ? ucfirst($item->submission_status) : 'Pending' }} @if($item->teacher_feedback)<small class="d-block text-muted">{{ \Illuminate\Support\Str::limit($item->teacher_feedback, 100) }}</small>@endif</td></tr>@endforeach</table></div>@endif
+</section>
+
+<section class="tg-section tg-two">
+<div class="tg-card" style="padding:18px"><div class="tg-section-head"><div><h2>Document timeline</h2><p>Student-owned records and latest versions</p></div></div>
+@if($documents->isEmpty())<div class="tg-empty"><strong>No student documents</strong><span>Identity, certificates and other student records will appear here when uploaded.</span></div>
+@else<div class="tg-list">@foreach($documents as $document)<div class="tg-list-item"><div><div class="tg-list-title">{{ $document->title }}</div><div class="tg-list-meta">{{ ucfirst(str_replace('_',' ',$document->document_type)) }} · Version {{ $document->version }} · {{ $document->updated_at }}</div></div><a class="tg-btn" href="{{ route('tagore.students.documents.download', [$student->id, $document->id]) }}">Download</a></div>@endforeach</div>@endif
+</div>
+<div class="tg-card" style="padding:18px"><div class="tg-section-head"><div><h2>Student lifecycle</h2><p>Promotions, transfers, withdrawals, re-admissions and reversals</p></div></div>
+@if($lifecycleActions->isEmpty() && $lifecycleEvents->isEmpty())<div class="tg-empty"><strong>No lifecycle actions recorded</strong><span>Approved student lifecycle actions will be retained in this timeline.</span></div>
+@else<div class="tg-list">
+@foreach($lifecycleActions as $action)<div class="tg-list-item"><div><div class="tg-list-title">{{ ucfirst(str_replace('_',' ',$action->action_type)) }} · {{ $action->effective_on }}</div><div class="tg-list-meta">{{ $action->reason }} · By {{ $action->actor_name ?: 'Former staff' }} · {{ $action->created_at }}</div></div><span class="tg-status">Audited</span></div>@endforeach
+@foreach($lifecycleEvents as $event)<div class="tg-list-item"><div><div class="tg-list-title">{{ ucfirst(str_replace('_',' ',$event->event_type)) }}</div><div class="tg-list-meta">{{ $event->created_at }} · Academic year {{ $event->source_academic_year_id }} → {{ $event->target_academic_year_id }}</div></div><span class="tg-status">Recorded</span></div>@endforeach
+</div>@endif</div>
+</section>
+
+<section class="tg-section tg-two">
+<div class="tg-card" style="padding:18px"><div class="tg-section-head"><div><h2>Hostel & boarding</h2><p>Room allocation, daily roll call and outpass history</p></div></div>
+@if(!$hostelAllocation && $hostelRollCalls->isEmpty() && $hostelOutpasses->isEmpty())<div class="tg-empty"><strong>No hostel records</strong><span>Hostel activity will appear here if the student is a resident.</span></div>
+@else
+@if($hostelAllocation)<div class="tg-alert"><strong>{{ $hostelAllocation->hostel_name }} · Room {{ $hostelAllocation->room_no }}</strong><br>Bed {{ $hostelAllocation->bed_no }} · Checked in {{ $hostelAllocation->check_in }}</div>@endif
+<div class="tg-list">@foreach($hostelRollCalls as $call)<div class="tg-list-item"><div><div class="tg-list-title">{{ ucfirst($call->session) }} roll call</div><div class="tg-list-meta">{{ $call->attendance_date }} · {{ $call->remarks ?: 'No remarks' }}</div></div><span class="tg-status {{ $call->status === 'present' ? 'success' : 'warning' }}">{{ ucfirst($call->status) }}</span></div>@endforeach
+@foreach($hostelOutpasses as $pass)<div class="tg-list-item"><div><div class="tg-list-title">{{ $pass->purpose }}</div><div class="tg-list-meta">{{ $pass->departure_at }} → {{ $pass->expected_return_at }}</div></div><span class="tg-status">{{ ucfirst($pass->status) }}</span></div>@endforeach</div>
+@endif</div>
+<div class="tg-card" style="padding:18px"><div class="tg-section-head"><div><h2>Emergency contacts</h2><p>Verified family contacts and authorised collection persons</p></div></div>
+@if($emergencyContacts->isEmpty())<div class="tg-empty"><strong>No emergency contacts added</strong><span>Add the people the institution should contact in an emergency.</span></div>@else
+<div class="tg-list">@foreach($emergencyContacts as $contact)<div class="tg-list-item"><div><div class="tg-list-title">{{ $contact->contact_name }} · {{ $contact->relationship }}</div><div class="tg-list-meta">{{ $contact->phone }} @if($contact->alternate_phone) · Alt {{ $contact->alternate_phone }} @endif @if($contact->can_pickup) · Authorised pickup @endif</div></div><form method="POST" action="{{ route('tagore.students.emergency-contacts.delete', [$student->id, $contact->id]) }}">@csrf @method('DELETE')<button class="tg-btn" type="submit">Deactivate</button></form></div>@endforeach</div>@endif
+@if($roles->intersect(['OWNER','ACCOUNTS','PRINCIPAL','COORDINATOR','TEACHER','HOSTEL_SUPERINTENDENT','WARDEN','PARENT','STUDENT'])->isNotEmpty())
+<form method="POST" action="{{ route('tagore.students.emergency-contacts.store', $student->id) }}" class="mt-3">@csrf
+<div class="row g-2"><div class="col-md-6"><label class="form-label">Contact name</label><input class="form-control" name="contact_name" maxlength="150" required></div><div class="col-md-6"><label class="form-label">Relationship</label><input class="form-control" name="relationship" maxlength="50" placeholder="Mother, father, guardian…" required></div>
+<div class="col-md-6"><label class="form-label">Phone</label><input class="form-control" name="phone" maxlength="30" required></div><div class="col-md-6"><label class="form-label">Alternate phone</label><input class="form-control" name="alternate_phone" maxlength="30"></div>
+<div class="col-md-6"><label class="form-label">Email</label><input class="form-control" type="email" name="email" maxlength="190"></div><div class="col-md-3"><label class="form-label">Priority</label><select class="form-select" name="priority"><option value="1">1 · Primary</option><option value="2">2</option><option value="3">3</option><option value="4">4</option><option value="5">5</option></select></div>
+<div class="col-md-3 d-flex align-items-end"><label class="form-check"><input class="form-check-input" type="checkbox" name="can_pickup" value="1"> Authorised pickup</label></div>
+<div class="col-12"><label class="form-label">Notes</label><textarea class="form-control" name="notes" rows="2" maxlength="2000"></textarea></div><div class="col-12"><button type="submit">Save emergency contact</button></div></div>
+</form>@endif
+</div>
+</section>
 </main></div></body></html>

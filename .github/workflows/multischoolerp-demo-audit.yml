@@ -18,7 +18,7 @@ jobs:
   inspect-public-demo:
     name: Inspect public Quick Demo roles and screens
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 180
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -36,15 +36,18 @@ jobs:
         working-directory: e2e
         env:
           DEMO_BASE_URL: https://demo.multischoolerp.com
-          DEMO_AUDIT_MAX_PAGES_PER_ROLE: "30"
-          DEMO_AUDIT_DELAY_MS: "650"
+          DEMO_AUDIT_MAX_PAGES_PER_ROLE: "600"
+          DEMO_AUDIT_DELAY_MS: "100"
         run: node benchmark/multischoolerp-demo-audit.js
       - name: Publish audit summary
         if: always()
         shell: bash
         run: |
           if [ -f e2e/benchmark-output/audit-summary.md ]; then
-            cat e2e/benchmark-output/audit-summary.md >> "$GITHUB_STEP_SUMMARY"
+            # GitHub limits each step summary to 1 MiB. Keep the full report in the
+            # uploaded artifact and publish a bounded preview here.
+            head -c 900000 e2e/benchmark-output/audit-summary.md >> "$GITHUB_STEP_SUMMARY"
+            printf "\n\n> Inline summary truncated to 900 KB; download the workflow artifact for the complete report.\n" >> "$GITHUB_STEP_SUMMARY"
           else
             echo "## MultiSchoolERP audit" >> "$GITHUB_STEP_SUMMARY"
             echo "The crawler did not produce a summary. Inspect job logs." >> "$GITHUB_STEP_SUMMARY"

@@ -29,14 +29,21 @@
 <aside class="tg-sidebar">
   <div class="tg-side-label">Workspace</div>
   <a class="tg-side-link active" href="{{ route('tagore.dashboard') }}"><span class="tg-side-icon">⌂</span>Overview</a>
+  <a class="tg-side-link" href="{{ route('tagore.audits.my') }}"><span class="tg-side-icon">✓</span>My audits</a>
+  @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR'])->isNotEmpty())
+    <a class="tg-side-link" href="{{ route('tagore.audits.index') }}"><span class="tg-side-icon">◉</span>Audit & alerts</a>
+  @endif
   @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty())
     <a class="tg-side-link" href="{{ route('tagore.examinations.index') }}"><span class="tg-side-icon">▤</span>Examinations</a>
+    <a class="tg-side-link" href="{{ route('tagore.homework.index') }}"><span class="tg-side-icon">▤</span>Homework &amp; assignments</a>
+    <a class="tg-side-link" href="{{ route('tagore.payroll.my-payslips') }}"><span class="tg-side-icon">₹</span>My payslips</a>
     @if($roles->contains('OWNER') || $roles->contains('ACCOUNTS') || $roles->intersect(['PRINCIPAL','HR'])->isNotEmpty())
       <a class="tg-side-link" href="{{ route('tagore.biometric.index') }}"><span class="tg-side-icon">◉</span>Biometric devices</a>
     @endif
   @endif
   @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR'])->isNotEmpty())
-    <a class="tg-side-link" href="{{ route('tagore.students.promotion.index') }}"><span class="tg-side-icon">⇧</span>Student promotion</a>
+    <a class="tg-side-link" href="{{ route('tagore.students.lifecycle.index') }}"><span class="tg-side-icon">⇧</span>Student lifecycle &amp; promotion</a>
+    <a class="tg-side-link" href="{{ route('tagore.attendance.corrections.index') }}"><span class="tg-side-icon">✓</span>Attendance corrections</a>
     <a class="tg-side-link" href="{{ route('tagore.tasks.index') }}"><span class="tg-side-icon">✓</span>Work management</a>
     <a class="tg-side-link" href="{{ route('tagore.staff.leave') }}"><span class="tg-side-icon">◷</span>People & leave</a>
   @endif
@@ -84,6 +91,15 @@
   @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','ACCOUNTS','HR','TRANSPORT','TRANSPORT_INCHARGE','HOSTEL','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE','TEACHER'])->isNotEmpty())
     <a class="tg-side-link" href="{{ route('tagore.operations.index') }}"><span class="tg-side-icon">⋮</span>All operations</a>
   @endif
+  @if($roles->intersect(['OWNER','ACCOUNTS','PRINCIPAL','COORDINATOR','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE','TEACHER','LIBRARIAN'])->isNotEmpty())
+    <a class="tg-side-link" href="{{ route('tagore.parity-workflows.index') }}"><span class="tg-side-icon">▤</span>Finance & workflows</a>
+  @endif
+  @if($roles->intersect(['OWNER','ACCOUNTS','HR'])->isNotEmpty())
+    <a class="tg-side-link" href="{{ route('tagore.device-integrations.index') }}"><span class="tg-side-icon">⌁</span>Device integrations</a>
+  @endif
+  @endif
+  @if($roles->intersect(['OWNER','ACCOUNTS','PRINCIPAL','COORDINATOR','TEACHER','LIBRARIAN','STUDENT','PARENT'])->isNotEmpty())
+    <a class="tg-side-link" href="{{ route('tagore.library.index') }}"><span class="tg-side-icon">▣</span>Library</a>
   @endif
 </aside>
 
@@ -257,7 +273,7 @@
     </section>
     <div class="tg-two">
       <div class="tg-card" style="padding:18px">
-        <div class="tg-section-head"><div><h3>Operational assurance</h3><p>Today's scheduled checks and independent verification</p></div><span class="tg-status {{ $ownerConsole['audit_summary']['failed'] ? 'danger' : ($ownerConsole['audit_summary']['overdue'] ? 'warning' : '') }}">{{ $ownerConsole['audit_summary']['scheduled'] ? 'Daily controls' : 'Not scheduled' }}</span></div>
+        <div class="tg-section-head"><div><h3>Operational assurance</h3><p>Today's scheduled checks and independent verification</p></div><div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap"><a class="tg-btn" href="{{ route('tagore.audits.index') }}">Open audit queue</a><span class="tg-status {{ $ownerConsole['audit_summary']['failed'] ? 'danger' : ($ownerConsole['audit_summary']['overdue'] ? 'warning' : '') }}">{{ $ownerConsole['audit_summary']['scheduled'] ? 'Daily controls' : 'Not scheduled' }}</span></div></div>
         <div class="tg-grid">
           <div class="tg-kpi"><div class="tg-kpi-label">Scheduled today</div><div class="tg-kpi-value">{{ number_format($ownerConsole['audit_summary']['scheduled']) }}</div></div>
           <div class="tg-kpi"><div class="tg-kpi-label">Independently verified</div><div class="tg-kpi-value">{{ number_format($ownerConsole['audit_summary']['verified']) }}</div></div>
@@ -454,7 +470,7 @@
           <a class="tg-module" href="{{ route('tagore.diary.index') }}"><b>Daily diary</b><span>Class updates and parent-facing school communication</span></a>
           @endif
           @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR'])->isNotEmpty())
-          <a class="tg-module" href="{{ route('tagore.students.promotion.index') }}"><b>Student lifecycle</b><span>Academic-year promotion and student progression</span></a>
+          <a class="tg-module" href="{{ route('tagore.students.lifecycle.index') }}"><b>Student lifecycle</b><span>Promotion, withdrawal, transfer, re-admission and audited reversal</span></a>
           @endif
           @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty())
           <a class="tg-module" href="{{ route('tagore.fieldwork.studio') }}"><b>Forms & fieldwork</b><span>Build forms, launch campaigns and review submissions</span></a>
@@ -593,6 +609,19 @@
     @endif
   </section>
   @endif
+<section class="tg-section" aria-label="Additional campus workflows">
+  <div class="tg-module-grid">
+    @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER','PARENT'])->isNotEmpty())
+    <a class="tg-module" href="{{ route('tagore.meetings.index') }}"><b>Parent–teacher meetings</b><span>Schedule conferences, book family slots and record meeting outcomes</span></a>
+    @endif
+    @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER','ACCOUNTS','PARENT','STUDENT'])->isNotEmpty())
+    <a class="tg-module" href="{{ route('tagore.knowledge.index') }}"><b>Knowledge assistant</b><span>Search approved institution guidance with role-filtered citations</span></a>
+    @endif
+    @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER','PARENT','STUDENT'])->isNotEmpty())
+    <a class="tg-module" href="{{ route('tagore.attendance.qr.index') }}"><b>Attendance pass & scanner</b><span>Issue a single-use pass and verify attendance at the school desk</span></a>
+    @endif
+  </div>
+</section>
 </main>
 </div>
 <nav class="tg-mobile-nav">

@@ -1,0 +1,789 @@
+<?php
+
+namespace App\Http\Controllers\Tagore;
+
+use App\Http\Controllers\Controller;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
+use Illuminate\View\View;
+
+class ParityWorkflowController extends Controller
+{
+    public function index(Request $request): View
+    {
+        [$roles, $ids] = $this->scope($request);
+        $this->allow($roles, ['OWNER','ACCOUNTS','PRINCIPAL','COORDINATOR','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE','TEACHER','LIBRARIAN','STUDENT','PARENT']);
+        $institutions = DB::table('tagore_institutions')->whereIn('id', $ids)->where('status','active')->whereNull('deleted_at')->orderBy('display_name')->get(['id','display_name','school_id']);
+        $schoolIds = $institutions->pluck('school_id')->filter()->unique()->values()->all();
+        $books = DB::table('books')->whereIn('school_id',$schoolIds)->orderBy('title')->limit(500)->get(['id','title','book_code','availability']);
+        $staffQuery = DB::table('users')->whereIn('school_id',$schoolIds)->where('status','active')->whereNull('deleted_at');
+        if ($roles->intersect(['STUDENT','PARENT'])->isNotEmpty()) {
+            // Self-service accounts must not receive the institution-wide borrower directory.
+            $staffQuery->where('id', $request->user()->id);
+        }
+        $staff = $staffQuery->orderBy('name')->limit(500)->get(['id','name','school_id']);
+        $classes = DB::table('standards_link')->whereIn('school_id',$schoolIds)->where('status',1)->whereNull('deleted_at')->orderBy('id')->get(['id','school_id','standard_id','section_id']);
+        $accounts = DB::table('tagore_finance_accounts')->whereIn('institution_id',$ids)->where('status','active')->orderBy('institution_id')->orderBy('code')->get();
+        $ledgerBalances = DB::table('tagore_finance_accounts as a')
+            ->leftJoin('tagore_finance_journal_lines as l','l.account_id','=','a.id')
+            ->leftJoin('tagore_finance_journals as j',function($join){$join->on('j.id','=','l.journal_id')->where('j.status','=','posted');})
+            ->whereIn('a.institution_id',$ids)->groupBy('a.id','a.institution_id','a.code','a.name','a.account_type','a.normal_balance','a.opening_balance')
+            ->orderBy('a.institution_id')->orderBy('a.code')
+            ->selectRaw('a.id,a.institution_id,a.code,a.name,a.account_type,a.normal_balance,a.opening_balance,COALESCE(SUM(CASE WHEN j.id IS NOT NULL THEN l.debit ELSE 0 END),0) as debit_total,COALESCE(SUM(CASE WHEN j.id IS NOT NULL THEN l.credit ELSE 0 END),0) as credit_total')->get();
+        $statementSummary=['asset'=>0.0,'liability'=>0.0,'equity'=>0.0,'income'=>0.0,'expense'=>0.0];
+        foreach($ledgerBalances as $balance){
+            $movement=$balance->normal_balance==='debit'?(float)$balance->debit_total-(float)$balance->credit_total:(float)$balance->credit_total-(float)$balance->debit_total;
+            $closing=(float)$balance->opening_balance+$movement;
+            if(array_key_exists($balance->account_type??'', $statementSummary)) $statementSummary[$balance->account_type]+=$closing;
+        }
+        $budgets=DB::table('tagore_finance_budgets as b')->join('tagore_finance_accounts as a','a.id','=','b.account_id')
+            ->whereIn('b.institution_id',$ids)->orderByDesc('b.period_start')->limit(100)
+            ->get(['b.*','a.code as account_code','a.name as account_name','a.normal_balance']);
+        foreach($budgets as $budget){
+            $totals=DB::table('tagore_finance_journal_lines as l')->join('tagore_finance_journals as j','j.id','=','l.journal_id')
+                ->where('j.institution_id',$budget->institution_id)->where('l.account_id',$budget->account_id)->where('j.status','posted')
+                ->whereDate('j.entry_date','>=',$budget->period_start)->whereDate('j.entry_date','<=',$budget->period_end)
+                ->selectRaw('COALESCE(SUM(l.debit),0) as debit_total,COALESCE(SUM(l.credit),0) as credit_total')->first();
+            $budget->actual_amount=$budget->normal_balance==='debit'?(float)$totals->debit_total-(float)$totals->credit_total:(float)$totals->credit_total-(float)$totals->debit_total;
+            $budget->variance=(float)$budget->budget_amount-(float)$budget->actual_amount;
+        }
+        $currentUserId=(int)$request->user()->id;
+        $journals = DB::table('tagore_finance_journals')->whereIn('institution_id',$ids)->orderByDesc('entry_date')->orderByDesc('id')->limit(100)->get();
+        $periods = DB::table('tagore_finance_periods')->whereIn('institution_id',$ids)->orderByDesc('starts_on')->limit(50)->get();
+        $bankLines = DB::table('tagore_finance_bank_statement_lines as b')->join('tagore_finance_accounts as a','a.id','=','b.account_id')
+            ->whereIn('b.institution_id',$ids)->orderByDesc('b.transaction_date')->limit(100)->get(['b.*','a.code as account_code','a.name as account_name']);
+        $journalLines = DB::table('tagore_finance_journal_lines as l')->join('tagore_finance_journals as j','j.id','=','l.journal_id')
+            ->whereIn('j.institution_id',$ids)->where('j.status','posted')->orderByDesc('j.entry_date')->limit(300)->get(['l.id','l.journal_id','l.account_id','l.debit','l.credit','j.institution_id','j.voucher_no','j.entry_date']);
+        $assets = DB::table('tagore_assets')->whereIn('institution_id',$ids)->whereNull('disposed_at')->orderBy('name')->limit(200)->get();
+        $maintenance = DB::table('tagore_asset_maintenance')->whereIn('institution_id',$ids)->orderByDesc('service_date')->limit(50)->get();
+        $disposals = DB::table('tagore_asset_disposals')->whereIn('institution_id',$ids)->where('status','pending')->orderBy('created_at')->limit(50)->get();
+        $stock = DB::table('tagore_hostel_mess_stock_items')->whereIn('institution_id',$ids)->where('status','active')->orderBy('name')->get();
+        $stockMovements = DB::table('tagore_hostel_mess_stock_movements')->whereIn('institution_id',$ids)->orderByDesc('id')->limit(50)->get();
+        $slots = DB::table('tagore_timetable_slots')->whereIn('institution_id',$ids)->where('status','active')->orderBy('day_of_week')->orderBy('period_no')->limit(200)->get();
+        $substitutions = DB::table('tagore_timetable_substitutions as s')->join('users as original','original.id','=','s.original_teacher_id')->join('users as substitute','substitute.id','=','s.substitute_teacher_id')
+            ->whereIn('s.institution_id',$ids)->orderByDesc('s.id')->limit(100)->get(['s.*','original.name as original_teacher_name','substitute.name as substitute_teacher_name']);
+        $reservationQuery = DB::table('tagore_library_reservations as r')->join('books as b','b.id','=','r.book_id')->join('users as u','u.id','=','r.user_id')
+            ->whereIn('r.institution_id',$ids);
+        $fineQuery = DB::table('tagore_library_fines as f')->join('users as u','u.id','=','f.user_id')->whereIn('f.institution_id',$ids);
+        if($roles->intersect(['STUDENT','PARENT'])->isNotEmpty()){
+            $reservationQuery->where('r.user_id',$request->user()->id);
+            $fineQuery->where('f.user_id',$request->user()->id);
+        }
+        $reservations = $reservationQuery->orderByDesc('r.id')->limit(100)->get(['r.*','b.title as book_title','u.name as borrower_name']);
+        $fines = $fineQuery->orderByDesc('f.id')->limit(100)->get(['f.*','u.name as borrower_name']);
+        return view('tagore.parity-workflows.index', compact('roles','institutions','schoolIds','books','staff','classes','accounts','ledgerBalances','statementSummary','budgets','currentUserId','journals','periods','bankLines','journalLines','assets','maintenance','disposals','stock','stockMovements','slots','substitutions','reservations','fines'));
+    }
+
+    public function financialStatements(Request $request): View
+    {
+        [$roles, $ids] = $this->scope($request);
+        $this->allow($roles, ['OWNER', 'ACCOUNTS']);
+        $data = $request->validate([
+            'institution_id' => ['nullable', 'integer'],
+            'from' => ['nullable', 'date'],
+            'to' => ['nullable', 'date'],
+        ]);
+        $institutionId = (int) ($data['institution_id'] ?? ($ids[0] ?? 0));
+        abort_unless(in_array($institutionId, $ids, true), 403);
+        $institution = DB::table('tagore_institutions')->where('id', $institutionId)
+            ->where('status', 'active')->whereNull('deleted_at')->first();
+        abort_unless($institution, 404);
+        $from = Carbon::parse($data['from'] ?? now()->startOfYear()->toDateString())->toDateString();
+        $to = Carbon::parse($data['to'] ?? today()->toDateString())->toDateString();
+        abort_if($from > $to, 422, 'Statement start date must be on or before its end date.');
+
+        $periodMovements = DB::table('tagore_finance_journal_lines as l')
+            ->join('tagore_finance_journals as j', 'j.id', '=', 'l.journal_id')
+            ->where('j.institution_id', $institutionId)->where('j.status', 'posted')
+            ->whereDate('j.entry_date', '>=', $from)->whereDate('j.entry_date', '<=', $to)
+            ->groupBy('l.account_id')
+            ->selectRaw('l.account_id, COALESCE(SUM(l.debit),0) as debit_total, COALESCE(SUM(l.credit),0) as credit_total')
+            ->get()->keyBy('account_id');
+
+        $openingMovements = DB::table('tagore_finance_journal_lines as l')
+            ->join('tagore_finance_journals as j', 'j.id', '=', 'l.journal_id')
+            ->where('j.institution_id', $institutionId)->where('j.status', 'posted')
+            ->whereDate('j.entry_date', '<', $from)
+            ->groupBy('l.account_id')
+            ->selectRaw('l.account_id, COALESCE(SUM(l.debit),0) as debit_total, COALESCE(SUM(l.credit),0) as credit_total')
+            ->get()->keyBy('account_id');
+
+        $accounts = DB::table('tagore_finance_accounts')->where('institution_id', $institutionId)
+            ->where('status', 'active')->orderBy('code')->get();
+        $rows = $accounts->map(function ($account) use ($periodMovements, $openingMovements) {
+            $period = $periodMovements->get($account->id);
+            $before = $openingMovements->get($account->id);
+            $periodDebit = (float) ($period->debit_total ?? 0);
+            $periodCredit = (float) ($period->credit_total ?? 0);
+            $beforeDebit = (float) ($before->debit_total ?? 0);
+            $beforeCredit = (float) ($before->credit_total ?? 0);
+            $debitNormal = $account->normal_balance === 'debit';
+            $opening = (float) $account->opening_balance + ($debitNormal ? $beforeDebit - $beforeCredit : $beforeCredit - $beforeDebit);
+            $periodMovement = $debitNormal ? $periodDebit - $periodCredit : $periodCredit - $periodDebit;
+            $closing = round($opening + $periodMovement, 2);
+            $periodAmount = match ($account->account_type) {
+                'income' => round($periodCredit - $periodDebit, 2),
+                'expense' => round($periodDebit - $periodCredit, 2),
+                default => 0.0,
+            };
+            $account->period_debit = round($periodDebit, 2);
+            $account->period_credit = round($periodCredit, 2);
+            $account->opening_balance_at_start = round($opening, 2);
+            $account->period_movement = round($periodMovement, 2);
+            $account->closing_balance = $closing;
+            $account->period_amount = $periodAmount;
+            return $account;
+        });
+
+        $incomeRows = $rows->where('account_type', 'income')->values();
+        $expenseRows = $rows->where('account_type', 'expense')->values();
+        $assetRows = $rows->where('account_type', 'asset')->values();
+        $liabilityRows = $rows->where('account_type', 'liability')->values();
+        $equityRows = $rows->where('account_type', 'equity')->values();
+        $incomeTotal = round((float) $incomeRows->sum('period_amount'), 2);
+        $expenseTotal = round((float) $expenseRows->sum('period_amount'), 2);
+        $netSurplus = round($incomeTotal - $expenseTotal, 2);
+        $assetTotal = round((float) $assetRows->sum('closing_balance'), 2);
+        $liabilityTotal = round((float) $liabilityRows->sum('closing_balance'), 2);
+        $equityTotal = round((float) $equityRows->sum('closing_balance'), 2);
+        $equityIncludingSurplus = round($equityTotal + $netSurplus, 2);
+        $balanceDifference = round($assetTotal - $liabilityTotal - $equityIncludingSurplus, 2);
+
+        $trialDebit = 0.0;
+        $trialCredit = 0.0;
+        foreach ($rows as $row) {
+            if ($row->closing_balance >= 0) {
+                if ($row->normal_balance === 'debit') $trialDebit += $row->closing_balance;
+                else $trialCredit += $row->closing_balance;
+            } else {
+                if ($row->normal_balance === 'debit') $trialCredit += abs($row->closing_balance);
+                else $trialDebit += abs($row->closing_balance);
+            }
+        }
+        $cashRows = $assetRows->filter(fn ($row) => preg_match('/cash|bank|petty/i', $row->code.' '.$row->name))->values();
+        $cashOpening = round((float) $cashRows->sum('opening_balance_at_start'), 2);
+        $cashMovement = round((float) $cashRows->sum('period_movement'), 2);
+        $cashClosing = round((float) $cashRows->sum('closing_balance'), 2);
+        $cashAccountIds = $cashRows->pluck('id')->map(fn ($id) => (int) $id)->all();
+        $cashFlowMovements = DB::table('tagore_finance_journal_lines as l')
+            ->join('tagore_finance_journals as j', 'j.id', '=', 'l.journal_id')
+            ->join('tagore_finance_accounts as a', 'a.id', '=', 'l.account_id')
+            ->where('j.institution_id', $institutionId)->where('j.status', 'posted')
+            ->whereDate('j.entry_date', '>=', $from)->whereDate('j.entry_date', '<=', $to)
+            ->whereExists(function ($query) use ($cashAccountIds) {
+                $query->selectRaw('1')->from('tagore_finance_journal_lines as cash_line')
+                    ->whereColumn('cash_line.journal_id', 'j.id')->whereIn('cash_line.account_id', $cashAccountIds);
+            })
+            ->whereNotIn('l.account_id', $cashAccountIds)
+            ->groupBy('a.cash_flow_activity')
+            ->selectRaw("COALESCE(a.cash_flow_activity, 'unclassified') as activity, COALESCE(SUM(l.credit - l.debit), 0) as amount")
+            ->get()->keyBy('activity');
+        $cashFlowRows = collect(['operating', 'investing', 'financing', 'unclassified'])->mapWithKeys(fn ($activity) => [
+            $activity => round((float) ($cashFlowMovements->get($activity)->amount ?? 0), 2),
+        ]);
+        $cashFlowTotal = round((float) $cashFlowRows->sum(), 2);
+        $cashFlowUnclassified = (float) $cashFlowRows->get('unclassified', 0);
+        $cashFlowDifference = round($cashMovement - $cashFlowTotal, 2);
+        $cashFlowComplete = $cashAccountIds !== [] && abs($cashFlowUnclassified) < 0.01 && abs($cashFlowDifference) < 0.01;
+        $cashFlowAccounts = $accounts->filter(fn ($account) => !in_array((int) $account->id, $cashAccountIds, true))->values();
+
+        $institutions = DB::table('tagore_institutions')->whereIn('id', $ids)
+            ->where('status', 'active')->whereNull('deleted_at')->orderBy('display_name')
+            ->get(['id', 'display_name']);
+
+        return view('tagore.finance.statements', compact(
+            'institution', 'institutions', 'institutionId', 'from', 'to', 'incomeRows', 'expenseRows',
+            'assetRows', 'liabilityRows', 'equityRows', 'incomeTotal', 'expenseTotal',
+            'netSurplus', 'assetTotal', 'liabilityTotal', 'equityTotal', 'equityIncludingSurplus',
+            'balanceDifference', 'trialDebit', 'trialCredit', 'cashRows', 'cashOpening',
+            'cashMovement', 'cashClosing', 'cashFlowRows', 'cashFlowTotal', 'cashFlowUnclassified',
+            'cashFlowDifference', 'cashFlowComplete', 'cashFlowAccounts'
+        ));
+    }
+
+    public function storeJournal(Request $request)
+    {
+        [$roles,$ids] = $this->scope($request); $this->allow($roles,['OWNER','ACCOUNTS']);
+        $data = $request->validate([
+            'institution_id'=>'required|integer','entry_date'=>'required|date','voucher_type'=>'required|in:journal,receipt,payment,contra,adjustment',
+            'narration'=>'required|string|max:500','lines'=>'required|array|min:2',
+            'lines.*.account_id'=>'required|integer','lines.*.debit'=>'required|numeric|min:0',
+            'lines.*.credit'=>'required|numeric|min:0','lines.*.line_memo'=>'nullable|string|max:255',
+        ]);
+        $institutionId=(int)$data['institution_id']; abort_unless(in_array($institutionId,$ids,true),403);
+        $debit=0.0; $credit=0.0;
+        foreach($data['lines'] as $line){
+            $d=round((float)$line['debit'],2); $c=round((float)$line['credit'],2);
+            if(($d>0 && $c>0) || ($d<=0 && $c<=0)) throw ValidationException::withMessages(['lines'=>'Each journal line must contain either a debit or a credit, not both.']);
+            abort_unless(DB::table('tagore_finance_accounts')->where('id',$line['account_id'])->where('institution_id',$institutionId)->where('status','active')->exists(),422,'A ledger account is outside the selected institution or inactive.');
+            $debit += $d; $credit += $c;
+        }
+        if($debit<=0 || abs($debit-$credit)>0.009) throw ValidationException::withMessages(['lines'=>'The journal must balance: total debit must equal total credit and be greater than zero.']);
+        $id=DB::transaction(function() use($data,$institutionId,$request,$debit){
+            $voucher='JV-'.$institutionId.'-'.now()->format('YmdHis').'-'.Str::upper(Str::random(4));
+            $journalId=DB::table('tagore_finance_journals')->insertGetId([
+                'institution_id'=>$institutionId,'voucher_no'=>$voucher,'voucher_type'=>$data['voucher_type'],
+                'entry_date'=>$data['entry_date'],'narration'=>trim($data['narration']),'status'=>'draft',
+                'created_by'=>$request->user()->id,'created_at'=>now(),'updated_at'=>now(),
+            ]);
+            foreach($data['lines'] as $line) DB::table('tagore_finance_journal_lines')->insert([
+                'journal_id'=>$journalId,'account_id'=>$line['account_id'],'line_memo'=>$line['line_memo']??null,
+                'debit'=>round((float)$line['debit'],2),'credit'=>round((float)$line['credit'],2),'created_at'=>now(),'updated_at'=>now(),
+            ]);
+            return $journalId;
+        });
+        return back()->with('success','Balanced journal '.$id.' saved as draft. It must be posted by an authorised finance user.');
+    }
+
+    public function postJournal(Request $request,int $journalId)
+    {
+        [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','ACCOUNTS']);
+        DB::transaction(function() use($journalId,$ids,$request){
+            $journal=DB::table('tagore_finance_journals')->where('id',$journalId)->lockForUpdate()->first();
+            abort_unless($journal && in_array((int)$journal->institution_id,$ids,true),404);
+            abort_unless($journal->status==='draft',422,'Only draft journals can be posted.');
+            $this->assertOpenPeriod((int)$journal->institution_id,(string)$journal->entry_date);
+            $invalidLines=DB::table('tagore_finance_journal_lines')->where('journal_id',$journalId)->where(function($query){
+                $query->where(function($line){$line->where('debit','>',0)->where('credit','>',0);})
+                    ->orWhere(function($line){$line->where('debit','<=',0)->where('credit','<=',0);});
+            })->count();
+            $totals=DB::table('tagore_finance_journal_lines')->where('journal_id',$journalId)
+                ->selectRaw('COALESCE(SUM(debit),0) as debit_total, COALESCE(SUM(credit),0) as credit_total')->first();
+            if($invalidLines>0 || !$totals || (float)$totals->debit_total<=0 || abs((float)$totals->debit_total-(float)$totals->credit_total)>0.009)
+                throw ValidationException::withMessages(['journal'=>'Journal is not balanced; posting was refused.']);
+            DB::table('tagore_finance_journals')->where('id',$journalId)->update(['status'=>'posted','posted_by'=>$request->user()->id,'posted_at'=>now(),'updated_at'=>now()]);
+        });
+        return back()->with('success','Journal posted. Posted entries are immutable; use a reversal for corrections.');
+    }
+
+    public function reverseJournal(Request $request,int $journalId)
+    {
+        [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','ACCOUNTS']);
+        $newId=DB::transaction(function() use($journalId,$ids,$request){
+            $source=DB::table('tagore_finance_journals')->where('id',$journalId)->lockForUpdate()->first();
+            abort_unless($source && in_array((int)$source->institution_id,$ids,true),404);
+            abort_unless($source->status==='posted',422,'Only posted journals can be reversed.');
+            abort_if(DB::table('tagore_finance_journals')->where('reversal_of',$journalId)->exists(),422,'This journal has already been reversed.');
+            $this->assertOpenPeriod((int)$source->institution_id,today()->toDateString());
+            $voucher='RV-'.$source->institution_id.'-'.now()->format('YmdHis').'-'.Str::upper(Str::random(4));
+            $id=DB::table('tagore_finance_journals')->insertGetId([
+                'institution_id'=>$source->institution_id,'voucher_no'=>$voucher,'voucher_type'=>'adjustment',
+                'entry_date'=>today()->toDateString(),'narration'=>'Reversal of '.$source->voucher_no.': '.$source->narration,
+                'status'=>'posted','reversal_of'=>$journalId,'created_by'=>$request->user()->id,
+                'posted_by'=>$request->user()->id,'posted_at'=>now(),'created_at'=>now(),'updated_at'=>now(),
+            ]);
+            $lines=DB::table('tagore_finance_journal_lines')->where('journal_id',$journalId)->get();
+            foreach($lines as $line) DB::table('tagore_finance_journal_lines')->insert([
+                'journal_id'=>$id,'account_id'=>$line->account_id,'line_memo'=>'Reversal: '.$line->line_memo,
+                'debit'=>$line->credit,'credit'=>$line->debit,'created_at'=>now(),'updated_at'=>now(),
+            ]);
+            DB::table('tagore_finance_journals')->where('id',$journalId)->update(['status'=>'reversed','updated_at'=>now()]);
+            return $id;
+        });
+        return back()->with('success','Compensating reversal posted as journal '.$newId.'. The original journal remains in the audit history.');
+    }
+
+    public function storeBankLine(Request $request)
+    {
+        [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','ACCOUNTS']);
+        $d=$request->validate(['institution_id'=>'required|integer','account_id'=>'required|integer','bank_reference'=>'nullable|string|max:160','transaction_date'=>'required|date','amount'=>'required|numeric|min:0.01','direction'=>'required|in:debit,credit','description'=>'nullable|string|max:500']);
+        abort_unless(in_array((int)$d['institution_id'],$ids,true),403);
+        abort_unless(DB::table('tagore_finance_accounts')->where('id',$d['account_id'])->where('institution_id',$d['institution_id'])->exists(),422,'Bank account is outside the selected institution.');
+        if(!empty($d['bank_reference'])) abort_if(DB::table('tagore_finance_bank_statement_lines')->where('institution_id',$d['institution_id'])->where('account_id',$d['account_id'])->where('bank_reference',$d['bank_reference'])->exists(),422,'This bank reference is already imported.');
+        DB::table('tagore_finance_bank_statement_lines')->insert($d+[
+            'status'=>'unmatched','imported_by'=>$request->user()->id,'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        return back()->with('success','Bank statement line imported for reconciliation.');
+    }
+
+    public function matchBankLine(Request $request,int $bankLineId)
+    {
+        [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','ACCOUNTS']);
+        $d=$request->validate(['journal_line_id'=>'required|integer']);
+        DB::transaction(function()use($bankLineId,$ids,$d,$request){
+            $bank=DB::table('tagore_finance_bank_statement_lines')->where('id',$bankLineId)->lockForUpdate()->first();
+            abort_unless($bank && in_array((int)$bank->institution_id,$ids,true),404);
+            abort_unless($bank->status==='unmatched',422,'Bank statement line is already reconciled.');
+            $line=DB::table('tagore_finance_journal_lines as l')->join('tagore_finance_journals as j','j.id','=','l.journal_id')
+                ->where('l.id',$d['journal_line_id'])->where('j.institution_id',$bank->institution_id)->where('j.status','posted')
+                ->first(['l.*','j.id as journal_id']);
+            abort_unless($line,422,'Only a posted journal line in the same institution can be matched.');
+            abort_unless((int)$line->account_id===(int)$bank->account_id,422,'Bank statement and journal line must use the same ledger account.');
+            $ledgerAmount=$bank->direction==='credit'?(float)$line->debit:(float)$line->credit;
+            abort_unless($ledgerAmount>0 && abs($ledgerAmount-(float)$bank->amount)<0.009,422,'Bank amount and ledger direction/value do not match.');
+            abort_if(DB::table('tagore_finance_bank_statement_lines')->where('matched_line_id',$line->id)->exists(),422,'This journal line has already been reconciled to another bank line.');
+            DB::table('tagore_finance_bank_statement_lines')->where('id',$bankLineId)->update([
+                'status'=>'matched','matched_journal_id'=>$line->journal_id,'matched_line_id'=>$line->id,
+                'matched_by'=>$request->user()->id,'matched_at'=>now(),'updated_at'=>now(),
+            ]);
+        });
+        return back()->with('success','Bank statement line matched to a posted ledger entry.');
+    }
+
+    public function storeBudget(Request $request)
+    {
+        [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','ACCOUNTS']);
+        $d=$request->validate([
+            'institution_id'=>'required|integer','account_id'=>'required|integer','fiscal_year'=>'required|string|max:9',
+            'period_start'=>'required|date','period_end'=>'required|date|after_or_equal:period_start',
+            'budget_amount'=>'required|numeric|min:0.01','notes'=>'nullable|string|max:500',
+        ]);
+        $institutionId=(int)$d['institution_id']; abort_unless(in_array($institutionId,$ids,true),403);
+        abort_unless(DB::table('tagore_finance_accounts')->where('id',$d['account_id'])->where('institution_id',$institutionId)->where('status','active')->exists(),422,'Budget account must be active and belong to the selected institution.');
+        $closedOverlap=DB::table('tagore_finance_periods')->where('institution_id',$institutionId)->where('status','closed')
+            ->whereDate('starts_on','<=',$d['period_end'])->whereDate('ends_on','>=',$d['period_start'])->exists();
+        abort_if($closedOverlap,422,'A budget cannot be created across a closed finance period.');
+        abort_if(DB::table('tagore_finance_budgets')->where('institution_id',$institutionId)->where('account_id',$d['account_id'])
+            ->whereDate('period_start',$d['period_start'])->whereDate('period_end',$d['period_end'])->exists(),422,'A budget already exists for this account and date range.');
+        DB::table('tagore_finance_budgets')->insert([
+            'institution_id'=>$institutionId,'account_id'=>$d['account_id'],'fiscal_year'=>trim($d['fiscal_year']),
+            'period_start'=>$d['period_start'],'period_end'=>$d['period_end'],'budget_amount'=>round((float)$d['budget_amount'],2),
+            'status'=>'draft','notes'=>$d['notes']??null,'created_by'=>$request->user()->id,'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        return back()->with('success','Budget saved as draft. A different finance user must approve it.');
+    }
+
+    public function decideBudget(Request $request,int $budgetId)
+    {
+        [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','ACCOUNTS']);
+        $d=$request->validate(['decision'=>'required|in:approved,rejected','approval_note'=>'nullable|string|max:500']);
+        DB::transaction(function()use($budgetId,$ids,$d,$request){
+            $budget=DB::table('tagore_finance_budgets')->where('id',$budgetId)->lockForUpdate()->first();
+            abort_unless($budget && in_array((int)$budget->institution_id,$ids,true),404);
+            abort_unless($budget->status==='draft',422,'Only draft budgets can be reviewed.');
+            abort_if((int)$budget->created_by===(int)$request->user()->id,403,'A user cannot approve or reject their own budget.');
+            DB::table('tagore_finance_budgets')->where('id',$budgetId)->update([
+                'status'=>$d['decision'],'approved_by'=>$request->user()->id,'approved_at'=>now(),
+                'approval_note'=>$d['approval_note']??null,'updated_at'=>now(),
+            ]);
+        });
+        return back()->with('success','Budget '.$d['decision'].' by an independent finance reviewer.');
+    }
+
+    public function exportTally(Request $request)
+    {
+        [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','ACCOUNTS']);
+        $d=$request->validate(['institution_id'=>'required|integer','from'=>'required|date','to'=>'required|date|after_or_equal:from']);
+        $institutionId=(int)$d['institution_id']; abort_unless(in_array($institutionId,$ids,true),403);
+        $query=DB::table('tagore_finance_journal_lines as l')
+            ->join('tagore_finance_journals as j','j.id','=','l.journal_id')
+            ->join('tagore_finance_accounts as a','a.id','=','l.account_id')
+            ->where('j.institution_id',$institutionId)->where('j.status','posted')
+            ->whereDate('j.entry_date','>=',$d['from'])->whereDate('j.entry_date','<=',$d['to'])
+            ->orderBy('j.entry_date')->orderBy('j.voucher_no')->orderBy('l.id')
+            ->select(['j.entry_date','j.voucher_no','j.voucher_type','j.narration','a.code as ledger_code','a.name as ledger_name','l.line_memo','l.debit','l.credit']);
+        $filename='tagore-tally-ledger-'.$institutionId.'-'.$d['from'].'-'.$d['to'].'.csv';
+        return response()->streamDownload(function()use($query){
+            $out=fopen('php://output','w');
+            fputcsv($out,['Date','Voucher No','Voucher Type','Narration','Ledger Code','Ledger Name','Line Memo','Debit','Credit']);
+            $safe=function($value){$value=(string)$value;return preg_match('/^[=+@-]/',$value)?("'".$value):$value;};
+            foreach($query->cursor() as $line){
+                fputcsv($out,[$line->entry_date,$safe($line->voucher_no),$safe($line->voucher_type),$safe($line->narration),
+                    $safe($line->ledger_code),$safe($line->ledger_name),$safe($line->line_memo),number_format((float)$line->debit,2,'.',''),number_format((float)$line->credit,2,'.','')]);
+            }
+            fclose($out);
+        },$filename,['Content-Type'=>'text/csv; charset=UTF-8']);
+    }
+
+    public function createFinancePeriod(Request $request)
+    {
+        [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','ACCOUNTS']);
+        $data=$request->validate(['institution_id'=>'required|integer','starts_on'=>'required|date','ends_on'=>'required|date|after_or_equal:starts_on']);
+        abort_unless(in_array((int)$data['institution_id'],$ids,true),403);
+        abort_if(DB::table('tagore_finance_periods')->where('institution_id',$data['institution_id'])
+            ->whereDate('starts_on','<=',$data['ends_on'])->whereDate('ends_on','>=',$data['starts_on'])->exists(),422,'A finance period already exists for overlapping dates.');
+        DB::table('tagore_finance_periods')->insert($data+['status'=>'open','created_at'=>now(),'updated_at'=>now()]);
+        return back()->with('success','Finance period opened.');
+    }
+
+    public function closeFinancePeriod(Request $request,int $periodId)
+    {
+        [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','ACCOUNTS']);
+        DB::transaction(function() use($periodId,$ids,$request){
+            $period=DB::table('tagore_finance_periods')->where('id',$periodId)->lockForUpdate()->first();
+            abort_unless($period && in_array((int)$period->institution_id,$ids,true),404);
+            abort_unless($period->status==='open',422,'Finance period is already closed.');
+            $drafts=DB::table('tagore_finance_journals')->where('institution_id',$period->institution_id)->where('status','draft')
+                ->whereDate('entry_date','>=',$period->starts_on)->whereDate('entry_date','<=',$period->ends_on)->count();
+            abort_if($drafts>0,422,'Post or cancel every draft journal in this period before closing it.');
+            $unmatchedBankLines=DB::table('tagore_finance_bank_statement_lines')->where('institution_id',$period->institution_id)->where('status','unmatched')
+                ->whereDate('transaction_date','>=',$period->starts_on)->whereDate('transaction_date','<=',$period->ends_on)->count();
+            abort_if($unmatchedBankLines>0,422,'Reconcile every imported bank statement line in this period before closing it.');
+            DB::table('tagore_finance_periods')->where('id',$periodId)->update(['status'=>'closed','closed_by'=>$request->user()->id,'closed_at'=>now(),'updated_at'=>now()]);
+        });
+        return back()->with('success','Finance period closed. New postings in this date range are blocked.');
+    }
+
+    public function storeFinanceAccount(Request $request)
+    {
+        [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','ACCOUNTS']);
+        $d=$request->validate(['institution_id'=>'required|integer','code'=>'required|string|max:32','name'=>'required|string|max:160','account_type'=>'required|in:asset,liability,equity,income,expense','normal_balance'=>'required|in:debit,credit','cash_flow_activity'=>'nullable|in:operating,investing,financing','parent_id'=>'nullable|integer','opening_balance'=>'required|numeric|min:0']);
+        abort_unless(in_array((int)$d['institution_id'],$ids,true),403);
+        $d['code']=strtoupper(trim($d['code']));
+        $expectedNormalBalance=in_array($d['account_type'],['asset','expense'],true)?'debit':'credit';
+        abort_unless($d['normal_balance']===$expectedNormalBalance,422,'Normal balance must follow the selected account type; contra accounts are not enabled in this chart.');
+        abort_if(DB::table('tagore_finance_accounts')->where('institution_id',$d['institution_id'])->where('code',$d['code'])->exists(),422,'Account code already exists in this institution.');
+        if(!empty($d['parent_id'])) abort_unless(DB::table('tagore_finance_accounts')->where('id',$d['parent_id'])->where('institution_id',$d['institution_id'])->exists(),422,'Parent account is outside this institution.');
+        DB::table('tagore_finance_accounts')->insert($d+['status'=>'active','created_at'=>now(),'updated_at'=>now()]);
+        return back()->with('success','Ledger account created.');
+    }
+
+    public function updateCashFlowActivity(Request $request, int $accountId)
+    {
+        [$roles, $ids] = $this->scope($request);
+        $this->allow($roles, ['OWNER', 'ACCOUNTS']);
+        $data = $request->validate(['cash_flow_activity' => ['nullable', 'in:operating,investing,financing']]);
+        $account = DB::table('tagore_finance_accounts')->where('id', $accountId)
+            ->whereIn('institution_id', $ids)->first();
+        abort_unless($account, 404);
+        $previous = $account->cash_flow_activity ?? null;
+        $next = $data['cash_flow_activity'] ?? null;
+        if ($previous === $next) return back()->with('success', 'Cash-flow classification is unchanged.');
+
+        DB::transaction(function () use ($request, $account, $previous, $next) {
+            DB::table('tagore_finance_accounts')->where('id', $account->id)->update([
+                'cash_flow_activity' => $next,
+                'cash_flow_activity_updated_by' => $request->user()->id,
+                'cash_flow_activity_updated_at' => now(),
+                'updated_at' => now(),
+            ]);
+            DB::table('tagore_finance_account_classification_events')->insert([
+                'institution_id' => $account->institution_id,
+                'account_id' => $account->id,
+                'previous_activity' => $previous,
+                'new_activity' => $next,
+                'changed_by' => $request->user()->id,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        });
+
+        return back()->with('success', 'Cash-flow classification updated and audit-recorded.');
+    }
+
+    public function configureAssetDepreciation(Request $request)
+    {
+        [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','ACCOUNTS']);
+        $d=$request->validate(['institution_id'=>'required|integer','asset_id'=>'required|integer','serial_no'=>'nullable|string|max:120','useful_life_months'=>'required|integer|min:1|max:1200','salvage_value'=>'required|numeric|min:0','depreciation_method'=>'required|in:straight_line']);
+        abort_unless(in_array((int)$d['institution_id'],$ids,true),403);
+        $asset=DB::table('tagore_assets')->where('id',$d['asset_id'])->where('institution_id',$d['institution_id'])->whereNull('disposed_at')->first();
+        abort_unless($asset,404);
+        abort_if((float)$d['salvage_value']>(float)$asset->cost,422,'Salvage value cannot exceed the recorded asset cost.');
+        DB::table('tagore_assets')->where('id',$asset->id)->update([
+            'serial_no'=>$d['serial_no']??null,'useful_life_months'=>$d['useful_life_months'],
+            'salvage_value'=>$d['salvage_value'],'depreciation_method'=>$d['depreciation_method'],'updated_at'=>now(),
+        ]);
+        return back()->with('success','Asset depreciation policy saved.');
+    }
+
+    public function assignAsset(Request $request)
+    {
+        [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','PRINCIPAL']);
+        $d=$request->validate(['institution_id'=>'required|integer','asset_id'=>'required|integer','assigned_to'=>'nullable|integer','department'=>'nullable|string|max:100']);
+        abort_unless(in_array((int)$d['institution_id'],$ids,true),403);
+        DB::transaction(function()use($d,$request){
+            $asset=DB::table('tagore_assets')->where('id',$d['asset_id'])->where('institution_id',$d['institution_id'])->whereNull('disposed_at')->lockForUpdate()->first();
+            abort_unless($asset,404);
+            if(!empty($d['assigned_to'])) abort_unless(DB::table('tagore_user_roles')->where('user_id',$d['assigned_to'])->where('institution_id',$d['institution_id'])->where('status','active')->exists(),422,'Assignee has no active role in this institution.');
+            DB::table('tagore_assets')->where('id',$asset->id)->update(['assigned_to'=>$d['assigned_to']??null,'department'=>$d['department']??$asset->department,'updated_at'=>now()]);
+            DB::table('tagore_asset_events')->insert([
+                'institution_id'=>$d['institution_id'],'asset_id'=>$asset->id,'event_type'=>'assignment',
+                'from_user_id'=>$asset->assigned_to,'to_user_id'=>$d['assigned_to']??null,
+                'notes'=>'Asset assignment updated.','performed_by'=>$request->user()->id,'created_at'=>now(),'updated_at'=>now(),
+            ]);
+        });
+        return back()->with('success','Asset assignment recorded in its history.');
+    }
+
+    public function runAssetDepreciation(Request $request)
+    {
+        [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','ACCOUNTS']);
+        $d=$request->validate(['institution_id'=>'required|integer','through_date'=>'required|date']);
+        abort_unless(in_array((int)$d['institution_id'],$ids,true),403);
+        $this->assertOpenPeriod((int)$d['institution_id'],(string)$d['through_date']);
+        $through=Carbon::parse($d['through_date'])->endOfMonth();
+        $updated=0;
+        DB::transaction(function()use($d,$through,$request,&$updated){
+            $assets=DB::table('tagore_assets')->where('institution_id',$d['institution_id'])->whereNull('disposed_at')
+                ->whereNotNull('purchase_date')->whereNotNull('useful_life_months')->where('useful_life_months','>',0)->lockForUpdate()->get();
+            foreach($assets as $asset){
+                if((float)$asset->cost <= (float)$asset->salvage_value) continue;
+                $purchaseMonth=Carbon::parse($asset->purchase_date)->startOfMonth();
+                if($through->lt($purchaseMonth)) continue;
+                $last=$asset->last_depreciated_on ? Carbon::parse($asset->last_depreciated_on)->startOfMonth() : $purchaseMonth->copy()->subMonth();
+                $months=max(0,(((int)$through->format('Y')-(int)$last->format('Y'))*12)+((int)$through->format('n')-(int)$last->format('n')));
+                if($months===0) continue;
+                $monthly=((float)$asset->cost-(float)$asset->salvage_value)/(int)$asset->useful_life_months;
+                $remaining=max(0,(float)$asset->cost-(float)$asset->salvage_value-(float)$asset->accumulated_depreciation);
+                $amount=min($remaining,round($monthly*$months,2));
+                if($amount<=0) continue;
+                DB::table('tagore_assets')->where('id',$asset->id)->update([
+                    'accumulated_depreciation'=>round((float)$asset->accumulated_depreciation+$amount,2),
+                    'last_depreciated_on'=>$through->toDateString(),'updated_at'=>now(),
+                ]);
+                DB::table('tagore_asset_events')->insert([
+                    'institution_id'=>$asset->institution_id,'asset_id'=>$asset->id,'event_type'=>'depreciation',
+                    'amount'=>$amount,'notes'=>'Straight-line depreciation through '.$through->toDateString(),
+                    'performed_by'=>$request->user()->id,'created_at'=>now(),'updated_at'=>now(),
+                ]);
+                $updated++;
+            }
+        });
+        return back()->with('success',"Depreciation recorded for {$updated} asset(s). Post the corresponding depreciation journal using the finance ledger.");
+    }
+
+    public function assessLibraryFine(Request $request)
+    {
+        [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','PRINCIPAL','LIBRARIAN']);
+        $d=$request->validate(['institution_id'=>'required|integer','lending_id'=>'required|integer','amount'=>'required|numeric|min:0.01']);
+        abort_unless(in_array((int)$d['institution_id'],$ids,true),403);
+        $loan=DB::table('books_lending as l')->join('books as b',function($join){
+                $join->on('b.id','=','l.book_id')->orOn(function($legacy){$legacy->on('b.book_code','=','l.book_code_no')->whereNull('l.book_id');});
+            })
+            ->join('users as borrower','borrower.id','=','l.user_id')
+            ->whereColumn('b.school_id','borrower.school_id')
+            ->where('l.id',$d['lending_id'])->where('l.status','returned')->whereNull('l.deleted_at')->where('b.school_id',DB::table('tagore_institutions')->where('id',$d['institution_id'])->value('school_id'))
+            ->first(['l.id','l.user_id']);
+        abort_unless($loan && $loan->user_id,404);
+        abort_if(DB::table('tagore_library_fines')->where('lending_id',$loan->id)->exists(),422,'A fine has already been assessed for this lending record.');
+        DB::table('tagore_library_fines')->insert([
+            'institution_id'=>$d['institution_id'],'lending_id'=>$loan->id,'user_id'=>$loan->user_id,
+            'amount'=>round((float)$d['amount'],2),'paid_amount'=>0,'status'=>'unpaid','assessed_on'=>today(),
+            'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        return back()->with('success','Library fine assessed. It is separately recorded from the original loan.');
+    }
+
+    public function payLibraryFine(Request $request,int $fineId)
+    {
+        [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','ACCOUNTS','CASHIER']);
+        $d=$request->validate(['amount'=>'required|numeric|min:0.01']);
+        DB::transaction(function()use($fineId,$ids,$d){
+            $fine=DB::table('tagore_library_fines')->where('id',$fineId)->whereIn('institution_id',$ids)->lockForUpdate()->first();
+            abort_unless($fine,404);
+            $next=round((float)$fine->paid_amount+(float)$d['amount'],2);
+            abort_if($next>(float)$fine->amount+0.001,422,'Payment exceeds the outstanding fine balance.');
+            DB::table('tagore_library_fines')->where('id',$fineId)->update([
+                'paid_amount'=>$next,'status'=>$next+0.001>=(float)$fine->amount?'paid':'partial',
+                'paid_at'=>$next+0.001>=(float)$fine->amount?now():null,'updated_at'=>now(),
+            ]);
+        });
+        return back()->with('success','Library fine payment recorded.');
+    }
+
+    public function storeAssetMaintenance(Request $request)
+    {
+        [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','PRINCIPAL','ACCOUNTS']);
+        $d=$request->validate(['institution_id'=>'required|integer','asset_id'=>'required|integer','description'=>'required|string|max:500','cost'=>'required|numeric|min:0','service_date'=>'required|date']);
+        abort_unless(in_array((int)$d['institution_id'],$ids,true),403);
+        abort_unless(DB::table('tagore_assets')->where('id',$d['asset_id'])->where('institution_id',$d['institution_id'])->whereNull('disposed_at')->exists(),422,'Asset is outside the institution or already disposed.');
+        DB::table('tagore_asset_maintenance')->insert($d+['status'=>'open','created_by'=>$request->user()->id,'created_at'=>now(),'updated_at'=>now()]);
+        return back()->with('success','Asset maintenance record created.');
+    }
+
+    public function decideAssetMaintenance(Request $request,int $maintenanceId)
+    {
+        [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','ACCOUNTS']);
+        $d=$request->validate(['decision'=>'required|in:approved,rejected']);
+        DB::transaction(function()use($maintenanceId,$ids,$request,$d){
+            $item=DB::table('tagore_asset_maintenance')->where('id',$maintenanceId)->lockForUpdate()->first();
+            abort_unless($item && in_array((int)$item->institution_id,$ids,true),404);
+            abort_unless($item->status==='open',422,'Maintenance request has already been decided.');
+            abort_if($d['decision']==='approved' && (int)$item->created_by===(int)$request->user()->id,403,'A maintenance requester cannot approve their own expense.');
+            DB::table('tagore_asset_maintenance')->where('id',$maintenanceId)->update([
+                'status'=>$d['decision'],'approved_by'=>$request->user()->id,'approved_at'=>now(),'updated_at'=>now(),
+            ]);
+        });
+        return back()->with('success','Asset maintenance decision recorded.');
+    }
+
+    public function requestAssetDisposal(Request $request)
+    {
+        [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','PRINCIPAL']);
+        $d=$request->validate(['institution_id'=>'required|integer','asset_id'=>'required|integer','reason'=>'required|string|max:2000','sale_amount'=>'required|numeric|min:0']);
+        abort_unless(in_array((int)$d['institution_id'],$ids,true),403);
+        abort_unless(DB::table('tagore_assets')->where('id',$d['asset_id'])->where('institution_id',$d['institution_id'])->whereNull('disposed_at')->exists(),422);
+        abort_if(DB::table('tagore_asset_disposals')->where('asset_id',$d['asset_id'])->where('status','pending')->exists(),422,'A disposal request is already pending for this asset.');
+        DB::table('tagore_asset_disposals')->insert($d+['status'=>'pending','requested_by'=>$request->user()->id,'created_at'=>now(),'updated_at'=>now()]);
+        return back()->with('success','Asset disposal submitted for independent Owner/Accounts approval.');
+    }
+
+    public function decideAssetDisposal(Request $request,int $disposalId)
+    {
+        [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','ACCOUNTS']);
+        $d=$request->validate(['decision'=>'required|in:approved,rejected']);
+        DB::transaction(function() use($disposalId,$ids,$request,$d){
+            $item=DB::table('tagore_asset_disposals')->where('id',$disposalId)->lockForUpdate()->first();
+            abort_unless($item && in_array((int)$item->institution_id,$ids,true),404);
+            abort_unless($item->status==='pending',422,'This disposal request has already been decided.');
+            abort_if($d['decision']==='approved' && (int)$item->requested_by===(int)$request->user()->id,403,'A disposal requester cannot approve their own disposal.');
+            DB::table('tagore_asset_disposals')->where('id',$disposalId)->update(['status'=>$d['decision'],'decided_by'=>$request->user()->id,'decided_at'=>now(),'updated_at'=>now()]);
+            if($d['decision']==='approved'){
+                DB::table('tagore_assets')->where('id',$item->asset_id)->where('institution_id',$item->institution_id)->update(['status'=>'disposed','disposed_at'=>now(),'updated_at'=>now()]);
+                DB::table('tagore_asset_events')->insert(['institution_id'=>$item->institution_id,'asset_id'=>$item->asset_id,'event_type'=>'disposed','amount'=>$item->sale_amount,'notes'=>$item->reason,'performed_by'=>$request->user()->id,'created_at'=>now(),'updated_at'=>now()]);
+            }
+        });
+        return back()->with('success','Asset disposal decision recorded.');
+    }
+
+    public function moveMessStock(Request $request)
+    {
+        [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','PRINCIPAL','ACCOUNTS','HOSTEL_SUPERINTENDENT','MESS_INCHARGE']);
+        $d=$request->validate(['institution_id'=>'required|integer','stock_item_id'=>'required|integer','movement_type'=>'required|in:received,consumed,wastage,adjustment','quantity'=>'required|numeric|min:0.001','unit_cost'=>'nullable|numeric|min:0','reference'=>'nullable|string|max:120','notes'=>'nullable|string|max:2000']);
+        abort_unless(in_array((int)$d['institution_id'],$ids,true),403);
+        DB::transaction(function() use($d,$request){
+            $item=DB::table('tagore_hostel_mess_stock_items')->where('id',$d['stock_item_id'])->where('institution_id',$d['institution_id'])->lockForUpdate()->first();
+            abort_unless($item && $item->status==='active',404);
+            $qty=(float)$d['quantity']; $type=$d['movement_type'];
+            $next=(float)$item->quantity + ($type==='received' ? $qty : ($type==='adjustment' ? $qty : -$qty));
+            abort_if($next<0,422,'Mess stock cannot become negative.');
+            DB::table('tagore_hostel_mess_stock_items')->where('id',$item->id)->update(['quantity'=>$next,'unit_cost'=>$d['unit_cost']??$item->unit_cost,'updated_at'=>now()]);
+            DB::table('tagore_hostel_mess_stock_movements')->insert([
+                'institution_id'=>$d['institution_id'],'stock_item_id'=>$item->id,'movement_type'=>$type,'quantity'=>$qty,
+                'unit_cost'=>$d['unit_cost']??$item->unit_cost,'reference'=>$d['reference']??null,'notes'=>$d['notes']??null,
+                'performed_by'=>$request->user()->id,'created_at'=>now(),'updated_at'=>now(),
+            ]);
+        });
+        return back()->with('success','Mess stock movement recorded with an append-only movement entry.');
+    }
+
+    public function storeMessStockItem(Request $request)
+    {
+        [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','PRINCIPAL','ACCOUNTS','HOSTEL_SUPERINTENDENT','MESS_INCHARGE']);
+        $d=$request->validate(['institution_id'=>'required|integer','name'=>'required|string|max:160','unit'=>'required|string|max:24','reorder_level'=>'required|numeric|min:0','unit_cost'=>'required|numeric|min:0']);
+        abort_unless(in_array((int)$d['institution_id'],$ids,true),403);
+        abort_if(DB::table('tagore_hostel_mess_stock_items')->where('institution_id',$d['institution_id'])->whereRaw('LOWER(name)=?', [mb_strtolower(trim($d['name']))])->exists(),422,'A stock item with this name already exists in the institution.');
+        DB::table('tagore_hostel_mess_stock_items')->insert($d+['quantity'=>0,'status'=>'active','created_at'=>now(),'updated_at'=>now()]);
+        return back()->with('success','Mess stock item added.');
+    }
+
+    public function storeTimetableSlot(Request $request)
+    {
+        [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','PRINCIPAL','COORDINATOR']);
+        $d=$request->validate(['institution_id'=>'required|integer','academic_year_id'=>'required|integer','standard_link_id'=>'required|integer','teacher_id'=>'required|integer','subject_id'=>'nullable|integer','room'=>'nullable|string|max:80','day_of_week'=>'required|integer|between:1,7','period_no'=>'required|integer|min:1|max:16','starts_at'=>'required|date_format:H:i','ends_at'=>'required|date_format:H:i|after:starts_at']);
+        $institution=DB::table('tagore_institutions')->where('id',$d['institution_id'])->whereIn('id',$ids)->first(['id','school_id']);
+        abort_unless($institution,404);
+        abort_unless(DB::table('academic_years')->where('id',$d['academic_year_id'])->where('school_id',$institution->school_id)->where('status',1)->whereNull('deleted_at')->exists(),422,'Academic year is not active for the selected institution.');
+        abort_unless(DB::table('standards_link')->where('id',$d['standard_link_id'])->where('school_id',$institution->school_id)->where('status',1)->whereNull('deleted_at')->exists(),422,'Class does not belong to the selected institution or is inactive.');
+        abort_unless($this->hasRole((int)$d['teacher_id'],'TEACHER',(int)$d['institution_id']),422,'Teacher must have an active Teacher assignment in this institution.');
+        $conflict=DB::table('tagore_timetable_slots')->where('institution_id',$d['institution_id'])->where('academic_year_id',$d['academic_year_id'])->where('status','active')->where('day_of_week',$d['day_of_week'])
+            ->where(function($q)use($d){$q->where('starts_at','<',$d['ends_at'])->where('ends_at','>',$d['starts_at']);})
+            ->where(function($q)use($d){$q->where('teacher_id',$d['teacher_id'])->orWhere(function($r)use($d){if(!empty($d['room']))$r->where('room',$d['room']);else $r->whereRaw('1=0');});})
+            ->exists();
+        abort_if($conflict,422,'Teacher or room is already booked during this time.');
+        abort_if(DB::table('tagore_timetable_slots')->where('institution_id',$d['institution_id'])->where('academic_year_id',$d['academic_year_id'])->where('standard_link_id',$d['standard_link_id'])->where('day_of_week',$d['day_of_week'])->where('status','active')->where('starts_at','<',$d['ends_at'])->where('ends_at','>',$d['starts_at'])->exists(),422,'This class already has an overlapping timetable slot.');
+        abort_if(DB::table('tagore_timetable_slots')->where('institution_id',$d['institution_id'])->where('academic_year_id',$d['academic_year_id'])->where('standard_link_id',$d['standard_link_id'])->where('day_of_week',$d['day_of_week'])->where('period_no',$d['period_no'])->where('status','active')->exists(),422,'This class period already has a timetable entry.');
+        DB::table('tagore_timetable_slots')->insert($d+['status'=>'active','created_at'=>now(),'updated_at'=>now()]);
+        return back()->with('success','Timetable slot saved after teacher, room and class-period conflict checks.');
+    }
+
+    public function requestSubstitution(Request $request)
+    {
+        [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','PRINCIPAL','COORDINATOR']);
+        $d=$request->validate(['slot_id'=>'required|integer','substitute_teacher_id'=>'required|integer','substitution_date'=>'required|date','reason'=>'required|string|max:500']);
+        $slot=DB::table('tagore_timetable_slots')->where('id',$d['slot_id'])->whereIn('institution_id',$ids)->where('status','active')->first();
+        abort_unless($slot,404);
+        abort_unless($this->hasRole((int)$d['substitute_teacher_id'],'TEACHER',(int)$slot->institution_id),422,'Substitute must be an active teacher in the same institution.');
+        abort_if((int)$slot->teacher_id===(int)$d['substitute_teacher_id'],422,'Substitute teacher must differ from the original teacher.');
+        abort_unless((int)$slot->day_of_week === (int) Carbon::parse($d['substitution_date'])->dayOfWeekIso,422,'The selected date does not match this timetable slot day.');
+        $regularConflict=DB::table('tagore_timetable_slots')->where('institution_id',$slot->institution_id)->where('academic_year_id',$slot->academic_year_id)
+            ->where('teacher_id',$d['substitute_teacher_id'])->where('day_of_week',$slot->day_of_week)->where('status','active')
+            ->where('starts_at','<',$slot->ends_at)->where('ends_at','>',$slot->starts_at)->exists();
+        abort_if($regularConflict,422,'Substitute teacher already has a regular class during this period.');
+        $conflict=DB::table('tagore_timetable_substitutions as s')->join('tagore_timetable_slots as t','t.id','=','s.slot_id')
+            ->where('s.institution_id',$slot->institution_id)->where('s.substitution_date',$d['substitution_date'])
+            ->where('s.substitute_teacher_id',$d['substitute_teacher_id'])->where('s.status','approved')
+            ->where('t.starts_at','<',$slot->ends_at)->where('t.ends_at','>',$slot->starts_at)->exists();
+        abort_if($conflict,422,'Substitute teacher already has an approved overlapping class on this date.');
+        DB::table('tagore_timetable_substitutions')->insert([
+            'institution_id'=>$slot->institution_id,'slot_id'=>$slot->id,'original_teacher_id'=>$slot->teacher_id,
+            'substitute_teacher_id'=>$d['substitute_teacher_id'],'substitution_date'=>$d['substitution_date'],'reason'=>$d['reason'],
+            'status'=>'pending','requested_by'=>$request->user()->id,'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        return back()->with('success','Substitution request submitted for Principal/Owner approval.');
+    }
+
+    public function decideSubstitution(Request $request,int $substitutionId)
+    {
+        [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','PRINCIPAL']);
+        $d=$request->validate(['decision'=>'required|in:approved,rejected']);
+        DB::transaction(function()use($substitutionId,$ids,$request,$d){
+            $s=DB::table('tagore_timetable_substitutions')->where('id',$substitutionId)->lockForUpdate()->first();
+            abort_unless($s && in_array((int)$s->institution_id,$ids,true),404);
+            abort_unless($s->status==='pending',422,'Substitution has already been decided.');
+            if($d['decision']==='approved'){
+                $slot=DB::table('tagore_timetable_slots')->where('id',$s->slot_id)->first();
+                abort_unless($slot && (int)$slot->day_of_week === (int) Carbon::parse($s->substitution_date)->dayOfWeekIso,422,'Substitution date no longer matches the timetable slot.');
+                $regularConflict=DB::table('tagore_timetable_slots')->where('institution_id',$slot->institution_id)->where('academic_year_id',$slot->academic_year_id)
+                    ->where('teacher_id',$s->substitute_teacher_id)->where('day_of_week',$slot->day_of_week)->where('status','active')
+                    ->where('starts_at','<',$slot->ends_at)->where('ends_at','>',$slot->starts_at)->exists();
+                abort_if($regularConflict,422,'Substitute teacher has a regular timetable conflict.');
+                $conflict=DB::table('tagore_timetable_substitutions as other')->join('tagore_timetable_slots as t','t.id','=','other.slot_id')
+                    ->where('other.institution_id',$s->institution_id)->where('other.substitution_date',$s->substitution_date)
+                    ->where('other.substitute_teacher_id',$s->substitute_teacher_id)->where('other.status','approved')->where('other.id','!=',$s->id)
+                    ->where('t.starts_at','<',$slot->ends_at)->where('t.ends_at','>',$slot->starts_at)->exists();
+                abort_if($conflict,422,'Substitute teacher has an overlapping approved class.');
+            }
+            DB::table('tagore_timetable_substitutions')->where('id',$substitutionId)->update(['status'=>$d['decision'],'decided_by'=>$request->user()->id,'decided_at'=>now(),'updated_at'=>now()]);
+        });
+        return back()->with('success','Substitution decision recorded.');
+    }
+
+    public function reserveBook(Request $request)
+    {
+        [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','PRINCIPAL','COORDINATOR','TEACHER','LIBRARIAN','STUDENT','PARENT']);
+        $d=$request->validate(['institution_id'=>'required|integer','book_id'=>'required|integer','user_id'=>'nullable|integer','reserved_until'=>'nullable|date|after_or_equal:today']);
+        $institution=DB::table('tagore_institutions')->where('id',$d['institution_id'])->whereIn('id',$ids)->first(['id','school_id']);
+        abort_unless($institution,404);
+        $book=DB::table('books')->where('id',$d['book_id'])->where('school_id',$institution->school_id)->first(['id','availability']);
+        abort_unless($book,422,'Book does not belong to the selected institution.');
+        $borrowerId=(int)($d['user_id']??$request->user()->id);
+        if($roles->intersect(['PARENT','STUDENT'])->isNotEmpty()) abort_unless($borrowerId===(int)$request->user()->id,403,'Students and parents may reserve only for their own signed-in account.');
+        abort_unless(DB::table('users')->where('id',$borrowerId)->where('school_id',$institution->school_id)->whereNull('deleted_at')->exists(),422,'Borrower must belong to the selected school.');
+        abort_if(DB::table('tagore_library_reservations')->where('institution_id',$institution->id)->where('book_id',$book->id)->where('user_id',$borrowerId)->whereIn('status',['queued','ready'])->exists(),422,'This borrower already has an active reservation for the book.');
+        DB::table('tagore_library_reservations')->insert([
+            'institution_id'=>$institution->id,'book_id'=>$book->id,'user_id'=>$borrowerId,'reserved_until'=>$d['reserved_until']??null,
+            'status'=>'queued','created_at'=>now(),'updated_at'=>now(),
+        ]);
+        return back()->with('success','Book reservation queued.');
+    }
+
+    private function assertOpenPeriod(int $institutionId,string $date): void
+    {
+        $closed=DB::table('tagore_finance_periods')->where('institution_id',$institutionId)->where('status','closed')
+            ->whereDate('starts_on','<=',$date)->whereDate('ends_on','>=',$date)->exists();
+        abort_if($closed,422,'The selected accounting date belongs to a closed finance period.');
+    }
+
+    private function scope(Request $request): array
+    {
+        $roles=DB::table('tagore_user_roles as ur')->join('tagore_roles as r','r.id','=','ur.role_id')
+            ->where('ur.user_id',$request->user()->id)->where('ur.status','active')->where('r.status','active')
+            ->where(fn($q)=>$q->whereNull('ur.start_date')->orWhereDate('ur.start_date','<=',today()))
+            ->where(fn($q)=>$q->whereNull('ur.end_date')->orWhereDate('ur.end_date','>=',today()))
+            ->pluck('r.code')->unique()->values();
+        if($roles->contains('OWNER') || $roles->contains('ACCOUNTS')) $ids=DB::table('tagore_institutions')->where('status','active')->whereNull('deleted_at')->pluck('id')->map(fn($id)=>(int)$id)->all();
+        else $ids=DB::table('tagore_user_roles as ur')->join('tagore_roles as r','r.id','=','ur.role_id')
+            ->where('ur.user_id',$request->user()->id)->where('ur.status','active')->where('r.status','active')->whereNotNull('ur.institution_id')
+            ->where(fn($q)=>$q->whereNull('ur.start_date')->orWhereDate('ur.start_date','<=',today()))
+            ->where(fn($q)=>$q->whereNull('ur.end_date')->orWhereDate('ur.end_date','>=',today()))
+            ->pluck('ur.institution_id')->map(fn($id)=>(int)$id)->unique()->values()->all();
+        return [$roles,$ids];
+    }
+
+    private function allow($roles,array $allowed): void
+    {
+        abort_unless($roles->contains('OWNER') || $roles->intersect($allowed)->isNotEmpty(),403);
+    }
+
+    private function hasRole(int $userId,string $roleCode,int $institutionId): bool
+    {
+        return DB::table('tagore_user_roles as ur')->join('tagore_roles as r','r.id','=','ur.role_id')
+            ->where('ur.user_id',$userId)->where('r.code',$roleCode)->where('r.status','active')->where('ur.institution_id',$institutionId)->where('ur.status','active')
+            ->where(fn($q)=>$q->whereNull('ur.start_date')->orWhereDate('ur.start_date','<=',today()))
+            ->where(fn($q)=>$q->whereNull('ur.end_date')->orWhereDate('ur.end_date','>=',today()))->exists();
+    }
+}

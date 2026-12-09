@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Services\Tagore\InventoryService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\View\View;
 
 class InventoryController extends Controller
@@ -20,7 +21,16 @@ class InventoryController extends Controller
         $orders=DB::table('tagore_inventory_purchase_orders')->whereIn('institution_id',$ids)->orderByDesc('id')->limit(100)->get();
         $expenses=DB::table('tagore_expense_claims')->whereIn('institution_id',$ids)->orderByDesc('id')->limit(100)->get();
         $assets=DB::table('tagore_assets')->whereIn('institution_id',$ids)->orderByDesc('id')->limit(100)->get();
-        return view('tagore.inventory.index',compact('institutions','vendors','items','orders','expenses','assets'));
+        $lowStockItems=$items->filter(fn($item)=>(float)$item->reorder_level>0 && (float)$item->quantity<=(float)$item->reorder_level)->values();
+        $valuation=(float)DB::table('tagore_inventory_items')->whereIn('institution_id',$ids)->selectRaw('COALESCE(SUM(quantity * unit_cost),0) as total')->value('total');
+        $poLines=DB::table('tagore_inventory_purchase_order_items as line')
+            ->join('tagore_inventory_purchase_orders as po','po.id','=','line.purchase_order_id')
+            ->join('tagore_inventory_items as item','item.id','=','line.inventory_item_id')
+            ->whereIn('po.institution_id',$ids)->whereIn('po.status',['approved','partial'])
+            ->orderBy('po.id')->orderBy('line.id')
+            ->get(['line.id as purchase_order_item_id','line.purchase_order_id','line.ordered_quantity','line.received_quantity','line.unit_cost','item.name as item_name','po.po_no','po.institution_id']);
+        $goodsReceipts=DB::table('tagore_inventory_goods_receipts')->whereIn('institution_id',$ids)->orderByDesc('id')->limit(100)->get();
+        return view('tagore.inventory.index',compact('institutions','vendors','items','orders','expenses','assets','lowStockItems','valuation','poLines','goodsReceipts'));
     }
 
     public function vendor(Request $request)
@@ -45,7 +55,7 @@ class InventoryController extends Controller
     public function movement(Request $request,InventoryService $service)
     {
         [$roles,$ids]=$this->context($request); $this->authorizeModule($roles);
-        $d=$request->validate(['institution_id'=>'required|integer','item_id'=>'required|integer','quantity'=>'required|numeric|min:0.001','type'=>'required|in:in,out,adjust','notes'=>'nullable|string|max:2000']);
+        $d=$request->validate(['institution_id'=>'required|integer','item_id'=>'required|integer','quantity'=>'required|numeric|min:0','type'=>'required|in:in,out,issue,return,adjust','notes'=>'nullable|string|max:2000']);
         abort_unless(in_array((int)$d['institution_id'],$ids,true),403);
         $service->moveStock((int)$d['institution_id'],(int)$d['item_id'],(float)$d['quantity'],$d['type'],(int)$request->user()->id,$d['notes']??null);
         return back()->with('success','Stock movement recorded.');
@@ -70,7 +80,7 @@ class InventoryController extends Controller
             $poId=DB::table('tagore_inventory_purchase_orders')->insertGetId([
                 'institution_id'=>$d['institution_id'],'vendor_id'=>$d['vendor_id'],
                 'po_no'=>'PO-'.$d['institution_id'].'-'.now()->format('YmdHis').'-'.random_int(100,999),
-                'order_date'=>today(),'total_amount'=>round($total,2),'status'=>'draft',
+                'order_date'=>today(),'total_amount'=>round($total,2),'status'=>'draft','created_by'=>$request->user()->id,
                 'created_at'=>now(),'updated_at'=>now()
             ]);
             foreach($items as $line){
@@ -89,9 +99,13 @@ class InventoryController extends Controller
     public function approvePurchaseOrder(Request $request,int $id)
     {
         [$roles,$ids]=$this->context($request); abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','ACCOUNTS'])->isNotEmpty(),403);
-        $po=DB::table('tagore_inventory_purchase_orders')->where('id',$id)->whereIn('institution_id',$ids)->first(); abort_unless($po,404);
-        abort_unless($po->status==='draft',422,'Only draft purchase orders can be approved.');
-        DB::table('tagore_inventory_purchase_orders')->where('id',$id)->update(['status'=>'approved','approved_by'=>$request->user()->id,'approved_at'=>now(),'updated_at'=>now()]);
+        DB::transaction(function() use($id,$ids,$request) {
+            $po=DB::table('tagore_inventory_purchase_orders')->where('id',$id)->whereIn('institution_id',$ids)->lockForUpdate()->first();
+            abort_unless($po,404);
+            abort_unless($po->status==='draft',422,'Only draft purchase orders can be approved.');
+            abort_if($po->created_by && (int)$po->created_by===(int)$request->user()->id,403,'A purchase order creator cannot approve their own order.');
+            DB::table('tagore_inventory_purchase_orders')->where('id',$id)->update(['status'=>'approved','approved_by'=>$request->user()->id,'approved_at'=>now(),'updated_at'=>now()]);
+        },3);
         return back()->with('success','Purchase order approved.');
     }
 
@@ -99,8 +113,16 @@ class InventoryController extends Controller
     {
         [$roles,$ids]=$this->context($request); abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','ACCOUNTS'])->isNotEmpty(),403);
         $po=DB::table('tagore_inventory_purchase_orders')->where('id',$id)->whereIn('institution_id',$ids)->first(); abort_unless($po,404);
-        $service->receivePurchaseOrder($id,(int)$po->institution_id,(int)$request->user()->id);
-        return back()->with('success','Purchase order received and stock updated.');
+        $data=$request->validate(['lines_json'=>'required|json','client_reference'=>'required|string|max:100','notes'=>'nullable|string|max:2000']);
+        $lines=json_decode($data['lines_json'],true); abort_unless(is_array($lines),422,'Goods receipt lines must be a JSON array.');
+        $lines=Validator::make(['lines'=>$lines],[
+            'lines'=>['required','array','min:1','max:100'],
+            'lines.*.purchase_order_item_id'=>['required','integer','distinct'],
+            'lines.*.received_quantity'=>['required','numeric','gt:0'],
+            'lines.*.unit_cost'=>['nullable','numeric','min:0'],
+        ])->validate()['lines'];
+        $grnId=$service->receivePurchaseOrder($id,(int)$po->institution_id,(int)$request->user()->id,$lines,$data['client_reference']??null,$data['notes']??null);
+        return back()->with('success','Goods receipt recorded (#'.$grnId.'). Stock and PO balances updated.');
     }
 
     public function expense(Request $request)
@@ -117,7 +139,10 @@ class InventoryController extends Controller
         [$roles,$ids]=$this->context($request); $this->authorizeModule($roles);
         $d=$request->validate(['institution_id'=>'required|integer','asset_tag'=>'required|string|max:100','name'=>'required|string|max:190','category'=>'nullable|string|max:100','purchase_date'=>'nullable|date','cost'=>'numeric|min:0','department'=>'nullable|string|max:100','assigned_to'=>'nullable|integer']);
         abort_unless(in_array((int)$d['institution_id'],$ids,true),403);
-        if (!empty($d['assigned_to'])) abort_unless(DB::table('users')->where('id',$d['assigned_to'])->whereNull('deleted_at')->exists(),422,'Assigned user was not found.');
+        if (!empty($d['assigned_to'])) {
+            $schoolId=(int)DB::table('tagore_institutions')->where('id',$d['institution_id'])->value('school_id');
+            abort_unless(DB::table('users')->where('id',$d['assigned_to'])->where('school_id',$schoolId)->whereNull('deleted_at')->exists(),422,'Assigned user must belong to the selected institution.');
+        }
         DB::table('tagore_assets')->insert($d+['status'=>'active','created_at'=>now(),'updated_at'=>now()]);
         return back()->with('success','Asset registered.');
     }
@@ -136,8 +161,20 @@ class InventoryController extends Controller
     private function context(Request $request): array
     {
         $userId=(int)$request->user()->id;
-        $roles=DB::table('tagore_user_roles as ur')->join('tagore_roles as r','r.id','=','ur.role_id')->where('ur.user_id',$userId)->where('ur.status','active')->pluck('r.code')->unique()->values();
-        $ids=$roles->contains('OWNER') ? DB::table('tagore_institutions')->where('status','active')->pluck('id')->map(fn($id)=>(int)$id)->all() : DB::table('tagore_user_roles')->where('user_id',$userId)->where('status','active')->whereNotNull('institution_id')->pluck('institution_id')->map(fn($id)=>(int)$id)->unique()->values()->all();
+        $assignments=DB::table('tagore_user_roles as ur')->join('tagore_roles as r','r.id','=','ur.role_id')
+            ->where('ur.user_id',$userId)->where('ur.status','active')->where('r.status','active')
+            ->where(fn($q)=>$q->whereNull('ur.start_date')->orWhereDate('ur.start_date','<=',today()))
+            ->where(fn($q)=>$q->whereNull('ur.end_date')->orWhereDate('ur.end_date','>=',today()));
+        $roles=(clone $assignments)->pluck('r.code')->unique()->values();
+        $hasGlobalOwner=(clone $assignments)->whereNull('ur.institution_id')->where('r.code','OWNER')->exists();
+        $hasGlobalAccounts=(clone $assignments)->whereNull('ur.institution_id')->where('r.code','ACCOUNTS')->exists();
+        if (!$hasGlobalOwner) $roles=$roles->reject(fn($code)=>$code==='OWNER')->values();
+        if ($hasGlobalOwner || $hasGlobalAccounts) {
+            $ids=DB::table('tagore_institutions')->where('status','active')->whereNull('deleted_at')->pluck('id')->map(fn($id)=>(int)$id)->all();
+        } else {
+            $ids=(clone $assignments)->whereNotNull('ur.institution_id')->whereIn('r.code',['PRINCIPAL','ACCOUNTS'])
+                ->pluck('ur.institution_id')->map(fn($id)=>(int)$id)->unique()->values()->all();
+        }
         return [$roles,$ids];
     }
 }

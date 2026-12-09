@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\View\View;
 
 class DashboardController extends Controller
@@ -534,22 +535,66 @@ class DashboardController extends Controller
 
     public function child(Request $request, int $studentId): View
     {
-        $userId = (int) $request->user()->id;
-        $roles = $this->roles($userId);
-        $isParent = $roles->contains('PARENT');
-        $isOwner = $roles->contains('OWNER');
-        $isStaff = $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER', 'ACCOUNTS', 'CASHIER'])->isNotEmpty();
-        if ($isParent && !DB::table('tagore_parent_students')->where('parent_user_id', $userId)->where('student_id', $studentId)->where('status', 'active')->exists()) abort(403);
-        if (!$isParent && !$isStaff && $studentId !== $userId) abort(403);
-        $student = DB::table('users as u')->leftJoin('tagore_institutions as i', 'i.school_id', '=', 'u.school_id')->where('u.id', $studentId)->first(['u.id', 'u.name', 'u.school_id', 'i.id as institution_id', 'i.display_name as institution']);
-        abort_unless($student, 404);
-        if ($isStaff && !$isOwner && !DB::table('tagore_user_roles')->where('user_id', $userId)->where('institution_id', $student->institution_id)->where('status', 'active')->exists()) abort(403);
+        [$roles, $student] = $this->studentProfileContext($request, $studentId);
         $fees = DB::table('tagore_fee_obligations')->where('student_id', $studentId)->orderByDesc('due_date')->get();
-        $attendance = DB::table('attendances')->where('user_id', $studentId)->selectRaw("count(*) as total, sum(case when status = 1 then 1 else 0 end) as present")->first();
-        $attendancePercent = ($attendance && (int) $attendance->total > 0) ? round(((int) $attendance->present / (int) $attendance->total) * 100, 1) : null;
-        $results = DB::table('tagore_results')->where('student_id', $studentId)->where('status', 'published')->orderBy('exam_name')->orderBy('subject')->get();
-        $feedback = DB::table('tagore_feedback as f')->leftJoin('tagore_feedback_categories as c', 'c.id', '=', 'f.category_id')->where('f.student_id', $studentId)->orderByDesc('f.created_at')->get(['f.*', 'c.name as category_name']);
-        return view('tagore.child', compact('student', 'fees', 'attendance', 'attendancePercent', 'results', 'feedback', 'roles'));
+        $attendance = DB::table('attendances')->where('user_id', $studentId)
+            ->selectRaw("count(*) as total, sum(case when status = 1 then 1 else 0 end) as present")->first();
+        $attendancePercent = ($attendance && (int) $attendance->total > 0)
+            ? round(((int) $attendance->present / (int) $attendance->total) * 100, 1) : null;
+        $results = DB::table('tagore_results')->where('student_id', $studentId)->where('status', 'published')
+            ->orderBy('exam_name')->orderBy('subject')->get();
+        $feedback = DB::table('tagore_feedback as f')->leftJoin('tagore_feedback_categories as c', 'c.id', '=', 'f.category_id')
+            ->where('f.student_id', $studentId)->orderByDesc('f.created_at')->get(['f.*', 'c.name as category_name']);
+
+        $homework = DB::table('homeworks as h')
+            ->join('student_academics as sa', function ($join) use ($studentId) {
+                $join->on('sa.school_id', '=', 'h.school_id')->on('sa.academic_year_id', '=', 'h.academic_year_id')
+                    ->on('sa.standardLink_id', '=', 'h.standardLink_id')->where('sa.user_id', $studentId)->whereNull('sa.deleted_at');
+            })
+            ->join('academic_years as ay', 'ay.id', '=', 'h.academic_year_id')
+            ->leftJoin('student_homework as sh', function ($join) use ($studentId) {
+                $join->on('sh.homework_id', '=', 'h.id')->where('sh.user_id', $studentId)->whereNull('sh.deleted_at');
+            })
+            ->leftJoin('subjects as subject', 'subject.id', '=', 'h.subject_id')
+            ->where('h.school_id', $student->school_id)->where('h.status', 'publish')->whereNull('h.deleted_at')
+            ->where('ay.status', 1)->whereNull('ay.deleted_at')->orderByDesc('h.date')->limit(20)
+            ->get(['h.id', 'h.description', 'h.date', 'h.submission_date', 'h.max_marks',
+                'subject.name as subject_name', 'sh.id as submission_id', 'sh.submitted_on',
+                'sh.status as submission_status', 'sh.marks_obtained', 'sh.feedback as teacher_feedback',
+                'sh.comments as student_comment', 'sh.attempt_number']);
+
+        $documents = DB::table('tagore_document_records')->where('institution_id', $student->institution_id)
+            ->where('owner_id', $studentId)->where('status', 'active')->orderByDesc('updated_at')->limit(100)
+            ->get(['id', 'owner_type', 'title', 'document_type', 'version', 'access_json', 'updated_at'])
+            ->filter(function ($document) use ($roles) {
+                $access = json_decode((string) $document->access_json, true) ?: [];
+                return empty($access['roles']) || $roles->intersect((array) $access['roles'])->isNotEmpty();
+            })->values();
+
+        $lifecycleActions = DB::table('tagore_student_lifecycle_actions as a')
+            ->leftJoin('users as actor', 'actor.id', '=', 'a.performed_by')
+            ->where('a.student_id', $studentId)->where('a.institution_id', $student->institution_id)
+            ->orderByDesc('a.created_at')->limit(30)
+            ->get(['a.id', 'a.action_type', 'a.effective_on', 'a.reason', 'a.metadata_json', 'a.created_at', 'actor.name as actor_name']);
+        $lifecycleEvents = DB::table('tagore_student_lifecycle_events')->where('student_id', $studentId)
+            ->where('institution_id', $student->institution_id)->orderByDesc('created_at')->limit(30)->get();
+
+        $hostelAllocation = DB::table('tagore_hostel_allocations as a')
+            ->join('tagore_hostel_rooms as r', 'r.id', '=', 'a.room_id')
+            ->where('a.student_id', $studentId)->where('a.status', 'active')->orderByDesc('a.check_in')
+            ->first(['a.bed_no', 'a.check_in', 'r.hostel_name', 'r.room_no', 'r.institution_id']);
+        $hostelRollCalls = DB::table('tagore_hostel_roll_calls')->where('student_id', $studentId)
+            ->orderByDesc('attendance_date')->orderByDesc('session')->limit(10)->get();
+        $hostelOutpasses = DB::table('tagore_hostel_outpasses')->where('student_id', $studentId)
+            ->orderByDesc('created_at')->limit(10)->get();
+        $emergencyContacts = DB::table('tagore_student_emergency_contacts')->where('institution_id', $student->institution_id)
+            ->where('student_id', $studentId)->where('status', 'active')->orderBy('priority')->orderBy('contact_name')->get();
+
+        return view('tagore.child', compact(
+            'student', 'fees', 'attendance', 'attendancePercent', 'results', 'feedback', 'roles',
+            'homework', 'documents', 'lifecycleActions', 'lifecycleEvents', 'hostelAllocation',
+            'hostelRollCalls', 'hostelOutpasses', 'emergencyContacts'
+        ));
     }
 
     public function submitFeedback(Request $request, int $studentId)
@@ -561,6 +606,67 @@ class DashboardController extends Controller
         abort_unless($institutionId, 422);
         DB::table('tagore_feedback')->insert(['institution_id' => $institutionId, 'submitted_by' => $userId, 'student_id' => $studentId, 'category_id' => $data['category_id'] ?? null, 'subject' => $data['subject'], 'message' => $data['message'], 'priority' => 'normal', 'status' => 'open', 'created_at' => now(), 'updated_at' => now()]);
         return back()->with('success', 'Feedback submitted successfully.');
+    }
+
+    public function storeEmergencyContact(Request $request, int $studentId)
+    {
+        [$roles, $student, $isParent, $isStaff] = $this->studentProfileContext($request, $studentId);
+        abort_unless($isParent || $isStaff || $roles->contains('STUDENT'), 403);
+        $data = $request->validate([
+            'contact_name' => ['required', 'string', 'max:150'],
+            'relationship' => ['required', 'string', 'max:50'],
+            'phone' => ['required', 'string', 'max:30', 'regex:/^[+0-9() .-]{7,30}$/'],
+            'alternate_phone' => ['nullable', 'string', 'max:30', 'regex:/^[+0-9() .-]{7,30}$/'],
+            'email' => ['nullable', 'email', 'max:190'],
+            'priority' => ['required', 'integer', 'between:1,5'],
+            'can_pickup' => ['nullable', 'boolean'],
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+        abort_unless($student->institution_id, 422, 'Student is not mapped to an active institution.');
+        abort_if(DB::table('tagore_student_emergency_contacts')->where('institution_id', $student->institution_id)
+            ->where('student_id', $studentId)->where('phone', trim($data['phone']))->where('status', 'active')->exists(),
+            422, 'This emergency contact is already registered for the student.');
+        DB::table('tagore_student_emergency_contacts')->insert([
+            'institution_id' => $student->institution_id, 'student_id' => $studentId,
+            'contact_name' => trim($data['contact_name']), 'relationship' => trim($data['relationship']),
+            'phone' => trim($data['phone']), 'alternate_phone' => isset($data['alternate_phone']) ? trim($data['alternate_phone']) : null,
+            'email' => $data['email'] ?? null, 'priority' => $data['priority'],
+            'can_pickup' => (bool) ($data['can_pickup'] ?? false), 'notes' => $data['notes'] ?? null,
+            'status' => 'active', 'created_by' => $request->user()->id, 'updated_by' => $request->user()->id,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        return back()->with('success', 'Emergency contact saved to the student record.');
+    }
+
+    public function deleteEmergencyContact(Request $request, int $studentId, int $contactId)
+    {
+        [$roles, $student, $isParent, $isStaff] = $this->studentProfileContext($request, $studentId);
+        abort_unless($isParent || $isStaff || $roles->contains('STUDENT'), 403);
+        $contact = DB::table('tagore_student_emergency_contacts')->where('id', $contactId)
+            ->where('institution_id', $student->institution_id)->where('student_id', $studentId)
+            ->where('status', 'active')->first();
+        abort_unless($contact, 404);
+        DB::table('tagore_student_emergency_contacts')->where('id', $contactId)->update([
+            'status' => 'inactive', 'updated_by' => $request->user()->id, 'updated_at' => now(),
+        ]);
+        return back()->with('success', 'Emergency contact deactivated. The record remains in the audit history.');
+    }
+
+    public function downloadStudentDocument(Request $request, int $studentId, int $documentId)
+    {
+        [$roles, $student] = $this->studentProfileContext($request, $studentId);
+        $document = DB::table('tagore_document_records')->where('id', $documentId)
+            ->where('institution_id', $student->institution_id)->where('owner_id', $studentId)
+            ->where(function ($query) {
+                $query->whereNull('owner_type')->orWhereIn('owner_type', ['student', 'student_profile', 'student_record']);
+            })->where('status', 'active')->first();
+        abort_unless($document, 404);
+        $access = json_decode((string) $document->access_json, true) ?: [];
+        if (!empty($access['roles'])) abort_unless($roles->intersect((array) $access['roles'])->isNotEmpty(), 403);
+        abort_unless(Storage::disk('private')->exists($document->path), 404);
+        $versionName = DB::table('tagore_document_versions')->where('document_id', $documentId)
+            ->orderByDesc('version')->value('original_name');
+        return Storage::disk('private')->download($document->path, $versionName ?: $document->title);
     }
 
     public function api(Request $request): JsonResponse
@@ -589,6 +695,38 @@ class DashboardController extends Controller
             ];
         }
         return response()->json(['success' => true, 'data' => $data]);
+    }
+
+    private function studentProfileContext(Request $request, int $studentId): array
+    {
+        $userId = (int) $request->user()->id;
+        $roles = $this->roles($userId);
+        $isParent = $roles->contains('PARENT');
+        $isOwner = DB::table('tagore_user_roles as ur')->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+            ->where('ur.user_id', $userId)->whereNull('ur.institution_id')->where('ur.status', 'active')
+            ->where('r.status', 'active')->where('r.code', 'OWNER')
+            ->where(fn ($q) => $q->whereNull('ur.start_date')->orWhereDate('ur.start_date', '<=', today()))
+            ->where(fn ($q) => $q->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', today()))->exists();
+        $isAccounts = $roles->contains('ACCOUNTS');
+        $staffRoles = ['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER', 'ACCOUNTS', 'CASHIER', 'HOSTEL_SUPERINTENDENT', 'WARDEN'];
+        $isStaff = $roles->intersect($staffRoles)->isNotEmpty();
+        if ($isParent) {
+            abort_unless(DB::table('tagore_parent_students')->where('parent_user_id', $userId)
+                ->where('student_id', $studentId)->where('status', 'active')->exists(), 403);
+        } elseif (!$isStaff && $studentId !== $userId) {
+            abort(403);
+        }
+
+        $student = DB::table('users as u')->leftJoin('tagore_institutions as i', 'i.school_id', '=', 'u.school_id')
+            ->where('u.id', $studentId)->where('u.usergroup_id', 6)->whereNull('u.deleted_at')
+            ->first(['u.id', 'u.name', 'u.school_id', 'i.id as institution_id', 'i.display_name as institution']);
+        abort_unless($student, 404);
+        if ($isStaff && !$isOwner && !$isAccounts) {
+            abort_unless(DB::table('tagore_user_roles')->where('user_id', $userId)
+                ->where('institution_id', $student->institution_id)->where('status', 'active')->exists(), 403);
+        }
+
+        return [$roles, $student, $isParent, $isStaff, $isOwner];
     }
 
     private function roles(int $userId)

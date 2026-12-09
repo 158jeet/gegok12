@@ -11,7 +11,7 @@ const ROLES = [
   { key: 'accountant', slug: 'accountant', label: 'Accountant' },
   { key: 'parent', slug: 'parent', label: 'Student / Parent' },
 ];
-const MAX_PAGES = Math.max(1, Number(process.env.DEMO_AUDIT_MAX_PAGES_PER_ROLE || 30));
+const MAX_PAGES = Math.max(1, Number(process.env.DEMO_AUDIT_MAX_PAGES_PER_ROLE || 250)); // Safety cap applies to distinct route templates, not records
 const DELAY = Math.max(0, Number(process.env.DEMO_AUDIT_DELAY_MS || 650));
 const OUT = path.resolve(__dirname, '..', 'benchmark-output');
 const SHOTS = path.join(OUT, 'screenshots');
@@ -19,6 +19,21 @@ fs.mkdirSync(SHOTS, { recursive: true });
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 const safeName = value => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 65) || 'page';
+
+function canonicalPageKey(input) {
+  const u = input instanceof URL ? new URL(input.href) : new URL(input, BASE);
+  // Record IDs and generated UUIDs are data instances, not separate page templates.
+  const pathname = u.pathname.split('/').map(segment =>
+    /^\d+$/.test(segment) || /^[0-9a-f]{8}-[0-9a-f-]{27,}$/i.test(segment) ? ':id' : segment
+  ).join('/');
+  const params = new URLSearchParams();
+  // Preserve only bounded pagination and tab state; discard record IDs, search strings and tracking noise.
+  const pageNumber = Number(u.searchParams.get('page') || 1);
+  if (Number.isInteger(pageNumber) && pageNumber >= 1 && pageNumber <= 3) params.set('page', String(pageNumber));
+  const tab = u.searchParams.get('tab');
+  if (tab && /^[a-z0-9_-]{1,40}$/i.test(tab)) params.set('tab', tab);
+  return pathname + (params.size ? '?' + params.toString() : '');
+}
 
 function safeInternalUrl(href) {
   try {
@@ -98,15 +113,18 @@ async function main() {
         await page.waitForTimeout(1300);
         if (response && response.status() >= 400) throw new Error('Quick demo entry returned HTTP ' + response.status());
         queue.push(page.url());
-        while (queue.length && roleResult.pages.length < MAX_PAGES) {
+        while (queue.length && (!MAX_PAGES || roleResult.pages.length < MAX_PAGES)) {
           const target = queue.shift();
           const parsed = new URL(target);
-          const key = parsed.pathname + parsed.search;
+          const key = canonicalPageKey(parsed);
           if (visited.has(key)) continue;
           visited.add(key);
           try {
             const res = await page.goto(target, { waitUntil: 'domcontentloaded', timeout: 25000 });
             await page.waitForTimeout(DELAY);
+            // Expand only explicit navigation disclosure controls; never click arbitrary page actions.
+            await page.locator('nav button[aria-expanded="false"], aside button[aria-expanded="false"], [role="navigation"] button[aria-expanded="false"], nav [role="button"][aria-expanded="false"], aside [role="button"][aria-expanded="false"]').evaluateAll(els => els.forEach(el => el.click())).catch(() => {});
+            await page.waitForTimeout(150);
             const record = await inspectPage(page, role.label, roleResult.pages.length + 1);
             record.httpStatus = res ? res.status() : null;
             record.screenshot = path.relative(OUT, path.join(SHOTS, role.key + '-' + String(roleResult.pages.length + 1).padStart(2,'0') + '-' + safeName(new URL(page.url()).pathname) + '.png'));
@@ -115,8 +133,8 @@ async function main() {
             for (const link of record.links) {
               const u = safeInternalUrl(link.href);
               if (!u) continue;
-              const linkKey = u.pathname + u.search;
-              if (!visited.has(linkKey) && !queue.some(q => { const x = new URL(q); return x.pathname + x.search === linkKey; })) queue.push(u.href);
+              const linkKey = canonicalPageKey(u);
+              if (!visited.has(linkKey) && !queue.some(q => { const x = new URL(q); return canonicalPageKey(x) === linkKey; })) queue.push(u.href);
             }
             if (record.url.includes('/login') && !record.url.includes('/demo-login/')) {
               roleResult.errors.push('Session returned to login while crawling ' + key);
@@ -128,6 +146,7 @@ async function main() {
         }
         roleResult.visitedCount = visited.size;
         roleResult.pagesQueuedButNotVisited = queue.length;
+        roleResult.routeTemplateCapReached = queue.length > 0 && roleResult.pages.length >= MAX_PAGES;
       } catch (error) {
         roleResult.errors.push('Role entry failed: ' + String(error).slice(0, 1000));
       } finally {
@@ -145,7 +164,7 @@ async function main() {
     auditMode: 'read-only GET navigation; no forms submitted; no write actions clicked',
     generatedAt: new Date().toISOString(),
     roles: results.map(r => ({
-      role: r.role, entry: '/demo-login/' + r.slug, pagesInspected: r.pages.length,
+      role: r.role, entry: '/demo-login/' + r.slug, pagesInspected: r.pages.length, pagesQueuedButNotVisited: r.pagesQueuedButNotVisited || 0, routeTemplateCapReached: !!r.routeTemplateCapReached,
       pageTitles: r.pages.map(p => ({ url: p.url, title: p.title, headings: p.headings })),
       errors: r.errors, consoleErrors: r.consoleErrors.slice(0, 30),
       failedResponses: r.failedResponses.slice(0, 60),
@@ -183,7 +202,7 @@ async function main() {
       if (p.bodyText) lines.push('<details><summary>Visible page text</summary>', '', p.bodyText, '', '</details>', '');
     }
   }
-  lines.push('', '## Limitations', '', '- The crawler follows same-origin links only and caps each role at ' + MAX_PAGES + ' pages.', '- It does not submit forms, trigger payment/approval/delete/export actions, or inspect private server databases.', '- Screens and routes hidden behind unexpanded client-side menus may require additional interaction-specific tests.', '- Public demo availability and session behaviour can change; evidence records the observed session only.');
+  lines.push('', '## Limitations', '', '- The crawler deduplicates record IDs into route templates, preserves only bounded pagination (pages 1–3) and tabs, and caps each role at ' + MAX_PAGES + ' distinct route templates as a runaway-crawl safety guard.', '- It does not submit forms, trigger payment/approval/delete/export actions, or inspect private server databases.', '- Screens and routes hidden behind unexpanded client-side menus may require additional interaction-specific tests.', '- Public demo availability and session behaviour can change; evidence records the observed session only.');
   fs.writeFileSync(path.join(OUT, 'audit-summary.md'), lines.join('\n'));
   console.log('Audit complete. Total pages: ' + results.reduce((n, r) => n + r.pages.length, 0));
 }

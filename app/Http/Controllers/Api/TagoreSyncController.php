@@ -59,11 +59,38 @@ class TagoreSyncController extends Controller
         $data = $request->validate([
             'device_uuid' => ['required', 'string', 'max:100'],
             'changes' => ['required', 'array', 'max:500'],
+            'changes.*.client_change_id' => ['required', 'string', 'max:100'],
+            'changes.*.entity' => ['required', 'string', 'max:60'],
+            'changes.*.operation' => ['required', 'string', 'max:20'],
+            'changes.*.payload' => ['required', 'array'],
+            'changes.*.entity_id' => ['nullable', 'integer'],
+            'changes.*.occurred_at' => ['nullable', 'date'],
+            'changes.*.base_updated_at' => ['nullable', 'date'],
         ]);
 
         return response()->json([
             'results' => $this->sync->push($request->user(), $data['device_uuid'], $data['changes']),
             'server_time' => now()->toIso8601String(),
         ]);
+    }
+
+    public function conflicts(Request $request)
+    {
+        $data = $request->validate(['device_uuid' => ['required', 'string', 'max:100']]);
+        return response()->json([
+            'conflicts' => $this->sync->conflicts($request->user(), $data['device_uuid']),
+            'server_time' => now()->toIso8601String(),
+        ]);
+    }
+
+    public function resolveConflict(Request $request, string $clientChangeId)
+    {
+        $data = $request->validate([
+            'device_uuid' => ['required', 'string', 'max:100'],
+            'resolution' => ['required', 'in:keep_server,use_client'],
+        ]);
+        return response()->json($this->sync->resolveConflict(
+            $request->user(), $data['device_uuid'], $clientChangeId, $data['resolution']
+        ));
     }
 }

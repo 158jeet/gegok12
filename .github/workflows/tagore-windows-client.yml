@@ -28,7 +28,10 @@ jobs:
           node-version: 22
       - name: Install desktop dependencies
         working-directory: desktop
-        run: npm install
+        run: npm ci
+      - name: Validate offline client JavaScript
+        working-directory: desktop
+        run: node --check src/app.js
       - name: Build Windows installers
         working-directory: desktop
         run: npm run build

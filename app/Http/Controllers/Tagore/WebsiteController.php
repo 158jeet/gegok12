@@ -37,7 +37,10 @@ class WebsiteController extends Controller
             ->join('tagore_institutions as i', 'i.id', '=', 'm.institution_id')
             ->whereIn('m.institution_id', $ids)->orderByDesc('m.created_at')->limit(200)
             ->get(['m.*', 'i.display_name']);
-        return view('tagore.website.index', compact('roles', 'institutions', 'sites', 'pages', 'editingPage', 'media'));
+        $revisions = DB::table('tagore_cms_page_revisions as r')->join('tagore_cms_pages as p','p.id','=','r.page_id')
+            ->leftJoin('users as u','u.id','=','r.actor_id')->whereIn('r.institution_id',$ids)->orderByDesc('r.created_at')->limit(200)
+            ->get(['r.*','p.title as page_title','p.slug as page_slug','u.name as actor_name']);
+        return view('tagore.website.index', compact('roles', 'institutions', 'sites', 'pages', 'editingPage', 'media', 'revisions'));
     }
 
     public function storeSite(Request $request)
@@ -290,6 +293,41 @@ class WebsiteController extends Controller
                 ->update(['status' => 'published', 'updated_at' => now()]);
         });
         return redirect()->route('tagore.website.index')->with('success', 'Page published and revision archived.');
+    }
+
+    public function restoreRevision(Request $request,int $pageId,int $revisionId)
+    {
+        [, $ids] = $this->context($request, self::PUBLISH_ROLES);
+        $page=DB::table('tagore_cms_pages')->where('id',$pageId)->whereIn('institution_id',$ids)->first();
+        abort_unless($page,404);
+        $revision=DB::table('tagore_cms_page_revisions')->where('id',$revisionId)
+            ->where('page_id',$pageId)->where('institution_id',$page->institution_id)->first();
+        abort_unless($revision,404);
+        $snapshot=json_decode($revision->snapshot_json,true);
+        abort_unless(is_array($snapshot) && !empty($snapshot['slug']) && !empty($snapshot['title']),422,'The selected revision snapshot is invalid.');
+        $allowed=['slug','title','body','meta_title','meta_description','content_json','locale'];
+        $snapshot=array_intersect_key($snapshot,array_flip($allowed));
+        abort_if(DB::table('tagore_cms_pages')->where('institution_id',$page->institution_id)->where('slug',$snapshot['slug'])->where('id','!=',$page->id)->exists(),422,'The revision URL is now used by another page; rename the other page before restoring.');
+        DB::transaction(function()use($page,$snapshot,$request){
+            $locked=DB::table('tagore_cms_pages')->where('id',$page->id)->lockForUpdate()->first();
+            $version=(int)DB::table('tagore_cms_page_revisions')->where('page_id',$page->id)->max('version')+1;
+            $current=collect($locked)->only(['slug','title','body','meta_title','meta_description','content_json','locale'])->all();
+            DB::table('tagore_cms_page_revisions')->insert([
+                'page_id'=>$page->id,'institution_id'=>$page->institution_id,'version'=>$version++,
+                'event'=>'pre_restore','snapshot_json'=>json_encode($current,JSON_UNESCAPED_UNICODE),
+                'actor_id'=>$request->user()->id,'created_at'=>now(),
+            ]);
+            DB::table('tagore_cms_page_revisions')->insert([
+                'page_id'=>$page->id,'institution_id'=>$page->institution_id,'version'=>$version,
+                'event'=>'restore_draft','snapshot_json'=>json_encode($snapshot,JSON_UNESCAPED_UNICODE),
+                'actor_id'=>$request->user()->id,'created_at'=>now(),
+            ]);
+            DB::table('tagore_cms_pages')->where('id',$page->id)->update([
+                'draft_snapshot_json'=>json_encode($snapshot,JSON_UNESCAPED_UNICODE),
+                'updated_by'=>$request->user()->id,'updated_at'=>now(),
+            ]);
+        });
+        return redirect()->route('tagore.website.index',['edit'=>$pageId])->with('success','Revision restored into a draft. Preview it and publish when approved; the current live page was preserved.');
     }
 
     public function preview(int $pageId): View

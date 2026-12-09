@@ -145,6 +145,20 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'Production image build failed.' }
             docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml run --rm --no-deps app php artisan migrate --force
             if ($LASTEXITCODE -ne 0) { throw 'Database migration failed. Preserve the verified backup for recovery.' }
+
+            # This seeder is idempotent and installs only the system-owned audit
+            # templates; it does not create demo users or sample operational data.
+            docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml run --rm --no-deps app php artisan db:seed --class=Database\Seeders\TagoreOperationalAuditTemplateSeeder --force
+            if ($LASTEXITCODE -ne 0) { throw 'Operational audit template bootstrap failed.' }
+
+            # Create today's due audit instances immediately after bootstrap so
+            # the Owner dashboard is not left empty until the next midnight tick.
+            # Let Laravel resolve the date in the configured Asia/Kolkata application timezone.
+            docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml run --rm --no-deps app php artisan tagore:audits:generate
+            if ($LASTEXITCODE -ne 0) { throw 'Initial daily operational audit generation failed.' }
+            docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml run --rm --no-deps app php artisan tagore:audits:verify-deployment
+            if ($LASTEXITCODE -ne 0) { throw 'Daily audit coverage verification failed; refusing production cutover.' }
+
             docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml run --rm --no-deps app php artisan optimize:clear
             if ($LASTEXITCODE -ne 0) { throw 'Laravel cache clear failed.' }
             docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml up -d --no-deps app worker web
@@ -155,6 +169,16 @@ jobs:
             if ($LASTEXITCODE -ne 0) { throw 'Route cache failed.' }
             docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml exec -T app php artisan view:cache
             if ($LASTEXITCODE -ne 0) { throw 'View cache failed.' }
+
+            # The Laravel scheduler is driven by a Windows Scheduled Task,
+            # not by the queue worker container. Reinstall it idempotently.
+            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\deploy\windows\Install-TagoreServerTask.ps1
+            if ($LASTEXITCODE -ne 0) { throw 'Could not install the production Laravel scheduler task.' }
+            $schedulerTask = Get-ScheduledTask -TaskName 'Tagore ERP - Laravel Scheduler' -ErrorAction SilentlyContinue
+            if (-not $schedulerTask -or $schedulerTask.State -eq 'Disabled') {
+              throw 'The production Laravel scheduler task is missing or disabled.'
+            }
+            Write-Host 'Verified enabled Windows Scheduled Task: Tagore ERP - Laravel Scheduler.'
           } finally { Pop-Location }
 
       - name: Run production health and web smoke tests

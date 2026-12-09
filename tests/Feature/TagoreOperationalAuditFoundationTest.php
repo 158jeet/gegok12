@@ -172,6 +172,52 @@ class TagoreOperationalAuditFoundationTest extends TestCase
     }
 
 
+    public function test_audit_event_hash_chain_detects_tampering(): void
+    {
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
+        $institutionId = (int) DB::table('tagore_institutions')->where('school_id', $owner->school_id)->value('id');
+        $principal = $this->assignedUser($institutionId, 'PRINCIPAL');
+        $templateId = $this->activeTemplate($institutionId, $principal->id);
+        $instanceId = app(OperationalAuditService::class)->generateInstance(
+            $templateId, $institutionId, $principal->id, 'PRINCIPAL', 'INSTITUTION', $institutionId,
+            now()->startOfDay(), now()->endOfDay(), ['title' => 'Tamper evidence test']
+        );
+
+        $service = app(OperationalAuditService::class);
+        $this->assertTrue($service->verifyEventIntegrity($instanceId));
+
+        DB::table('tagore_operational_audit_events')->where('instance_id', $instanceId)->update([
+            'payload_json' => json_encode(['tampered' => true]),
+        ]);
+
+        $this->assertFalse($service->verifyEventIntegrity($instanceId));
+    }
+
+
+    public function test_chain_head_detects_deletion_of_the_final_event(): void
+    {
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
+        $institutionId = (int) DB::table('tagore_institutions')->where('school_id', $owner->school_id)->value('id');
+        $principal = $this->assignedUser($institutionId, 'PRINCIPAL');
+        $templateId = $this->activeTemplate($institutionId, $principal->id);
+        $instanceId = app(OperationalAuditService::class)->generateInstance(
+            $templateId, $institutionId, $principal->id, 'PRINCIPAL', 'INSTITUTION', $institutionId,
+            now()->startOfDay(), now()->endOfDay(), ['title' => 'Tail deletion test']
+        );
+
+        $this->assertTrue(app(OperationalAuditService::class)->verifyEventIntegrity($instanceId));
+        DB::table('tagore_operational_audit_events')->where('instance_id', $instanceId)->delete();
+        $this->assertFalse(app(OperationalAuditService::class)->verifyEventIntegrity($instanceId));
+
+        try {
+            app(OperationalAuditService::class)->recordSystemEvent($instanceId, 'after_tail_deletion', []);
+            $this->fail('A broken anchored chain must not be silently restarted.');
+        } catch (\RuntimeException $exception) {
+            $this->assertStringContainsString('existing audit event chain is invalid', $exception->getMessage());
+        }
+    }
+
+
     private function assignedUser(int $institutionId, string $roleCode): User
     {
         $userId = DB::table('tagore_user_roles as ur')

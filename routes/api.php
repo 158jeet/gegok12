@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\TagoreMobileController;
 
 Route::post('/v1/tagore/crm/telephony/{accountId}/{token}', [\App\Http\Controllers\Tagore\CrmTelephonyController::class, 'webhook'])->whereNumber('accountId')->where('token', '[A-Za-z0-9]+')->middleware('throttle:120,1')->name('tagore.crm.telephony.webhook');
+Route::post('/v1/tagore/devices/{deviceCode}/events', [\App\Http\Controllers\Tagore\DeviceIntegrationController::class, 'ingest'])->where('deviceCode', '[A-Za-z0-9._-]+')->middleware('throttle:120,1')->name('tagore.devices.ingest');
 
 @include('teacherapi.php');
 
@@ -43,6 +44,9 @@ Route::group([
 
     Route::post('/tagore/sync/bootstrap', [\App\Http\Controllers\Api\TagoreSyncController::class, 'bootstrap']);
     Route::post('/tagore/sync/push', [\App\Http\Controllers\Api\TagoreSyncController::class, 'push']);
+    Route::get('/tagore/sync/conflicts', [\App\Http\Controllers\Api\TagoreSyncController::class, 'conflicts']);
+    Route::post('/tagore/sync/conflicts/{clientChangeId}/resolve', [\App\Http\Controllers\Api\TagoreSyncController::class, 'resolveConflict'])
+        ->where('clientChangeId', '[A-Za-z0-9._:-]+');
 
     //Logout
     Route::get('/tagore/transport/trip/{tripId}/live', [TagoreMobileController::class, 'liveTransport'])->whereNumber('tripId');

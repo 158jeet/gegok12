@@ -1,7 +1,8 @@
 # MultiSchoolERP parity register — Tagore ERP
 
-**Baseline:** `main` at `8ae9fe0075a8804450303ed75526530ebacbe920` (4 December 2026)  
-**Production release currently deployed:** `a9cc7c5f4c8939f16ac245e3c17d6ec1066eeaa3`  
+**Baseline:** `main` at `15cf1cec16e8a6333663577e5fa0eb327eb72f0c` (6 December 2026)  
+**Audit candidate:** `work/erp-audit-closure-integration` (PR #183; current head tracked on the pull request)  
+**Production release currently deployed:** `15cf1cec16e8a6333663577e5fa0eb327eb72f0c`  
 **Benchmark:** MultiSchoolERP v3.8 school portal, public product pages and public documentation.  
 **Purpose:** Track visual and operational parity without confusing a route, menu item, database table or generic CRUD screen with a finished business workflow.
 
@@ -24,7 +25,16 @@
 - Role permissions: https://docs.multischoolerp.com/school/roles-permissions
 - Optional module setup: https://docs.multischoolerp.com/school/optional-modules
 
-The demo dashboard route redirects unauthenticated visitors to login. The register therefore uses the public product/module documentation and the authenticated route/code inventory, not guessed screenshots or unverified demo data.
+The six Quick Demo entry points below create role-specific authenticated sessions. Opening a dashboard URL cold, without first entering through its role link, can redirect to login; that redirect is not evidence that the role workspace is unavailable. The live-demo crawler uses these role entry points and captured screenshots rather than treating the login landing page as the benchmark.
+
+- Platform Owner: https://demo.multischoolerp.com/demo-login/superadmin
+- School Admin: https://demo.multischoolerp.com/demo-login/schooladmin
+- Branch Admin: https://demo.multischoolerp.com/demo-login/branchadmin
+- Teacher: https://demo.multischoolerp.com/demo-login/teacher
+- Accountant: https://demo.multischoolerp.com/demo-login/accountant
+- Student / Parent: https://demo.multischoolerp.com/demo-login/parent
+
+Visual evidence: GitHub Actions run 47326946517, artifact `multischoolerp-live-demo-audit-47326946517` (role-specific screenshots and structured page evidence). The screenshots show multiple dashboard layouts and distinct role workspaces. A screenshot/route is visual reference evidence; operational parity still requires testing the workflow behind each interface.
 
 ## Current Tagore inventory
 
@@ -35,11 +45,11 @@ The main branch currently exposes authenticated routes for:
 - Offline examination setup, marks entry, moderation, publishing, online CBT question banks/exams/attempts/analytics, Olympiad and daily diary.
 - Learning centre, documents, payroll, inventory, transport/GPS, communication, security/visitors/gate passes, support tickets, usage/performance reports.
 - Institution website workspaces, media upload, page drafts/publishing, navigation/footer/theme settings, signed preview and sitemap.
-- Biometric device registry and employee mapping.
+- Owner-managed biometric/GPS device registry, encrypted one-time secrets, HMAC-signed normalized event ingestion, replay protection, idempotency, natural deduplication and institution-scoped HR punch reconciliation; exact T304F protocol adapter remains gated.
 - Dedicated hostel operations workspace in this candidate: room capacity, institution-bound resident allocation, check-out, morning/evening/night roll call, independently approved outpasses, mess menus and meal attendance, laundry tickets, incident handling, maintenance tracking and append-only activity events.
 - Operational audit/alert foundations and generic operations records for payroll, inventory, expense, transport, hostel, alumni, visitor, gate pass, survey, notifications, documents, courses, content, custom reports, social, website, store, fee plans, integrations, automation and creatives.
 
-**Important limitation:** the generic operations controller still models several areas as field lists and institution-scoped CRUD. The dedicated hostel workspace in this candidate now covers core resident and daily hostel workflows, but does not yet provide parent-facing hostel summaries, hostel-fee ledger automation, mess stock consumption/wastage, vendor procurement for mess, or real device integrations. The generic inventory and asset foundations also require workflow-level acceptance.
+**Important limitation:** the generic operations controller still models several areas as field lists and institution-scoped CRUD. The dedicated hostel workspace plus mess stock ledger now cover core resident, daily hostel and stock movement workflows, but parent-facing hostel summaries, hostel-fee ledger automation and mess vendor procurement remain. Device ingestion now has a secure normalized-event gateway; exact T304F firmware/protocol compatibility and provider-backed GPS remain unverified. Generic inventory and asset foundations still require workflow-level acceptance.
 
 ## Parity register
 
@@ -52,30 +62,30 @@ Status vocabulary:
 |---|---|---|---|
 | Dashboard | Modern role-specific school dashboard, KPI cards, trends, quick actions, module directory | Partial — module directory and attendance trend added in this candidate | Role-scoped module directory, real attendance KPI/trend for Owner/Principal/Coordinator/assigned Teacher scopes; remaining: fee/admissions/academic trend drill-downs, school-specific quick actions and responsive desktop/tablet/mobile acceptance |
 | Multi-school | Multi-institution command centre, school-level data isolation | Existing | Verify every dashboard/API/export and institution switch under Owner, Accounts and Principal negative-scope tests |
-| Students | 360° profile, family links, history, imports, transfer, withdrawal, promotion/undo | Partial | Verify 360 profile, document timeline, guardian links, bulk import, transfer/withdrawal/re-admission and audited undo |
+| Students | 360° profile, family links, history, imports, transfer, withdrawal, promotion/undo | Partial — staged Excel preview/approval, private batch storage, file-hash and academic-year pinning, duplicate admission checks, class/section/parent resolution, capacity gate and all-or-nothing apply added | Complete exact-head apply/rollback acceptance; verify 360 profile, document timeline, guardian links, transfer/withdrawal/re-admission and audited undo |
 | Admissions | Enquiries, pipeline, assignment, conversion, family/student linking | Existing | End-to-end web enquiry to CRM, duplicate detection, source attribution, lead scoring and conversion acceptance |
-| Academics | Academic structure, timetable, substitution, lesson plan, syllabus coverage | Partial | Timetable builder with teacher/room conflict detection, substitution workflow, lesson plans and syllabus completion reports |
-| Attendance | Student/staff attendance, late/absence alerts, biometric and QR | Partial — real dashboard trend added in this candidate | Role-scoped daily attendance KPI and 7/30/90-day trend; remaining: daily registers, corrections/approvals, parent alerts, QR flow and verified device ingestion |
+| Academics | Academic structure, timetable, substitution, lesson plan, syllabus coverage | Partial — timetable conflict checks and substitution approval added in this closure batch | Remaining: lesson plans, syllabus coverage reports and full class/teacher acceptance |
+| Attendance | Student/staff attendance, late/absence alerts, biometric and QR | Partial — real dashboard trend added in this candidate | Role-scoped daily attendance KPI and 7/30/90-day trend; remaining: daily registers, corrections/approvals, parent alerts, QR flow, applying reconciled punches to the daily register and exact T304F adapter validation |
 | Exams | Offline exams, marks, moderation, report publication, CBT | Existing | Verify grade books, admit cards, report-card templates, section/subject differences, revaluation and bulk exports |
 | Learning | Homework, assignment submission, digital resources, live classes, courses | Partial | Teacher assignment workflow, student/parent submission, grading, late work, class resources and live-class provider setup |
 | Fees | Fee setup, demand, collection, partial family checkout, refunds, reconciliation | Existing | Verify real gateway settlement only after configuration; cash drawer close, bank/UPI settlement, challans, scholarship/discount approvals and family ledger |
 | Cashier | Daily counter, due queue, partial payments, receipts, reminders | Existing | End-to-end cashier opening/closing, payment-mode reconciliation, shift audit, receipt reprint/void approval and sibling split checkout |
-| Accounts | Income/expense ledger, bank reconciliation, budget, financial statements | Partial | Double-entry ledger, vouchers, bank reconciliation, budget-vs-actual, Tally/export and period close |
+| Accounts | Income/expense ledger, bank reconciliation, budget, financial statements | Partial — chart of accounts, balanced journals, immutable posting/reversal, bank statement matching, trial balance, independent budget approval/variance, posted-ledger CSV export and direct-method cash-flow classification/reconciliation with audited account mapping added | Remaining: statutory-format review/sign-off, cash-flow edge-case tests and finance role acceptance |
 | Payroll / HR | Staff records, leave, attendance, payroll, payslips, recruitment, appraisals | Partial | Full employee lifecycle, attendance-to-payroll, salary structures, statutory deductions, payslip and payroll approval tests |
-| Library | Catalogue, barcode/ISBN, issue/return, fines, reservations | Gap / verify | Confirm legacy library module route/data model; add dedicated circulation and fine lifecycle if missing |
+| Library | Catalogue, barcode/ISBN, issue/return, fines, reservations | Partial — institution-scoped reservations and fine assessment/settlement added in this closure batch | Remaining: full issue/return circulation, barcode/ISBN workflows, reservation fulfillment and role acceptance |
 | Inventory | Vendors, purchase orders, goods receipt, stock movements, reorder | Partial | Verify PO approval, GRN, stock ledger, issue/return, reorder alerts, stock valuation and audit |
-| Assets | Asset register, assignment, depreciation, maintenance, disposal | Partial | Separate fixed assets from consumables; assignment, depreciation schedule, maintenance and disposal approval |
-| Transport | Routes, vehicles, drivers, trips, GPS, boarding | Partial | Verify guardian-facing live location, route attendance, vehicle compliance, breakdown/maintenance and trip event alerts |
-| Hostel | Rooms, capacity, allocation, resident lifecycle, attendance, outpass, mess, laundry | Partial — dedicated workflow added in this candidate | Capacity-enforced room/bed allocation, same-institution student checks, single active allocation, check-out, three-session roll call, independent outpass approval, mess menu/meal attendance, laundry tickets, incident/maintenance registers and append-only activity events; remaining: parent portal, hostel-fee ledger automation, mess stock consumption/wastage and real acceptance |
-| Campus safety | Visitors, gate passes, approvals, incident evidence | Partial | QR/OTP visitor check-in/out, emergency contact, incident workflow, audit and access controls |
-| Communications | Notice board, push, SMS/email/WhatsApp, delivery analytics | Partial | Real provider adapters, consent/opt-out, retries, delivery receipts, DLT templates and channel-cost reporting |
-| Parent / student apps | Fees, attendance, homework, marks, notices, chat, offline sync | Partial | Build/release and test full parent/teacher/student experiences, multi-child account, offline sync conflict handling and push notification delivery |
+| Assets | Asset register, assignment, depreciation, maintenance, disposal | Partial — separate asset lifecycle fields, assignment history, salvage-capped depreciation and independent maintenance/disposal approvals added in this closure batch | Remaining: depreciation-to-ledger posting, full lifecycle acceptance and reports |
+| Transport | Routes, vehicles, drivers, trips, GPS, boarding | Partial | Secure normalized GPS location ingestion added; remaining: guardian-facing live map, route attendance, vehicle compliance, breakdown/maintenance and trip event alerts, plus real tracker-provider mapping |
+| Hostel | Rooms, capacity, allocation, resident lifecycle, attendance, outpass, mess, laundry | Partial — dedicated workflow and mess stock movements added in this candidate | Capacity-enforced room/bed allocation, same-institution student checks, single active allocation, check-out, three-session roll call, independent outpass approval, mess menu/meal attendance, laundry tickets, incident/maintenance registers and append-only activity events; mess stock receipts/consumption/wastage are now covered; remaining: parent portal, hostel-fee ledger automation, procurement and full acceptance |
+| Campus safety | Visitors, gate passes, approvals, incident evidence | Partial — visitor OTP check-in/out, single-use gate-pass tokens, emergency-contact capture, private incident evidence upload, SHA-256 integrity verification, duplicate evidence flags, institution-scoped downloads and incident status review added | Remaining: QR code presentation and full guard/host acceptance |
+| Communications | Notice board, push, SMS/email/WhatsApp, delivery analytics | Partial — DLT template metadata/validation, signed Twilio status callbacks, provider-event idempotency and delivery cost ledger exist | Remaining: recipient consent/opt-out enforcement, retry policy, real provider-account/template verification, multi-provider delivery receipts and channel-cost acceptance |
+| Parent / student apps | Fees, attendance, homework, marks, notices, chat, offline sync | Partial — Windows offline attendance client now compares server/offline versions and requires explicit keep-server/apply-offline conflict resolution; forenoon/afternoon sessions and local-date handling added | Native Android parent/teacher/student apps are not present in this repo; multi-child portal, full mobile workflows and provider push delivery still require implementation/acceptance |
 | Driver app | Driver login, trip status, GPS and route mapping | Partial | Dedicated least-privilege driver experience and real-device location/boarding acceptance |
-| Biometric | ZKTeco/eSSL ADMS, two-way sync, agent and punch deduplication | Partial | Confirm exact T304F model/firmware/protocol. Implement authenticated ingestion, replay protection, deduplication, user sync, punch reconciliation and disabled-by-default rollout |
-| Website | Page builder, menus, media, SEO, forms, analytics, custom domain | Partial | Drag-and-drop block editor, safe uploads, public enquiry-to-CRM, SEO metadata, canonical/OG, robots/sitemap, analytics, scheduled publish, rollback and domain/TLS verification |
+| Biometric | ZKTeco/eSSL ADMS, two-way sync, agent and punch deduplication | Partial — signed normalized-event ingestion, five-minute replay protection, idempotency, natural deduplication and institution-scoped HR reconciliation added in this closure batch | Remaining: exact T304F model/firmware/protocol, local gateway adapter validation, employee sync, attendance application and disabled-by-default rollout |
+| Website | Page builder, menus, media, SEO, forms, analytics, custom domain | Partial — page revision history and restore-to-draft rollback added in this closure batch | Remaining: drag-and-drop editor depth, public enquiry-to-CRM, SEO/canonical/OG, analytics, scheduled publishing and domain/TLS verification |
 | AI / knowledge | Grounded assistant, chatbot, predictive analytics, alert engine | Gap / verify | Build retrieval against permission-filtered Tagore records, source citations, audit, PII controls and no cross-institution leakage; no fabricated AI answers |
 | Surveys / engagement | Surveys, feedback, PTM, creatives, alumni | Partial | Verify response analytics, PTM booking/attendance, approval workflows and alumni engagement |
-| Compliance | Daily audits, evidence, independent verification, alerts | Partial | Finish template scheduling, overdue escalation, anti-fake evidence, alert acknowledgement/resolution and role-specific audit dashboards |
+| Compliance | Daily audits, evidence, independent verification, alerts | Candidate implementation in PR #183; not deployed | Role-specific daily templates and idempotent generation; SHA-256 event chain anchored to instance head; evidence uploads with hash/reuse flags; independent evidence accept/reject with re-hash; passing verification blocked on invalid chain/unaccepted evidence; alert acknowledgement/reassignment/resolution; backup-first deployment bootstrap. Remaining: exact-head CI, production deployment, confirm scheduled instances populate, verify each role's live submission/review flow and test real evidence handling |
 | Platform services | Apps center, module registry, backups, server health, exports, integrations | Partial | Module enable/disable registry, import/export hub, undo centre, backup/restore telemetry, TLS/disk/container/worker health and integration monitoring |
 
 ## Visual acceptance standard
@@ -113,3 +123,28 @@ Test each module with synthetic records across at least two institutions:
 - Gate F — Release: exact-head ERP CI, full browser acceptance, production Docker build, backup-first deployment, migrations, health probes and public route smoke tests.
 
 **Release rule:** do not mark the ERP complete based on a passing build or a dashboard screenshot. All critical workflows must pass Gates A–F. Hardware/provider items that require unavailable vendor specifications remain explicitly gated rather than falsely marked complete.
+
+
+## Latest live benchmark evidence — 7 December 2026
+
+- Audit run: https://github.com/158jeet/gegok12/actions/runs/47807052986
+- Artifact: `multischoolerp-live-demo-audit-47807052986` (795 inspected page visits, 797 artifact files; 6 authenticated demo roles).
+- Per-role results: Platform Owner 250 inspected / 491 queued (safety cap reached); Branch Admin 30 inspected / 0 queued; School Admin 250 inspected / 463 queued (safety cap reached); Teacher 125 inspected / 0 queued; Accountant 97 inspected / 0 queued; Student / Parent 43 inspected / 0 queued.
+- The audit records page URLs, headings, links, buttons, forms/fields, tables, visible text, responsive overflow, HTTP failures, console errors and screenshots. It is read-only: it did not submit forms or click business write actions.
+- The Platform Owner and School Admin results are explicitly **partial** because the 250-route-template safety cap was reached. The Branch Admin run also requires review: its captured page set contains repeated dashboard visits and only 18 distinct canonical path templates, so its zero-queue status is not proof of a complete branch workspace.
+- The crawler reported session redirects and failed responses in some routes, plus download/PDF routes that were intentionally not followed. These are recorded as audit limitations, not silently treated as successful workflows.
+- Follow-up audit is configured with a 600-route-template cap per role and a 180-minute job timeout. It remains a read-only navigation inventory; hidden tabs, modal-only flows and business actions still need controlled role-specific acceptance tests.
+
+**Current evidence interpretation:** 795 page visits are not 795 completed workflows. Screenshots and forms prove interface surface area only. Workflow parity requires synthetic create/edit/approve/reject/reverse/export tests, tenant-isolation negatives, audit-trail checks and end-to-end assertions in Tagore ERP. The audit's route cap and role-specific coverage must be checked before any claim of exhaustive parity.
+
+
+## Follow-up live benchmark evidence — 7 December 2026 (extended crawl)
+
+- Audit run: https://github.com/158jeet/gegok12/actions/runs/47813088727
+- Exact candidate head: `a1e22a49c96b5c4d4e26c948f50eb2aa7e8f1a92`.
+- The extended read-only crawl completed **1,495 page visits** across all six Quick Demo roles. Per-role job log: Platform Owner 600 visits (18 audit errors, 9 console errors; 600-route cap reached); Branch Admin 30 (1 audit error, 5 console errors); School Admin 600 (59 audit errors, 36 console errors; 600-route cap reached); Teacher 125 (4 audit errors, 12 console errors); Accountant 97 (7 audit errors, 3 console errors); Student / Parent 43 (1 audit error, 0 console errors).
+- Platform Owner and School Admin remain incomplete because each reached the 600-route-template cap. Branch Admin's low route count and repeated-dashboard behavior still need canonical redirect analysis. The errors are crawl observations requiring classification; they are not automatically proof of broken business workflows.
+- The crawler uploaded its evidence artifact (1,497 files). The GitHub step-summary upload exceeded the 1 MiB summary limit (2.665 MiB), so the artifact succeeded but the job summary publication step emitted an error. The raw artifact remains the authoritative evidence; the workflow should truncate the inline summary while retaining the complete artifact.
+- This remains a read-only route/interface inventory. No business mutations, approvals, payment settlements, reconciliation, role-isolation negatives or device integrations were exercised. Do not interpret the 1,495 visits as completed workflows or as exhaustive parity.
+
+**Release decision — 9 December 2026:** exact head `340ef520bd8b44be9fe67a7725691682dc5a4663` passed the full ERP acceptance workflow, backend feature suite, desktop/mobile authenticated browser suite and Windows installer build. The production Docker smoke job failed at migrations because `cash_flow_activity` already existed in the target schema; the follow-up migration now guards pre-existing columns and event tables. Subsequent working-tree additions (staged student import preview/atomic approval, import credential hardening and evidence hash verification) have not yet passed exact-head CI. This remains an audit-closure candidate, not a complete MultiSchoolERP-parity release. No production deployment has been performed from PR #183. Keep the PR open and do not merge/deploy until the next exact-head run passes every deployment gate and the remaining critical workflows are closed.
