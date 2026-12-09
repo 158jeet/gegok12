@@ -16,7 +16,7 @@ class ProcessCommunicationCampaign implements ShouldQueue, ShouldBeUnique
 {
     use Dispatchable, InteractsWithQueue, Queueable, SerializesModels;
 
-    public int $tries = 3;
+    public int $tries = 4;
     public int $timeout = 110;
     public int $uniqueFor = 3600;
 
@@ -38,7 +38,7 @@ class ProcessCommunicationCampaign implements ShouldQueue, ShouldBeUnique
     public function handle(CommunicationService $service): void
     {
         $campaign = DB::table('tagore_message_campaigns')->where('id', $this->campaignId)->first();
-        if (!$campaign || $campaign->status === 'sent' || $campaign->status === 'failed') {
+        if (!$campaign || in_array($campaign->status, ['sent', 'failed', 'suppressed'], true)) {
             return;
         }
 
@@ -47,9 +47,13 @@ class ProcessCommunicationCampaign implements ShouldQueue, ShouldBeUnique
 
     public function failed(\Throwable $exception): void
     {
-        DB::table('tagore_message_campaigns')->where('id', $this->campaignId)
-            ->whereNotIn('status', ['sent', 'partial'])
-            ->update(['status' => 'failed', 'updated_at' => now()]);
+        $campaign = DB::table('tagore_message_campaigns')->where('id', $this->campaignId)->first();
+        if ($campaign && !in_array($campaign->status, ['sent', 'suppressed'], true)) {
+            DB::table('tagore_message_campaigns')->where('id', $this->campaignId)->update([
+                'status' => (int) ($campaign->sent_count ?? 0) > 0 ? 'partial' : 'failed',
+                'updated_at' => now(),
+            ]);
+        }
 
         Log::error('Tagore communication campaign job exhausted retries.', [
             'campaign_id' => $this->campaignId,

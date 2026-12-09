@@ -29,6 +29,7 @@
 <aside class="tg-sidebar">
   <div class="tg-side-label">Workspace</div>
   <a class="tg-side-link active" href="{{ route('tagore.dashboard') }}"><span class="tg-side-icon">⌂</span>Overview</a>
+  <a class="tg-side-link" href="{{ route('tagore.communication.preferences') }}"><span class="tg-side-icon">◉</span>Communication preferences</a>
   <a class="tg-side-link" href="{{ route('tagore.audits.my') }}"><span class="tg-side-icon">✓</span>My audits</a>
   @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR'])->isNotEmpty())
     <a class="tg-side-link" href="{{ route('tagore.audits.index') }}"><span class="tg-side-icon">◉</span>Audit & alerts</a>

@@ -29,7 +29,7 @@
 <div class="tg-communication">
   <header class="tg-topbar">
     <a class="tg-brand" href="{{ route('tagore.dashboard') }}" style="text-decoration:none"><img class="tg-logo" src="{{ asset('uploads/tgi-logo.webp') }}" alt="Tagore Group of Institutions"><div><strong>Tagore ERP</strong><span>Communication Centre</span></div></a>
-    <a class="tg-btn" href="{{ route('tagore.dashboard') }}">ERP Home</a>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><a class="tg-btn" href="{{ route('tagore.communication.preferences') }}">Consent preferences</a><a class="tg-btn" href="{{ route('tagore.dashboard') }}">ERP Home</a></div>
   </header>
 
   @if(session('success'))<div class="tg-alert success">{{ session('success') }}</div>@endif
@@ -43,6 +43,7 @@
       <div class="tg-analytics-tile"><span>Total deliveries</span><strong>{{ number_format($deliverySummary->total) }}</strong></div>
       <div class="tg-analytics-tile"><span>Delivered</span><strong>{{ number_format($deliverySummary->sent) }}</strong></div>
       <div class="tg-analytics-tile"><span>Failed</span><strong>{{ number_format($deliverySummary->failed) }}</strong></div>
+      <div class="tg-analytics-tile"><span>Suppressed · no consent</span><strong>{{ number_format($deliverySummary->suppressed) }}</strong></div>
       <div class="tg-analytics-tile"><span>Pending</span><strong>{{ number_format($deliverySummary->pending) }}</strong></div>
     </div>
     <p class="tg-section-note">Delivery success rate: <strong>{{ number_format($deliverySummary->success_rate, 1) }}%</strong> · Costed spend this month: <strong>₹{{ number_format($totalSpend, 2) }}</strong> · Unrated deliveries: <strong>{{ number_format($totalUnrated) }}</strong></p>
@@ -177,6 +178,7 @@
       <label class="tg-field"><span>Institution</span><select name="institution_id" required>@foreach($institutions as $i)<option value="{{ $i->id }}">{{ $i->display_name }}</option>@endforeach</select></label>
       <label class="tg-field"><span>Title</span><input name="title" required></label>
       <label class="tg-field"><span>Channel</span><select name="channel"><option value="email">Email</option><option value="sms">SMS</option><option value="whatsapp">WhatsApp</option><option value="push">Push</option></select></label>
+      <label class="tg-field"><span>Purpose</span><select name="message_type"><option value="transactional">Essential / transactional</option><option value="marketing">Marketing (explicit opt-in required)</option></select></label>
       <label class="tg-field"><span>Approved template</span><select name="template_id"><option value="">No template (email / push only)</option>@foreach($templates->where('status', 'approved') as $template)<option value="{{ $template->id }}">{{ strtoupper($template->channel) }} · {{ $template->name }} · {{ $template->institution_id ? (optional($institutions->firstWhere('id', $template->institution_id))->display_name ?: 'Institution') : 'Group-wide' }}</option>@endforeach</select></label>
       <label class="tg-field"><span>Scheduled at</span><input type="datetime-local" name="scheduled_at"></label>
       <label class="tg-field" style="grid-column:1/-1"><span>Recipient user IDs (comma-separated)</span><input id="tgAudienceUsers" inputmode="numeric" placeholder="e.g. 101, 102, 103"></label>
@@ -192,12 +194,12 @@
 
   <section class="tg-card" style="margin-top:18px">
     <h2>Campaign history</h2>
-    <div class="tg-table-scroll"><table><thead><tr><th>Title</th><th>Institution</th><th>Channel</th><th>Template</th><th>Status</th><th>Sent</th><th>Failed</th><th>Cost (INR)</th><th>Unrated</th><th>Action</th></tr></thead><tbody>
+    <div class="tg-table-scroll"><table><thead><tr><th>Title</th><th>Institution</th><th>Channel</th><th>Template</th><th>Status</th><th>Sent</th><th>Failed</th><th>Suppressed</th><th>Cost (INR)</th><th>Unrated</th><th>Action</th></tr></thead><tbody>
       @forelse($campaigns as $campaign)
         @php $campaignCost = $campaignCosts->get($campaign->id); @endphp
-        <tr><td>{{ $campaign->title }}</td><td>{{ $campaign->institution_name }}</td><td>{{ strtoupper($campaign->channel) }}</td><td>{{ $campaign->template_name ?: 'Freeform' }}</td><td>{{ $campaign->status }}</td><td>{{ $campaign->sent_count }}</td><td>{{ $campaign->failed_count }}</td><td>₹{{ number_format((float) ($campaignCost->amount ?? 0), 2) }}</td><td>{{ (int) ($campaignCost->unrated ?? 0) }}</td><td>@if(in_array($campaign->status, ['queued', 'scheduled', 'partial', 'sending']))<form method="POST" action="{{ route('tagore.communication.send', $campaign->id) }}" style="display:inline">@csrf @method('PATCH')<button class="tg-btn">Send / retry</button></form>@else — @endif</td></tr>
+        <tr><td>{{ $campaign->title }}</td><td>{{ $campaign->institution_name }}</td><td>{{ strtoupper($campaign->channel) }}</td><td>{{ $campaign->template_name ?: 'Freeform' }}</td><td>{{ $campaign->status }}</td><td>{{ $campaign->sent_count }}</td><td>{{ $campaign->failed_count }}</td><td>{{ (int) ($campaign->suppressed_count ?? 0) }}</td><td>₹{{ number_format((float) ($campaignCost->amount ?? 0), 2) }}</td><td>{{ (int) ($campaignCost->unrated ?? 0) }}</td><td>@if(in_array($campaign->status, ['queued', 'scheduled', 'partial', 'sending']))<form method="POST" action="{{ route('tagore.communication.send', $campaign->id) }}" style="display:inline">@csrf @method('PATCH')<button class="tg-btn">Send / retry</button></form>@else — @endif</td></tr>
       @empty
-        <tr><td colspan="10">No campaigns yet.</td></tr>
+        <tr><td colspan="11">No campaigns yet.</td></tr>
       @endforelse
     </tbody></table></div>
   </section>
@@ -212,6 +214,8 @@
   const preview = document.getElementById('tgAudiencePreview');
   const button = document.getElementById('tgAudiencePreviewButton');
   const institution = form.querySelector('[name="institution_id"]');
+  const channel = form.querySelector('[name="channel"]');
+  const messageType = form.querySelector('[name="message_type"]');
   const csrf = form.querySelector('[name="_token"]')?.value;
   const ids = value => [...new Set(value.split(',').map(v => Number(v.trim())).filter(v => Number.isSafeInteger(v) && v > 0))];
   const build = () => {
@@ -225,7 +229,7 @@
   };
   users.addEventListener('input', () => { build(); preview.textContent = 'Audience changed. Preview again before sending.'; });
   groups.addEventListener('input', () => { build(); preview.textContent = 'Audience changed. Preview again before sending.'; });
-  institution.addEventListener('change', () => { preview.textContent = 'Institution changed. Preview again before sending.'; });
+  [institution, channel, messageType].forEach(input => input.addEventListener('change', () => { preview.textContent = 'Campaign scope or purpose changed. Preview again before sending.'; }));
   button.addEventListener('click', async () => {
     const audience = build();
     if (!audience.user_ids && !audience.usergroup_ids) {
@@ -238,11 +242,12 @@
       const response = await fetch("{{ route('tagore.communication.audience.preview') }}", {
         method: 'POST',
         headers: {'Content-Type':'application/json','Accept':'application/json','X-CSRF-TOKEN':csrf},
-        body: JSON.stringify({institution_id: institution.value, audience_json: JSON.stringify(audience)})
+        body: JSON.stringify({institution_id: institution.value, channel: channel.value, message_type: messageType.value, audience_json: JSON.stringify(audience)})
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.message || 'Recipient preview failed.');
-      preview.textContent = result.recipient_count + ' active recipient(s) match this institution.' +
+      preview.textContent = result.recipient_count + ' active recipient(s) match this institution. ' +
+        result.eligible_recipient_count + ' eligible; ' + result.suppressed_for_missing_consent + ' will be suppressed for missing marketing consent.' +
         (result.excluded_user_ids ? ' ' + result.excluded_user_ids + ' requested user ID(s) are outside this institution or inactive.' : '');
     } catch (error) {
       preview.textContent = error.message || 'Unable to preview recipients. Please retry.';

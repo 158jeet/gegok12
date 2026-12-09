@@ -286,6 +286,8 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::post('/device-integrations/attendance/process', [DeviceIntegrationController::class, 'processAttendance'])->name('tagore.device-integrations.attendance.process');
     Route::patch('/device-integrations/attendance/{attendanceId}/approve', [DeviceIntegrationController::class, 'approveAttendance'])->whereNumber('attendanceId')->name('tagore.device-integrations.attendance.approve');
     Route::get('/communication', [CommunicationController::class, 'index'])->name('tagore.communication.index');
+    Route::get('/communication/preferences', [\App\Http\Controllers\Tagore\CommunicationPreferenceController::class, 'index'])->name('tagore.communication.preferences');
+    Route::post('/communication/preferences', [\App\Http\Controllers\Tagore\CommunicationPreferenceController::class, 'update'])->name('tagore.communication.preferences.update');
     Route::get('/reports', [ReportController::class, 'index'])->name('tagore.reports.index');
     Route::get('/reports/usage', [UsageAnalyticsController::class, 'index'])->name('tagore.reports.usage');
     Route::get('/security', [SecurityController::class, 'index'])->name('tagore.security.index');
