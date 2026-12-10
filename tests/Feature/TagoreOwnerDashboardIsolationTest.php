@@ -8,6 +8,18 @@ use Tests\TestCase;
 
 class TagoreOwnerDashboardIsolationTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        DB::beginTransaction();
+    }
+
+    protected function tearDown(): void
+    {
+        if (DB::transactionLevel() > 0) DB::rollBack();
+        parent::tearDown();
+    }
+
     public function test_group_control_centre_and_platform_shortcuts_are_owner_only(): void
     {
         $teacherId = DB::table('tagore_user_roles as ur')
@@ -52,6 +64,15 @@ class TagoreOwnerDashboardIsolationTest extends TestCase
                 ->assertDontSee('Recent sign-ins');
         }
 
+        $accounts = User::query()->findOrFail($accountsId);
+        $allActiveInstitutionIds = DB::table('tagore_institutions as i')->join('schools as s', 's.id', '=', 'i.school_id')
+            ->where('i.status', 'active')->whereNull('i.deleted_at')
+            ->pluck('i.id')->map(fn ($id) => (int) $id)->sort()->values()->all();
+        $this->actingAs($accounts)->get(route('tagore.dashboard'))
+            ->assertOk()
+            ->assertViewHas('institutions', fn ($visible) => $visible->pluck('id')->map(fn ($id) => (int) $id)->sort()->values()->all() === $allActiveInstitutionIds)
+            ->assertDontSee('Group control centre');
+
         $owner = User::query()->where('email', 'owner@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
         $teacher = User::query()->findOrFail($teacherId);
         $institutionId = (int) DB::table('tagore_user_roles')
@@ -89,5 +110,87 @@ class TagoreOwnerDashboardIsolationTest extends TestCase
             ->assertSee('Messaging budget alerts')
             ->assertSee('Recent sign-ins')
             ->assertSee($teacher->name);
+    }
+
+    public function test_scoped_owner_does_not_receive_group_wide_dashboard_or_admin_shortcuts(): void
+    {
+        $institution = DB::table('tagore_institutions')->where('status', 'active')->whereNull('deleted_at')->firstOrFail();
+        $otherInstitution = DB::table('tagore_institutions')->where('status', 'active')->whereNull('deleted_at')
+            ->where('id', '!=', $institution->id)->first();
+        if (!$otherInstitution) $this->markTestSkipped('A second active institution is required for Owner scope acceptance.');
+
+        $scopedOwner = User::factory()->create([
+            'school_id' => $institution->school_id, 'usergroup_id' => 3, 'status' => 'active',
+            'name' => 'QA Scoped Owner', 'email' => 'scoped-owner-'.bin2hex(random_bytes(4)).'@tagore-demo.local',
+        ]);
+        $ownerRoleId = (int) DB::table('tagore_roles')->where('code', 'OWNER')->value('id');
+        DB::table('tagore_user_roles')->insert([
+            'user_id' => $scopedOwner->id, 'role_id' => $ownerRoleId, 'institution_id' => $institution->id,
+            'status' => 'active', 'start_date' => today()->toDateString(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->actingAs($scopedOwner)->get(route('tagore.dashboard'))
+            ->assertOk()
+            ->assertDontSee('Group control centre')
+            ->assertDontSee('Group fee collections')
+            ->assertDontSee('Group administration')
+            ->assertDontSee('Data source freshness')
+            ->assertViewHas('ownerConsole', null)
+            ->assertViewHas('institutions', fn ($visible) => $visible->pluck('id')->map(fn ($id) => (int) $id)->all() === [(int) $institution->id]);
+    }
+
+    public function test_expired_institution_role_is_removed_from_dashboard_scope(): void
+    {
+        $principal = User::query()->where('email', 'principal@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
+        DB::table('tagore_user_roles')->where('user_id', $principal->id)->where('status', 'active')
+            ->update(['end_date' => today()->subDay()->toDateString()]);
+
+        $this->actingAs($principal)->get(route('tagore.dashboard'))
+            ->assertOk()
+            ->assertViewHas('institutions', fn ($visible) => $visible->isEmpty())
+            ->assertViewHas('ownerConsole', null)
+            ->assertDontSee('Group control centre');
+    }
+
+    public function test_student_without_tagore_role_assignment_gets_only_their_own_school_context(): void
+    {
+        $institution = DB::table('tagore_institutions')->where('status', 'active')->whereNull('deleted_at')->firstOrFail();
+        $student = User::factory()->create([
+            'school_id' => $institution->school_id, 'usergroup_id' => 6, 'status' => 'active',
+            'name' => 'QA Dashboard Student', 'email' => 'dashboard-student-'.bin2hex(random_bytes(4)).'@tagore-demo.local',
+        ]);
+
+        $this->actingAs($student)->get(route('tagore.dashboard'))
+            ->assertOk()
+            ->assertSee('Your student workspace')
+            ->assertViewHas('roles', fn ($roles) => $roles->contains('STUDENT'))
+            ->assertViewHas('institutions', fn ($visible) => $visible->pluck('id')->contains($institution->id))
+            ->assertViewHas('erp', fn ($erp) => (float) $erp['fee_outstanding'] === 0.0)
+            ->assertDontSee('Group control centre');
+    }
+
+    public function test_parent_without_tagore_role_assignment_is_scoped_to_linked_children(): void
+    {
+        $institution = DB::table('tagore_institutions')->where('status', 'active')->whereNull('deleted_at')->firstOrFail();
+        $parent = User::factory()->create([
+            'school_id' => $institution->school_id, 'usergroup_id' => 7, 'status' => 'active',
+            'name' => 'QA Dashboard Parent', 'email' => 'dashboard-parent-'.bin2hex(random_bytes(4)).'@tagore-demo.local',
+        ]);
+        $student = User::factory()->create([
+            'school_id' => $institution->school_id, 'usergroup_id' => 6, 'status' => 'active',
+            'name' => 'QA Linked Child', 'email' => 'dashboard-child-'.bin2hex(random_bytes(4)).'@tagore-demo.local',
+        ]);
+        DB::table('tagore_parent_students')->insert([
+            'parent_user_id' => $parent->id, 'student_id' => $student->id, 'relationship' => 'parent',
+            'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->actingAs($parent)->get(route('tagore.dashboard'))
+            ->assertOk()
+            ->assertSee('Family dashboard summary')
+            ->assertViewHas('roles', fn ($roles) => $roles->contains('PARENT'))
+            ->assertViewHas('stats', fn ($stats) => $stats['children'] === 1)
+            ->assertViewHas('institutions', fn ($visible) => $visible->pluck('id')->contains($institution->id))
+            ->assertDontSee('Group control centre');
     }
 }

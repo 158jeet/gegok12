@@ -101,10 +101,12 @@ class CommunicationService
         if (!empty($audience['usergroup_ids'])) {
             $query->whereIn('usergroup_id', array_map('intval', (array) $audience['usergroup_ids']));
         }
-        $users = $query->get(['id', 'name', 'email', 'phone']);
+        $users = $query->get(['id', 'name', 'email', 'mobile_no']);
 
         $sent = 0;
         $failed = 0;
+        $suppressed = 0;
+        $requiresMarketingConsent = ($campaign->message_type ?? 'transactional') === 'marketing';
         foreach ($users as $user) {
             $destination = $this->destination($campaign->channel, $user);
             $delivery = DB::table('tagore_message_deliveries')
@@ -113,9 +115,44 @@ class CommunicationService
                 ->where('channel', $campaign->channel)
                 ->first();
 
-            if ($delivery && $delivery->status === 'sent') {
+            if ($delivery && in_array($delivery->status, ['sent', 'delivered', 'read'], true)) {
                 $sent++;
                 continue;
+            }
+
+            $hasConsent = !$requiresMarketingConsent || DB::table('tagore_communication_preferences')
+                ->where('institution_id', $campaign->institution_id)
+                ->where('user_id', $user->id)
+                ->where('channel', $campaign->channel)
+                ->where('purpose', 'marketing')
+                ->where('status', 'opted_in')
+                ->exists();
+
+            if (!$hasConsent) {
+                $attributes = [
+                    'status' => 'suppressed',
+                    'error' => 'No explicit marketing opt-in exists for this institution and channel.',
+                    'updated_at' => now(),
+                ];
+                if ($delivery) {
+                    DB::table('tagore_message_deliveries')->where('id', $delivery->id)->update($attributes);
+                } else {
+                    DB::table('tagore_message_deliveries')->insert($attributes + [
+                        'campaign_id' => $campaignId,
+                        'user_id' => $user->id,
+                        'channel' => $campaign->channel,
+                        'destination' => $destination,
+                        'created_at' => now(),
+                    ]);
+                }
+                $suppressed++;
+                continue;
+            }
+
+            if ($delivery && $delivery->status === 'suppressed') {
+                DB::table('tagore_message_deliveries')->where('id', $delivery->id)->update([
+                    'status' => 'queued', 'error' => null, 'updated_at' => now(),
+                ]);
             }
 
             $deliveryId = $delivery?->id ?: DB::table('tagore_message_deliveries')->insertGetId([
@@ -126,6 +163,9 @@ class CommunicationService
                 'status' => 'queued',
                 'created_at' => now(),
                 'updated_at' => now(),
+            ]);
+            DB::table('tagore_message_deliveries')->where('id', $deliveryId)->increment('attempt_count', 1, [
+                'last_attempt_at' => now(), 'updated_at' => now(),
             ]);
 
             try {
@@ -180,13 +220,18 @@ class CommunicationService
         }
 
         DB::table('tagore_message_campaigns')->where('id', $campaignId)->update([
-            'status' => $failed ? 'partial' : 'sent',
+            'status' => $failed ? 'partial' : (($sent === 0 && $suppressed > 0) ? 'suppressed' : 'sent'),
             'sent_count' => $sent,
             'failed_count' => $failed,
+            'suppressed_count' => $suppressed,
             'updated_at' => now(),
         ]);
 
-        return compact('sent', 'failed');
+        if ($failed > 0) {
+            throw new \RuntimeException('One or more recipients failed. The queue will retry failed deliveries using the configured backoff policy.');
+        }
+
+        return compact('sent', 'failed', 'suppressed');
     }
 
     private function recordInboxNotification(int $deliveryId, int $userId, int $campaignId, string $channel, string $title, string $message): void

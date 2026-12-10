@@ -29,6 +29,7 @@ use App\Http\Controllers\Tagore\TaskController;
 use App\Http\Controllers\Tagore\PayrollController;
 use App\Http\Controllers\Tagore\InventoryController;
 use App\Http\Controllers\Tagore\TransportController;
+use App\Http\Controllers\Tagore\DriverPortalController;
 use App\Http\Controllers\Tagore\ParityWorkflowController;
 use App\Http\Controllers\Tagore\LibraryCirculationController;
 use App\Http\Controllers\Tagore\DeviceIntegrationController;
@@ -286,6 +287,8 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::post('/device-integrations/attendance/process', [DeviceIntegrationController::class, 'processAttendance'])->name('tagore.device-integrations.attendance.process');
     Route::patch('/device-integrations/attendance/{attendanceId}/approve', [DeviceIntegrationController::class, 'approveAttendance'])->whereNumber('attendanceId')->name('tagore.device-integrations.attendance.approve');
     Route::get('/communication', [CommunicationController::class, 'index'])->name('tagore.communication.index');
+    Route::get('/communication/preferences', [\App\Http\Controllers\Tagore\CommunicationPreferenceController::class, 'index'])->name('tagore.communication.preferences');
+    Route::post('/communication/preferences', [\App\Http\Controllers\Tagore\CommunicationPreferenceController::class, 'update'])->name('tagore.communication.preferences.update');
     Route::get('/reports', [ReportController::class, 'index'])->name('tagore.reports.index');
     Route::get('/reports/usage', [UsageAnalyticsController::class, 'index'])->name('tagore.reports.usage');
     Route::get('/security', [SecurityController::class, 'index'])->name('tagore.security.index');
@@ -341,6 +344,7 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::patch('/hostel/maintenance/{requestId}', [HostelController::class, 'updateMaintenance'])->whereNumber('requestId')->name('tagore.hostel.maintenance.update');
 
     Route::get('/learning', [LearningController::class, 'index'])->name('tagore.learning.index');
+    Route::get('/learning/surveys/{surveyId}/results', [LearningController::class, 'surveyResults'])->whereNumber('surveyId')->name('tagore.learning.survey.results');
     Route::get('/website', [\App\Http\Controllers\Tagore\WebsiteController::class, 'index'])->name('tagore.website.index');
     Route::post('/website/site', [\App\Http\Controllers\Tagore\WebsiteController::class, 'storeSite'])->name('tagore.website.site.store');
     Route::post('/website/media', [\App\Http\Controllers\Tagore\WebsiteController::class, 'storeMedia'])->name('tagore.website.media.store');
@@ -373,7 +377,7 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::post('/learning/course', [LearningController::class, 'createCourse'])->name('tagore.learning.course');
     Route::post('/learning/content', [LearningController::class, 'addContent'])->name('tagore.learning.content');
     Route::post('/learning/survey', [LearningController::class, 'createSurvey'])->name('tagore.learning.survey');
-    Route::post('/learning/survey/{surveyId}/respond', [LearningController::class, 'surveyResponse'])->whereNumber('surveyId')->name('tagore.learning.survey.respond');
+    Route::post('/learning/survey/{surveyId}/respond', [LearningController::class, 'surveyResponse'])->whereNumber('surveyId')->middleware('throttle:10,1')->name('tagore.learning.survey.respond');
     Route::post('/learning/enroll', [LearningController::class, 'enroll'])->name('tagore.learning.enroll');
     Route::post('/learning/progress', [LearningController::class, 'progress'])->name('tagore.learning.progress');
     Route::post('/learning/store/order', [LearningController::class, 'order'])->name('tagore.learning.store.order');
@@ -404,6 +408,12 @@ Route::post('/communication/wallet', [CommunicationController::class, 'saveWalle
     Route::post('/transport/trip/{tripId}/gps', [TransportController::class, 'gpsPing'])->whereNumber('tripId')->name('tagore.transport.gps');
     Route::get('/transport/trip/{tripId}/live', [TransportController::class, 'live'])->whereNumber('tripId')->name('tagore.transport.live');
     Route::post('/transport/trip/{tripId}/boarding', [TransportController::class, 'boarding'])->whereNumber('tripId')->name('tagore.transport.boarding');
+    Route::get('/driver', [DriverPortalController::class, 'index'])->name('tagore.driver.index');
+    Route::get('/driver/trips/{tripId}', [DriverPortalController::class, 'show'])->whereNumber('tripId')->name('tagore.driver.trips.show');
+    Route::patch('/driver/trips/{tripId}/start', [DriverPortalController::class, 'start'])->whereNumber('tripId')->name('tagore.driver.trips.start');
+    Route::patch('/driver/trips/{tripId}/complete', [DriverPortalController::class, 'complete'])->whereNumber('tripId')->name('tagore.driver.trips.complete');
+    Route::post('/driver/trips/{tripId}/location', [DriverPortalController::class, 'location'])->whereNumber('tripId')->middleware('throttle:30,1')->name('tagore.driver.trips.location');
+    Route::post('/driver/trips/{tripId}/boarding', [DriverPortalController::class, 'boarding'])->whereNumber('tripId')->name('tagore.driver.trips.boarding');
     Route::post('/inventory/vendor', [InventoryController::class, 'vendor'])->name('tagore.inventory.vendor');
     Route::post('/inventory/item', [InventoryController::class, 'item'])->name('tagore.inventory.item');
     Route::post('/inventory/movement', [InventoryController::class, 'movement'])->name('tagore.inventory.movement');

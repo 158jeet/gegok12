@@ -30,6 +30,7 @@ class LessonPlanController extends Controller
 {
     use LogActivity;
     use Common;
+    use \App\Traits\ScopesLessonPlans;
 
     /**
      * Display a listing of the resource.
@@ -67,25 +68,11 @@ class LessonPlanController extends Controller
     // }
    public function index(Request $request)
     {
-        $school_id = Auth::user()->school_id;
-        $academic_year = SiteHelper::getAcademicYear($school_id);
-
-        $query = LessonPlan::with([
-                'teacherlink.standardLink',
-                'teacherlink.subject',
-                'teacherlink.teacher'
-            ])
-            ->whereHas('teacherlink', function ($q) use ($school_id, $academic_year) {
-                $q->where([
-                    ['school_id', $school_id],
-                    ['academic_year_id', $academic_year->id],
-                ]);
-
-                // If not principal → filter by teacher
-                if (!Auth::user()->hasRole('principal')) {
-                    $q->where('teacher_id', Auth::id());
-                }
-            });
+        $query = $this->scopedLessonPlansQuery()->with([
+            'teacherlink.standardLink',
+            'teacherlink.subject',
+            'teacherlink.teacher',
+        ]);
             // ->where('status', 'approved');
 
         // Optional filter
@@ -139,7 +126,7 @@ class LessonPlanController extends Controller
     {
         try
         {
-            $lessonplan = LessonPlan::where('id',$id)->first();
+            $lessonplan = $this->scopedLessonPlan($id);
 
             $hour = date('H',strtotime($lessonplan->duration));
             $minutes = date('i',strtotime($lessonplan->duration));
@@ -203,7 +190,11 @@ class LessonPlanController extends Controller
     public function stepOne(LessonPlanStep1Request $request)
     {
         try {
+            $academicYear = SiteHelper::getAcademicYear(Auth::user()->school_id);
+            abort_unless($academicYear, 403, 'No active academic year is configured for this school.');
             $teacherLink = Teacherlink::where([
+                ['school_id', Auth::user()->school_id],
+                ['academic_year_id', $academicYear->id],
                 ['standardLink_id', $request->standardLink_id],
                 ['subject_id', $request->subject_id],
                 ['teacher_id', Auth::id()]
@@ -269,7 +260,7 @@ class LessonPlanController extends Controller
     {
         try {
           
-            $lessonplan = LessonPlan::find($id);
+            $lessonplan = $this->scopedLessonPlan($id);
 
             // If not found
             if (!$lessonplan) {
@@ -326,7 +317,7 @@ class LessonPlanController extends Controller
     {
         try {
             // Find lesson plan
-            $lessonplan = LessonPlan::find($id);
+            $lessonplan = $this->scopedLessonPlan($id);
 
             if (!$lessonplan) {
                 return response()->json([
@@ -402,7 +393,7 @@ class LessonPlanController extends Controller
     {
         try {
             // Find lesson plan
-            $lessonplan = LessonPlan::find($id);
+            $lessonplan = $this->scopedLessonPlan($id);
 
             if (!$lessonplan) {
                 return response()->json([
@@ -457,7 +448,8 @@ class LessonPlanController extends Controller
     public function publish(PublishLessonPlanRequest $request,$id)
     {
         try{
-            $lessonplan = LessonPlan::find($id);
+            abort_unless((Auth::user()->hasRole('principal') && $this->hasActiveTagoreRoleAssignment((int) Auth::id(), 'PRINCIPAL', (int) Auth::user()->school_id)) || $this->hasGlobalLessonPlanOwnerAccess((int) Auth::id()), 403);
+            $lessonplan = $this->scopedLessonPlan($id);
 
             if (!$lessonplan) {
                 return response()->json([
@@ -498,7 +490,7 @@ class LessonPlanController extends Controller
       //
         try
         {
-            $lessonplan = LessonPlan::where('id',$id)->first();
+            $lessonplan = $this->scopedLessonPlan($id);
 
             $lessonplan->unit_no            =   $request->unit_no;
             $lessonplan->unit_name          =   $request->unit_name;
@@ -538,7 +530,7 @@ class LessonPlanController extends Controller
     }
     public function show($id)
     {
-        $lessonplan = LessonPlan::with('teacherlink')->where('id', $id)->first();
+        $lessonplan = $this->scopedLessonPlan($id);
 
         if (!$lessonplan) {
             return response()->json([
@@ -594,95 +586,63 @@ class LessonPlanController extends Controller
      * @param  \Illuminate\Http\Request  $request
      * @return \Illuminate\Http\Response
      */
-    public function approve(Request $request,$id)
+    public function approve(Request $request, $id)
     {
-        \DB::beginTransaction();
-        try
-        {
-            $lessonplan             = LessonPlan::where('id',$id)->first();
+        abort_unless((Auth::user()->hasRole('principal') && $this->hasActiveTagoreRoleAssignment((int) Auth::id(), 'PRINCIPAL', (int) Auth::user()->school_id)) || $this->hasGlobalLessonPlanOwnerAccess((int) Auth::id()), 403);
+        $data = $request->validate(['comments' => ['nullable', 'string', 'max:2000']]);
+        $lessonplan = $this->scopedLessonPlan($id);
+        abort_unless($lessonplan->status === 'pending', 422, 'Only pending lesson plans can be approved.');
 
-            $lessonplan->status     = 'approved';
-
+        return \DB::transaction(function () use ($lessonplan, $data) {
+            $lessonplan->status = 'approved';
             $lessonplan->save();
 
-            $lessonplanapproval = new LessonPlanApproval;
+            $approval = new LessonPlanApproval();
+            $approval->lesson_plan_id = $lessonplan->id;
+            $approval->comments = $data['comments'] ?? null;
+            $approval->approved_by = Auth::id();
+            $approval->approved_at = today()->toDateString();
+            $approval->save();
 
-            $lessonplanapproval->lesson_plan_id     =   $lessonplan->id;
-            $lessonplanapproval->comments           =   $request->comments;
-            $lessonplanapproval->approved_by        =   Auth::id();
-            $lessonplanapproval->approved_at        =   date('Y-m-d');
-
-            $lessonplanapproval->save();
-
-            $message=trans('messages.approve_success_msg',['module' => 'Lesson Plan']);
-
-            $ip= $this->getRequestIP();
+            $message = trans('messages.approve_success_msg', ['module' => 'Lesson Plan']);
             $this->doActivityLog(
-                $lessonplanapproval,
+                $approval,
                 Auth::user(),
-                ['ip' => $ip, 'details' => $_SERVER['HTTP_USER_AGENT'] ],
+                ['ip' => $this->getRequestIP(), 'details' => request()->userAgent()],
                 LOGNAME_APPROVE_LESSON_PLAN,
                 $message
             );
-            $res['success'] = $message;
-
-            \DB::commit();
-            return $res;
-        }
-        catch(Exception $e)
-        {
-            \DB::rollBack();
-            //dd($e->getMessage());
-        }
+            return ['success' => $message];
+        });
     }
 
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
     public function reject(Request $request, $id)
     {
-        //
-        \DB::beginTransaction();
-        try
-        {
-            $lessonplan             = LessonPlan::where('id',$id)->first();
+        abort_unless((Auth::user()->hasRole('principal') && $this->hasActiveTagoreRoleAssignment((int) Auth::id(), 'PRINCIPAL', (int) Auth::user()->school_id)) || $this->hasGlobalLessonPlanOwnerAccess((int) Auth::id()), 403);
+        $data = $request->validate(['comments' => ['nullable', 'string', 'max:2000']]);
+        $lessonplan = $this->scopedLessonPlan($id);
+        abort_unless($lessonplan->status === 'pending', 422, 'Only pending lesson plans can be rejected.');
 
-            $lessonplan->status     = 'rejected';
-
+        return \DB::transaction(function () use ($lessonplan, $data) {
+            $lessonplan->status = 'rejected';
             $lessonplan->save();
 
-            $lessonplanapproval = new LessonPlanApproval;
+            $approval = new LessonPlanApproval();
+            $approval->lesson_plan_id = $lessonplan->id;
+            $approval->comments = $data['comments'] ?? null;
+            $approval->approved_by = Auth::id();
+            $approval->approved_at = today()->toDateString();
+            $approval->save();
 
-            $lessonplanapproval->lesson_plan_id     =   $lessonplan->id;
-            $lessonplanapproval->comments           =   $request->comments;
-            $lessonplanapproval->approved_by        =   Auth::id();
-            $lessonplanapproval->approved_at        =   date('Y-m-d');
-
-            $lessonplanapproval->save();
-
-            $message=trans('messages.reject_success_msg',['module' => 'Lesson Plan']);
-
-            $ip= $this->getRequestIP();
+            $message = trans('messages.reject_success_msg', ['module' => 'Lesson Plan']);
             $this->doActivityLog(
-                $lessonplanapproval,
+                $approval,
                 Auth::user(),
-                ['ip' => $ip, 'details' => $_SERVER['HTTP_USER_AGENT'] ],
+                ['ip' => $this->getRequestIP(), 'details' => request()->userAgent()],
                 LOGNAME_REJECT_LESSON_PLAN,
                 $message
             );
-            $res['success'] = $message;
-
-            \DB::commit();
-            return $res;
-        }
-        catch(Exception $e)
-        {
-            \DB::rollBack();
-            //dd($e->getMessage());
-        }
+            return ['success' => $message];
+        });
     }
 }

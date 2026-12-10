@@ -21,49 +21,26 @@ class LessonPlanController extends Controller
 {
     use LogActivity;
     use Common;
+    use \App\Traits\ScopesLessonPlans;
 
     /**
      * Display a listing of the resource.
      *
      * @return \Illuminate\Http\Response
      */
-    public function list(Request $request,$status)
+    public function list(Request $request, $status)
     {
-        //
-        $academic_year = SiteHelper::getAcademicYear(Auth::user()->school_id);
-        if(Auth::user()->hasRole('principal'))
-        {
-            $lessonplan = LessonPlan::with('teacherlink')->whereHas('teacherlink' , function ($query) use($academic_year)
-            { 
-                $query->where([
-                    ['school_id',Auth::user()->school_id],
-                    ['academic_year_id',$academic_year->id]
-                ]);
-            })->where('status',$status);
-            if($request->searches != null)
-            {
-                $lessonplan = LessonPlan::search($request->searches);
-            }
+        $lessonplans = $this->scopedLessonPlansQuery()->where('status', $status);
+        if ($request->filled('searches')) {
+            $term = trim((string) $request->input('searches'));
+            $lessonplans->where(function ($query) use ($term): void {
+                $query->where('title', 'like', '%'.$term.'%')
+                    ->orWhere('unit_name', 'like', '%'.$term.'%')
+                    ->orWhere('description', 'like', '%'.$term.'%');
+            });
         }
-        else
-        {
-            $lessonplan = LessonPlan::with('teacherlink')->whereHas('teacherlink' , function ($query) use($academic_year)
-            { 
-                $query->where([
-                    ['school_id',Auth::user()->school_id],
-                    ['academic_year_id',$academic_year->id],
-                    ['teacher_id',Auth::id()]
-                ]);
-            })->where('status',$status);
-            if($request->searches != null)
-            {
-                $lessonplan = LessonPlan::search($request->searches);
-            }
-        }
-        $lessonplan = $lessonplan->get();
-        $lessonplan = LessonPlanResource::collection($lessonplan);
-        
-        return $lessonplan;
+
+        return LessonPlanResource::collection($lessonplans->orderByDesc('id')->get());
     }
 
     /**
@@ -74,10 +51,7 @@ class LessonPlanController extends Controller
     public function index()
     {
         //
-        if(Auth::user()->hasRole('principal'))
-        {
-            $role = 'principal';
-        }
+        $role = Auth::user()->hasRole('principal') ? 'principal' : 'teacher';
         $query = \Request::getQueryString();
         return view('/teacher/lessonplan/index', ['role' => $role , 'query' => $query]);
     }
@@ -91,7 +65,7 @@ class LessonPlanController extends Controller
     public function show($id)
     {
         //
-        $lessonplan = LessonPlan::where('id',$id)->first();
+        $lessonplan = $this->scopedLessonPlan($id);
         $query = \Request::getQueryString();
 
         return view('/teacher/lessonplan/show', ['lessonplan' => $lessonplan , 'query' => $query]);
@@ -101,7 +75,7 @@ class LessonPlanController extends Controller
     {
         try
         {
-            $lessonplan = LessonPlan::where('id',$id)->first();
+            $lessonplan = $this->scopedLessonPlan($id);
 
             $hour = date('H',strtotime($lessonplan->duration));
             $minutes = date('i',strtotime($lessonplan->duration));
@@ -173,7 +147,7 @@ class LessonPlanController extends Controller
         //
         try
         {
-            $lessonplan = LessonPlan::where('id',$id)->first();
+            $lessonplan = $this->scopedLessonPlan($id);
             if(Gate::allows('lessonplan',$lessonplan))
             {
                 $lessonplan->status     =   'cancel';

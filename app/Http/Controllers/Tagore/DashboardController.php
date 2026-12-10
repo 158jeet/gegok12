@@ -20,15 +20,19 @@ class DashboardController extends Controller
         }
         $analyticsStart = now()->subDays($analyticsDays - 1)->startOfDay();
         $roles = $this->roles($userId);
-        $isParent = $roles->contains('PARENT');
-        $children = $this->childrenForUser($userId, $isParent);
-        $institutions = DB::table('tagore_institutions as i')->join('schools as s', 's.id', '=', 'i.school_id')->where('i.status', 'active');
-        if ($isParent) {
-            $institutions->whereIn('i.id', function ($query) use ($userId) {
-                $query->from('users as u')->join('tagore_parent_students as ps', 'ps.student_id', '=', 'u.id')->join('tagore_institutions as ci', 'ci.school_id', '=', 'u.school_id')->where('ps.parent_user_id', $userId)->where('ps.status', 'active')->select('ci.id');
-            });
-        } elseif (!$roles->contains('OWNER')) {
-            $institutions->whereIn('i.id', DB::table('tagore_user_roles')->where('user_id', $userId)->where('status', 'active')->whereNotNull('institution_id')->pluck('institution_id'));
+        $usergroupId = (int) $request->user()->usergroup_id;
+        if ($usergroupId === 7 && !$roles->contains('PARENT')) $roles->push('PARENT');
+        if ($usergroupId === 6 && !$roles->contains('STUDENT')) $roles->push('STUDENT');
+        $isParent = $usergroupId === 7 || $roles->contains('PARENT');
+        $isStudent = $usergroupId === 6 || $roles->contains('STUDENT');
+        $globalOwner = $this->hasGlobalRoleAssignment($userId, 'OWNER');
+        $driverRecord = DB::table('tagore_transport_drivers as d')->join('tagore_institutions as i', 'i.id', '=', 'd.institution_id')->where('d.user_id', $userId)->where('d.status', 'active')->where('i.status', 'active')->whereNull('i.deleted_at')->exists();
+        $children = $isParent ? $this->childrenForUser($userId, true) : collect();
+        $authorizedInstitutionIds = $this->institutionIdsForUser($request, $roles, $globalOwner);
+        $institutions = DB::table('tagore_institutions as i')->join('schools as s', 's.id', '=', 'i.school_id')
+            ->where('i.status', 'active')->whereNull('i.deleted_at');
+        if (!$globalOwner && !$roles->contains('ACCOUNTS')) {
+            $institutions->whereIn('i.id', $authorizedInstitutionIds);
         }
         $institutions = $institutions->orderBy('i.display_name')->get(['i.id', 'i.code', 'i.display_name', 's.name as school_name']);
         $institutionIds = $institutions->pluck('id');
@@ -36,8 +40,14 @@ class DashboardController extends Controller
         $stats = [
             'institutions' => $institutionIds->count(),
             'children' => $children->count(),
-            'pending_fees' => $isParent ? DB::table('tagore_fee_obligations')->whereIn('student_id', $studentIds)->whereIn('status', ['pending', 'partial', 'overdue'])->count() : DB::table('tagore_fee_obligations')->whereIn('institution_id', $institutionIds)->whereIn('status', ['pending', 'partial', 'overdue'])->count(),
-            'open_feedback' => $isParent ? DB::table('tagore_feedback')->where('submitted_by', $userId)->whereIn('status', ['open', 'in_review'])->count() : DB::table('tagore_feedback')->whereIn('institution_id', $institutionIds)->whereIn('status', ['open', 'in_review'])->count(),
+            'pending_fees' => $isParent
+                ? DB::table('tagore_fee_obligations')->whereIn('student_id', $studentIds)->whereIn('status', ['pending', 'partial', 'overdue'])->count()
+                : ($isStudent
+                    ? DB::table('tagore_fee_obligations')->where('student_id', $userId)->whereIn('status', ['pending', 'partial', 'overdue'])->count()
+                    : DB::table('tagore_fee_obligations')->whereIn('institution_id', $institutionIds)->whereIn('status', ['pending', 'partial', 'overdue'])->count()),
+            'open_feedback' => ($isParent || $isStudent)
+                ? DB::table('tagore_feedback')->where('submitted_by', $userId)->whereIn('status', ['open', 'in_review'])->count()
+                : DB::table('tagore_feedback')->whereIn('institution_id', $institutionIds)->whereIn('status', ['open', 'in_review'])->count(),
         ];
         $erp = [
             'students' => 0, 'staff' => 0, 'fee_outstanding' => 0, 'fee_collected' => 0,
@@ -46,7 +56,7 @@ class DashboardController extends Controller
             'attendance_total_today' => 0, 'attendance_present_today' => 0, 'attendance_rate_today' => null,
             'attendance_trend' => collect(),
         ];
-        if (!$isParent && !empty($institutionIds)) {
+        if (!$isParent && !$isStudent && !empty($institutionIds)) {
             $schoolIds = DB::table('tagore_institutions')->whereIn('id',$institutionIds)->pluck('school_id');
             $erp['students'] = DB::table('users')->whereIn('school_id',$schoolIds)->where('usergroup_id',6)->whereNull('deleted_at')->count();
             $erp['staff'] = DB::table('tagore_user_roles')->whereIn('institution_id',$institutionIds)->where('status','active')->distinct('user_id')->count('user_id');
@@ -109,7 +119,7 @@ class DashboardController extends Controller
         // The Owner receives a true group-wide platform view. Institution staff
         // continue to see only the institutions assigned to their active role.
         $ownerConsole = null;
-        if ($roles->contains('OWNER')) {
+        if ($globalOwner) {
             $ownerInstitutionIds = $institutionIds->map(fn ($id) => (int) $id)->all();
             $studentCounts = DB::table('users as u')
                 ->join('tagore_institutions as i', 'i.school_id', '=', 'u.school_id')
@@ -457,7 +467,7 @@ class DashboardController extends Controller
             $stats['open_tasks'] = 0;
             $stats['overdue_tasks'] = 0;
         }
-        return view('tagore.dashboard', compact('roles', 'children', 'stats', 'erp', 'institutions', 'managerCommand', 'analyticsDays', 'ownerConsole'));
+        return view('tagore.dashboard', compact('roles', 'children', 'stats', 'erp', 'institutions', 'managerCommand', 'analyticsDays', 'ownerConsole', 'driverRecord', 'globalOwner'));
     }
 
 
@@ -465,21 +475,20 @@ class DashboardController extends Controller
     {
         $userId = (int) $request->user()->id;
         $roles = $this->roles($userId);
-        abort_unless($roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR'])->isNotEmpty(), 403);
+        abort_unless($roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'ACCOUNTS'])->isNotEmpty(), 403);
 
         $analyticsDays = (int) $request->input('period', 7);
         if (!in_array($analyticsDays, [7, 30, 90], true)) $analyticsDays = 7;
         $analyticsStart = now()->subDays($analyticsDays - 1)->startOfDay();
 
-        $institutionIds = DB::table('tagore_user_roles')->where('user_id', $userId)->where('status', 'active')
-            ->whereNotNull('institution_id')->pluck('institution_id');
-        if ($roles->contains('OWNER')) {
-            $institutionIds = DB::table('tagore_institutions')->where('status','active')->pluck('id');
-        }
+        $institutionIds = $this->institutionIdsForUser(
+            $request, $roles, $this->hasGlobalRoleAssignment($userId, 'OWNER')
+        );
 
         $department = DB::table('tagore_departments as d')
             ->join('tagore_institutions as i', 'i.id', '=', 'd.institution_id')
             ->where('d.id', $departmentId)->where('d.status', 'active')->whereIn('d.institution_id', $institutionIds)
+            ->where('i.status', 'active')->whereNull('i.deleted_at')
             ->first(['d.id','d.name','d.code','d.institution_id','i.display_name as institution']);
         abort_unless($department, 404);
 
@@ -673,25 +682,42 @@ class DashboardController extends Controller
     {
         $userId = (int) $request->user()->id;
         $roles = $this->roles($userId);
-        $children = $this->childrenForUser($userId, true);
-        $institutionIds = DB::table('tagore_user_roles')->where('user_id',$userId)->where('status','active')->whereNotNull('institution_id')->pluck('institution_id');
-        if ($roles->contains('OWNER')) $institutionIds = DB::table('tagore_institutions')->where('status','active')->pluck('id');
+        $usergroupId = (int) $request->user()->usergroup_id;
+        if ($usergroupId === 7 && !$roles->contains('PARENT')) $roles->push('PARENT');
+        if ($usergroupId === 6 && !$roles->contains('STUDENT')) $roles->push('STUDENT');
+        $isParent = $usergroupId === 7 || $roles->contains('PARENT');
+        $isStudent = $usergroupId === 6 || $roles->contains('STUDENT');
+        $globalOwner = $this->hasGlobalRoleAssignment($userId, 'OWNER');
+        $institutionIds = $this->institutionIdsForUser($request, $roles, $globalOwner);
+        $children = $isParent ? $this->childrenForUser($userId, true) : collect();
+        $isStaff = $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER', 'ACCOUNTS', 'CASHIER', 'HR'])->isNotEmpty();
         $data = [
             'user_id' => $userId,
             'roles' => $roles->values(),
             'children' => $children,
-            'institutions' => DB::table('tagore_institutions')->whereIn('id',$institutionIds)->where('status','active')->get(['id','code','display_name','school_id']),
-            'tasks' => DB::table('tagore_tasks')->whereIn('institution_id',$institutionIds)->where(fn($q)=>$q->where('assigned_to',$userId)->orWhere('created_by',$userId))->whereNotIn('status',['completed','cancelled'])->orderBy('due_at')->limit(25)->get(['id','institution_id','title','status','priority','progress','due_at']),
-            'leave' => DB::table('teacher_leave_applications')->where('user_id',$userId)->whereIn('school_id',DB::table('tagore_institutions')->whereIn('id',$institutionIds)->pluck('school_id'))->whereNull('deleted_at')->orderByDesc('from_date')->limit(20)->get(['id','from_date','to_date','status','session','remarks']),
+            'institutions' => DB::table('tagore_institutions')->whereIn('id', $institutionIds)
+                ->where('status', 'active')->whereNull('deleted_at')->get(['id', 'code', 'display_name', 'school_id']),
+            'tasks' => DB::table('tagore_tasks')->whereIn('institution_id', $institutionIds)
+                ->where(fn ($q) => $q->where('assigned_to', $userId)->orWhere('created_by', $userId))
+                ->whereNotIn('status', ['completed', 'cancelled'])->orderBy('due_at')->limit(25)
+                ->get(['id', 'institution_id', 'title', 'status', 'priority', 'progress', 'due_at']),
+            'leave' => $isStaff
+                ? DB::table('teacher_leave_applications')->where('user_id', $userId)
+                    ->whereIn('school_id', DB::table('tagore_institutions')->whereIn('id', $institutionIds)->pluck('school_id'))
+                    ->whereNull('deleted_at')->orderByDesc('from_date')->limit(20)
+                    ->get(['id', 'from_date', 'to_date', 'status', 'session', 'remarks'])
+                : collect(),
         ];
-        if ($roles->contains('PARENT')) {
+        if ($isParent) {
             $studentIds = $children->pluck('student_id');
-            $data['fees'] = DB::table('tagore_fee_obligations')->whereIn('student_id',$studentIds)->whereIn('status',['pending','partial','overdue'])->orderBy('due_date')->limit(50)->get(['id','student_id','due_date','net_amount','paid_amount','outstanding_amount as balance_amount','status']);
-        } elseif ($institutionIds->isNotEmpty()) {
+            $data['fees'] = DB::table('tagore_fee_obligations')->whereIn('student_id', $studentIds)
+                ->whereIn('status', ['pending', 'partial', 'overdue'])->orderBy('due_date')->limit(50)
+                ->get(['id', 'student_id', 'due_date', 'net_amount', 'paid_amount', 'outstanding_amount as balance_amount', 'status']);
+        } elseif (!$isStudent && $isStaff && $institutionIds->isNotEmpty()) {
             $data['manager'] = [
-                'active_tasks' => DB::table('tagore_tasks')->whereIn('institution_id',$institutionIds)->whereIn('status',['open','in_progress','blocked'])->count(),
-                'overdue_tasks' => DB::table('tagore_tasks')->whereIn('institution_id',$institutionIds)->whereIn('status',['open','in_progress','blocked'])->whereNotNull('due_at')->where('due_at','<',now())->count(),
-                'fee_outstanding' => (float) DB::table('tagore_fee_obligations')->whereIn('institution_id',$institutionIds)->whereIn('status',['pending','partial','overdue'])->sum('net_amount'),
+                'active_tasks' => DB::table('tagore_tasks')->whereIn('institution_id', $institutionIds)->whereIn('status', ['open', 'in_progress', 'blocked'])->count(),
+                'overdue_tasks' => DB::table('tagore_tasks')->whereIn('institution_id', $institutionIds)->whereIn('status', ['open', 'in_progress', 'blocked'])->whereNotNull('due_at')->where('due_at', '<', now())->count(),
+                'fee_outstanding' => (float) DB::table('tagore_fee_obligations')->whereIn('institution_id', $institutionIds)->whereIn('status', ['pending', 'partial', 'overdue'])->sum('net_amount'),
             ];
         }
         return response()->json(['success' => true, 'data' => $data]);
@@ -701,42 +727,95 @@ class DashboardController extends Controller
     {
         $userId = (int) $request->user()->id;
         $roles = $this->roles($userId);
-        $isParent = $roles->contains('PARENT');
-        $isOwner = DB::table('tagore_user_roles as ur')->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
-            ->where('ur.user_id', $userId)->whereNull('ur.institution_id')->where('ur.status', 'active')
-            ->where('r.status', 'active')->where('r.code', 'OWNER')
-            ->where(fn ($q) => $q->whereNull('ur.start_date')->orWhereDate('ur.start_date', '<=', today()))
-            ->where(fn ($q) => $q->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', today()))->exists();
+        if ((int) $request->user()->usergroup_id === 7 && !$roles->contains('PARENT')) $roles->push('PARENT');
+        if ((int) $request->user()->usergroup_id === 6 && !$roles->contains('STUDENT')) $roles->push('STUDENT');
+        $isParent = (int) $request->user()->usergroup_id === 7 || $roles->contains('PARENT');
+        $isOwner = $this->hasGlobalRoleAssignment($userId, 'OWNER');
         $isAccounts = $roles->contains('ACCOUNTS');
         $staffRoles = ['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER', 'ACCOUNTS', 'CASHIER', 'HOSTEL_SUPERINTENDENT', 'WARDEN'];
         $isStaff = $roles->intersect($staffRoles)->isNotEmpty();
         if ($isParent) {
-            abort_unless(DB::table('tagore_parent_students')->where('parent_user_id', $userId)
-                ->where('student_id', $studentId)->where('status', 'active')->exists(), 403);
+            abort_unless(DB::table('tagore_parent_students as ps')->join('users as child', 'child.id', '=', 'ps.student_id')
+                ->where('ps.parent_user_id', $userId)->where('ps.student_id', $studentId)->where('ps.status', 'active')
+                ->where('child.status', 'active')->whereNull('child.deleted_at')->exists(), 403);
         } elseif (!$isStaff && $studentId !== $userId) {
             abort(403);
         }
 
-        $student = DB::table('users as u')->leftJoin('tagore_institutions as i', 'i.school_id', '=', 'u.school_id')
-            ->where('u.id', $studentId)->where('u.usergroup_id', 6)->whereNull('u.deleted_at')
-            ->first(['u.id', 'u.name', 'u.school_id', 'i.id as institution_id', 'i.display_name as institution']);
+        $student = DB::table('users as u')->join('tagore_institutions as i', 'i.school_id', '=', 'u.school_id')
+            ->where('u.id', $studentId)->where('u.usergroup_id', 6)->where('u.status', 'active')->whereNull('u.deleted_at')
+            ->where('i.status', 'active')->whereNull('i.deleted_at')
+            ->orderBy('i.id')->first(['u.id', 'u.name', 'u.school_id', 'i.id as institution_id', 'i.display_name as institution']);
         abort_unless($student, 404);
         if ($isStaff && !$isOwner && !$isAccounts) {
-            abort_unless(DB::table('tagore_user_roles')->where('user_id', $userId)
-                ->where('institution_id', $student->institution_id)->where('status', 'active')->exists(), 403);
+            $visibleInstitutionIds = $this->institutionIdsForUser($request, $roles, false);
+            abort_unless($visibleInstitutionIds->contains((int) $student->institution_id), 403);
         }
 
         return [$roles, $student, $isParent, $isStaff, $isOwner];
     }
 
+    private function hasGlobalRoleAssignment(int $userId, string $roleCode): bool
+    {
+        return DB::table('tagore_user_roles as ur')->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+            ->where('ur.user_id', $userId)->whereNull('ur.institution_id')
+            ->where('ur.status', 'active')->where('r.status', 'active')->where('r.code', $roleCode)
+            ->where(fn ($q) => $q->whereNull('ur.start_date')->orWhereDate('ur.start_date', '<=', today()))
+            ->where(fn ($q) => $q->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', today()))
+            ->exists();
+    }
+
+    private function institutionIdsForUser(Request $request, $roles, bool $globalOwner = false)
+    {
+        $userId = (int) $request->user()->id;
+        if ($globalOwner || $roles->contains('ACCOUNTS')) {
+            return DB::table('tagore_institutions')->where('status', 'active')->whereNull('deleted_at')
+                ->pluck('id')->map(fn ($id) => (int) $id)->unique()->values();
+        }
+
+        $roleInstitutionIds = DB::table('tagore_user_roles as ur')
+            ->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+            ->join('tagore_institutions as i', 'i.id', '=', 'ur.institution_id')
+            ->where('ur.user_id', $userId)->where('ur.status', 'active')->where('r.status', 'active')
+            ->where('i.status', 'active')->whereNull('i.deleted_at')
+            ->whereNotNull('ur.institution_id')
+            ->where(fn ($q) => $q->whereNull('ur.start_date')->orWhereDate('ur.start_date', '<=', today()))
+            ->where(fn ($q) => $q->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', today()))
+            ->pluck('ur.institution_id')->map(fn ($id) => (int) $id)->all();
+        $ids = $roleInstitutionIds;
+        $usergroupId = (int) $request->user()->usergroup_id;
+
+        if ($usergroupId === 7 || $roles->contains('PARENT')) {
+            $schoolIds = DB::table('tagore_parent_students as ps')
+                ->join('users as child', 'child.id', '=', 'ps.student_id')
+                ->where('ps.parent_user_id', $userId)->where('ps.status', 'active')
+                ->where('child.status', 'active')->whereNull('child.deleted_at')
+                ->pluck('child.school_id')->unique();
+            $ids = array_merge($ids, DB::table('tagore_institutions')->whereIn('school_id', $schoolIds)
+                ->where('status', 'active')->whereNull('deleted_at')->pluck('id')->map(fn ($id) => (int) $id)->all());
+        }
+
+        if ($usergroupId === 6 || $roles->contains('STUDENT')) {
+            $ids = array_merge($ids, DB::table('tagore_institutions')->where('school_id', $request->user()->school_id)
+                ->where('status', 'active')->whereNull('deleted_at')->pluck('id')->map(fn ($id) => (int) $id)->all());
+        }
+
+        return collect(array_values(array_unique(array_map('intval', $ids))));
+    }
+
     private function roles(int $userId)
     {
-        return DB::table('tagore_user_roles as ur')->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')->where('ur.user_id', $userId)->where('ur.status', 'active')->pluck('r.code')->unique()->values();
+        return DB::table('tagore_user_roles as ur')->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+            ->where('ur.user_id', $userId)->where('ur.status', 'active')->where('r.status', 'active')
+            ->where(fn ($q) => $q->whereNull('ur.start_date')->orWhereDate('ur.start_date', '<=', today()))
+            ->where(fn ($q) => $q->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', today()))
+            ->pluck('r.code')->unique()->values();
     }
 
     private function childrenForUser(int $userId, bool $parentOnly = true)
     {
-        $query = DB::table('tagore_parent_students as ps')->join('users as u', 'u.id', '=', 'ps.student_id')->where('ps.status', 'active')->orderBy('u.name');
+        $query = DB::table('tagore_parent_students as ps')->join('users as u', 'u.id', '=', 'ps.student_id')
+            ->where('ps.status', 'active')->where('u.status', 'active')->whereNull('u.deleted_at')->orderBy('u.name');
         if ($parentOnly) $query->where('ps.parent_user_id', $userId);
         return $query->get(['ps.student_id', 'ps.relationship', 'u.name', 'u.school_id']);
     }

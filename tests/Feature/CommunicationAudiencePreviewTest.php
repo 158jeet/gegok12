@@ -27,6 +27,37 @@ class CommunicationAudiencePreviewTest extends TestCase
             ->assertJsonPath('excluded_user_ids', 0);
     }
 
+    public function test_marketing_audience_preview_distinguishes_opted_in_and_suppressed_recipients(): void
+    {
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
+        $teacher = User::query()->where('email', 'teacher@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
+        $institution = DB::table('tagore_institutions')->where('school_id', $owner->school_id)
+            ->where('status', 'active')->whereNull('deleted_at')->firstOrFail();
+        $payload = [
+            'institution_id' => $institution->id,
+            'channel' => 'email',
+            'message_type' => 'marketing',
+            'audience_json' => json_encode(['user_ids' => [(int) $teacher->id]]),
+        ];
+
+        $this->actingAs($owner)->postJson(route('tagore.communication.audience.preview'), $payload)
+            ->assertOk()->assertJsonPath('recipient_count', 1)
+            ->assertJsonPath('eligible_recipient_count', 0)
+            ->assertJsonPath('suppressed_for_missing_consent', 1);
+
+        DB::table('tagore_communication_preferences')->insert([
+            'institution_id' => $institution->id, 'user_id' => $teacher->id,
+            'channel' => 'email', 'purpose' => 'marketing', 'status' => 'opted_in',
+            'source' => 'self_service', 'consent_version' => '2026-12-09',
+            'consented_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->actingAs($owner)->postJson(route('tagore.communication.audience.preview'), $payload)
+            ->assertOk()->assertJsonPath('recipient_count', 1)
+            ->assertJsonPath('eligible_recipient_count', 1)
+            ->assertJsonPath('suppressed_for_missing_consent', 0);
+    }
+
     public function test_audience_preview_rejects_blank_and_out_of_scope_institution_selection(): void
     {
         $owner = User::query()->where('email', 'owner@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();

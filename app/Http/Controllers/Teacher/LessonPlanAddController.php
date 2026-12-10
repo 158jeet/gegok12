@@ -26,6 +26,7 @@ class LessonPlanAddController extends Controller
 {
     use LogActivity;
     use Common;
+    use \App\Traits\ScopesLessonPlans;
 
     /**
      * Display a listing of the resource.
@@ -62,13 +63,19 @@ class LessonPlanAddController extends Controller
       //
         try
         {
-            $lessonplan = new LessonPlan;
+            abort_unless(Auth::user()->hasRole('teacher')
+                && $this->hasActiveTagoreRoleAssignment((int) Auth::id(), 'TEACHER', (int) Auth::user()->school_id), 403);
+            $academicYear = SiteHelper::getAcademicYear(Auth::user()->school_id);
+            abort_unless($academicYear, 403, 'No active academic year is configured for this school.');
             $teacherLink = Teacherlink::where([
-                ['standardLink_id',$request->standardLink_id],
-                ['subject_id',$request->subject_id],
-                ['teacher_id',Auth::id()]
-            ])->first();
+                ['school_id', Auth::user()->school_id],
+                ['academic_year_id', $academicYear->id],
+                ['standardLink_id', $request->standardLink_id],
+                ['subject_id', $request->subject_id],
+                ['teacher_id', Auth::id()],
+            ])->firstOrFail();
 
+            $lessonplan = new LessonPlan;
             $lessonplan->teacher_link_id    =   $teacherLink->id;
             $lessonplan->unit_no            =   $request->unit_no;
             $lessonplan->unit_name          =   $request->unit_name;
@@ -111,7 +118,7 @@ class LessonPlanAddController extends Controller
       //
         try
         {
-            $lessonplan = LessonPlan::where('id',$id)->first();
+            $lessonplan = $this->scopedLessonPlan($id);
 
             $lessonplan->objective          =   $request->objective;
             $lessonplan->materials_required =   $request->materials_required;
@@ -152,7 +159,7 @@ class LessonPlanAddController extends Controller
         //
         try
         {
-            $lessonplan = LessonPlan::where('id',$id)->first();
+            $lessonplan = $this->scopedLessonPlan($id);
 
             $lessonplan->introduction       =   $request->introduction;
             $lessonplan->procedure          =   $request->procedure;
@@ -161,15 +168,20 @@ class LessonPlanAddController extends Controller
 
             $lessonplan->save();
 
-            $data = [];
-
-            $academic_year = SiteHelper::getAcademicYear(Auth::user()->school_id);
-            $principal = TeacherProfile::with('user')->where([['school_id',Auth::user()->school_id],['academic_year_id',$academic_year->id],['designation','principal']])->first();
-
-            $data['user']       =   $principal->user;
-            $data['details']    =   trans('notification.lesson_plan_add_success_msg');
-
-            event(new SingleNotificationEvent($data));
+            $academicYear = SiteHelper::getAcademicYear(Auth::user()->school_id);
+            $principal = $academicYear
+                ? TeacherProfile::with('user')->where([
+                    ['school_id', Auth::user()->school_id],
+                    ['academic_year_id', $academicYear->id],
+                    ['designation', 'principal'],
+                ])->first()
+                : null;
+            if ($principal && $principal->user) {
+                event(new SingleNotificationEvent([
+                    'user' => $principal->user,
+                    'details' => trans('notification.lesson_plan_add_success_msg'),
+                ]));
+            }
             
             $message=trans('messages.save_success_msg',['module' => 'Step 3']);
 
@@ -202,7 +214,7 @@ class LessonPlanAddController extends Controller
         //
         try
         {
-            $lessonplan = LessonPlan::where('id',$id)->first();
+            $lessonplan = $this->scopedLessonPlan($id);
 
             $lessonplan->notes              =   $request->notes;
             $lessonplan->modification       =   $request->modification;
@@ -258,7 +270,8 @@ class LessonPlanAddController extends Controller
     public function publish(PublishLessonPlanRequest $request,$id)
     {
         try{
-            $lessonplan = LessonPlan::find($id);
+            abort_unless((Auth::user()->hasRole('principal') && $this->hasActiveTagoreRoleAssignment((int) Auth::id(), 'PRINCIPAL', (int) Auth::user()->school_id)) || $this->hasGlobalLessonPlanOwnerAccess((int) Auth::id()), 403);
+            $lessonplan = $this->scopedLessonPlan($id);
 
             if (!$lessonplan) {
                 return response()->json([

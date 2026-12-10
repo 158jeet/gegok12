@@ -14,14 +14,16 @@ class KnowledgeAssistantController extends Controller
     public function index(Request $request): View
     {
         [$roles, $institutionIds] = $this->context($request);
-        abort_unless($roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER', 'ACCOUNTS', 'PARENT', 'STUDENT'])->isNotEmpty(), 403);
+        $usergroupId = (int) $request->user()->usergroup_id;
+        abort_unless($roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER', 'ACCOUNTS'])->isNotEmpty()
+            || in_array($usergroupId, [6, 7], true), 403);
         $institutionId = (int) $request->query('institution_id', $institutionIds[0] ?? 0);
         abort_unless(in_array($institutionId, $institutionIds, true), 403);
         $queryText = trim((string) $request->query('q', ''));
         $documents = collect();
 
         if ($queryText !== '') {
-            $audiences = $this->allowedAudiences($roles);
+            $audiences = $this->allowedAudiences($roles, $usergroupId);
             $terms = collect(preg_split('/\s+/u', Str::lower($queryText)) ?: [])
                 ->filter(fn ($term) => mb_strlen($term) >= 2)->unique()->take(8)->values();
             if ($terms->isNotEmpty()) {
@@ -88,7 +90,7 @@ class KnowledgeAssistantController extends Controller
         $document = DB::table('tagore_ai_knowledge_documents')->where('id', $documentId)
             ->whereIn('institution_id', $institutionIds)->where('status', 'published')->first();
         abort_unless($document, 404);
-        abort_unless(in_array($document->audience, $this->allowedAudiences($roles), true), 403);
+        abort_unless(in_array($document->audience, $this->allowedAudiences($roles, (int) $request->user()->usergroup_id), true), 403);
         $document->body = $this->redact((string) $document->body);
         return view('tagore.knowledge.show', compact('document'));
     }
@@ -100,11 +102,11 @@ class KnowledgeAssistantController extends Controller
         return preg_replace('/\b\d{12}\b/', '[redacted identity number]', $text) ?? '';
     }
 
-    private function allowedAudiences($roles): array
+    private function allowedAudiences($roles, ?int $usergroupId = null): array
     {
         $audiences = ['public'];
-        if ($roles->contains('PARENT')) $audiences[] = 'parent';
-        if ($roles->contains('STUDENT')) $audiences[] = 'student';
+        if ($usergroupId === 7 || $roles->contains('PARENT')) $audiences[] = 'parent';
+        if ($usergroupId === 6 || $roles->contains('STUDENT')) $audiences[] = 'student';
         if ($roles->intersect(['TEACHER', 'COORDINATOR', 'ACCOUNTS', 'HR', 'CASHIER'])->isNotEmpty()) $audiences[] = 'staff';
         if ($roles->intersect(['OWNER', 'PRINCIPAL'])->isNotEmpty()) $audiences = array_merge($audiences, ['staff', 'leadership']);
         return array_values(array_unique($audiences));
@@ -113,29 +115,39 @@ class KnowledgeAssistantController extends Controller
     private function context(Request $request): array
     {
         $userId = (int) $request->user()->id;
-        $roles = DB::table('tagore_user_roles as ur')->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+        $roleQuery = DB::table('tagore_user_roles as ur')
+            ->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
             ->where('ur.user_id', $userId)->where('ur.status', 'active')->where('r.status', 'active')
             ->where(fn ($q) => $q->whereNull('ur.start_date')->orWhereDate('ur.start_date', '<=', today()))
-            ->where(fn ($q) => $q->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', today()))
-            ->pluck('r.code')->unique()->values();
-        if ($roles->contains('OWNER')) {
+            ->where(fn ($q) => $q->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', today()));
+        $roles = (clone $roleQuery)->pluck('r.code')->unique()->values();
+        $globalOwner = (clone $roleQuery)->whereNull('ur.institution_id')->where('r.code', 'OWNER')->exists();
+
+        if ($globalOwner) {
             $ids = DB::table('tagore_institutions')->where('status', 'active')->whereNull('deleted_at')
                 ->pluck('id')->map(fn ($id) => (int) $id)->all();
         } else {
-            $ids = DB::table('tagore_user_roles')->where('user_id', $userId)->where('status', 'active')
-                ->whereNotNull('institution_id')->pluck('institution_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
-            if ($roles->contains('PARENT')) {
-                $schoolIds = DB::table('tagore_parent_students as ps')->join('users as u', 'u.id', '=', 'ps.student_id')
-                    ->where('ps.parent_user_id', $userId)->where('ps.status', 'active')->pluck('u.school_id')->unique();
-                $ids = array_values(array_unique(array_merge($ids, DB::table('tagore_institutions')
+            $activeInstitutionIds = DB::table('tagore_institutions')->where('status', 'active')->whereNull('deleted_at')->pluck('id');
+            $ids = (clone $roleQuery)->whereNotNull('ur.institution_id')
+                ->whereIn('ur.institution_id', $activeInstitutionIds)
+                ->pluck('ur.institution_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
+
+            if ((int) $request->user()->usergroup_id === 7) {
+                $schoolIds = DB::table('tagore_parent_students as ps')
+                    ->join('users as u', 'u.id', '=', 'ps.student_id')
+                    ->where('ps.parent_user_id', $userId)->where('ps.status', 'active')
+                    ->where('u.status', 'active')->whereNull('u.deleted_at')->pluck('u.school_id')->unique();
+                $ids = array_merge($ids, DB::table('tagore_institutions')
                     ->whereIn('school_id', $schoolIds)->where('status', 'active')->whereNull('deleted_at')
-                    ->pluck('id')->map(fn ($id) => (int) $id)->all())));
+                    ->pluck('id')->map(fn ($id) => (int) $id)->all());
             }
-            if ($roles->contains('STUDENT')) {
-                $ids = array_values(array_unique(array_merge($ids, DB::table('tagore_institutions')
+
+            if ((int) $request->user()->usergroup_id === 6) {
+                $ids = array_merge($ids, DB::table('tagore_institutions')
                     ->where('school_id', $request->user()->school_id)->where('status', 'active')->whereNull('deleted_at')
-                    ->pluck('id')->map(fn ($id) => (int) $id)->all())));
+                    ->pluck('id')->map(fn ($id) => (int) $id)->all());
             }
+            $ids = array_values(array_unique($ids));
         }
         return [$roles, $ids];
     }
