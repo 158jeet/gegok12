@@ -48,15 +48,23 @@ class DriverPortalController extends Controller
         $trip = $this->assignedTrip($request, $tripId);
         abort_unless($trip->status === 'planned', 422, 'Only a planned trip can be started.');
         abort_unless($trip->route_status === 'active' && $trip->vehicle_status === 'active', 422, 'The assigned route or vehicle is not active.');
-        $driver = $this->drivers($request)->firstWhere('id', $trip->driver_id);
-        abort_if($driver?->license_expiry && $driver->license_expiry < today()->toDateString(), 422, 'Your driving licence has expired. Contact the transport in-charge before starting a trip.');
-        abort_if(DB::table('tagore_transport_trips')->where('driver_id', $trip->driver_id)
-            ->where('status', 'active')->where('id', '!=', $tripId)->exists(), 422,
-            'Another trip is already active for your driver account.');
-        $updated = DB::table('tagore_transport_trips')->where('id', $tripId)->where('status', 'planned')->update([
-            'status' => 'active', 'started_at' => now(), 'updated_at' => now(),
-        ]);
-        abort_unless($updated === 1, 409, 'The trip status changed. Refresh your trip list.');
+        DB::transaction(function () use ($trip, $tripId, $request): void {
+            // Lock the driver row so simultaneous start requests for two planned
+            // trips cannot both pass the one-active-trip invariant.
+            $driver = DB::table('tagore_transport_drivers')->where('id', $trip->driver_id)
+                ->where('user_id', $request->user()->id)->where('status', 'active')
+                ->lockForUpdate()->first();
+            abort_unless($driver, 403);
+            abort_if($driver->license_expiry && $driver->license_expiry < today()->toDateString(), 422,
+                'Your driving licence has expired. Contact the transport in-charge before starting a trip.');
+            abort_if(DB::table('tagore_transport_trips')->where('driver_id', $trip->driver_id)
+                ->where('status', 'active')->where('id', '!=', $tripId)->lockForUpdate()->exists(), 422,
+                'Another trip is already active for your driver account.');
+            $updated = DB::table('tagore_transport_trips')->where('id', $tripId)->where('status', 'planned')->update([
+                'status' => 'active', 'started_at' => now(), 'updated_at' => now(),
+            ]);
+            abort_unless($updated === 1, 409, 'The trip status changed. Refresh your trip list.');
+        });
         return redirect()->route('tagore.driver.trips.show', $tripId)->with('success', 'Trip started. Keep student boarding and location records up to date.');
     }
 
@@ -64,9 +72,10 @@ class DriverPortalController extends Controller
     {
         $trip = $this->assignedTrip($request, $tripId);
         abort_unless($trip->status === 'active', 422, 'Only an active trip can be completed.');
-        DB::table('tagore_transport_trips')->where('id', $tripId)->where('status', 'active')->update([
+        $updated = DB::table('tagore_transport_trips')->where('id', $tripId)->where('status', 'active')->update([
             'status' => 'completed', 'ended_at' => now(), 'updated_at' => now(),
         ]);
+        abort_unless($updated === 1, 409, 'The trip was already completed or its status changed. Refresh your trip list.');
         return redirect()->route('tagore.driver.index')->with('success', 'Trip completed and closed.');
     }
 
@@ -94,22 +103,34 @@ class DriverPortalController extends Controller
             'student_id' => ['required', 'integer'],
             'event_type' => ['required', 'in:boarded,deboarded'],
         ]);
-        $student = DB::table('users as u')
-            ->join('tagore_institutions as i', 'i.school_id', '=', 'u.school_id')
-            ->where('u.id', (int) $data['student_id'])->where('u.usergroup_id', 6)
-            ->where('u.status', 'active')->whereNull('u.deleted_at')
-            ->where('i.id', (int) $trip->institution_id)->where('i.status', 'active')->whereNull('i.deleted_at')
-            ->first(['u.id']);
-        abort_unless($student, 422, 'Student is not active in this transport institution.');
-        abort_unless(DB::table('tagore_transport_assignments')->where('route_id', $trip->route_id)
-            ->where('student_id', $student->id)->where('status', 'active')->exists(), 422,
-            'Student is not assigned to this trip route.');
+        DB::transaction(function () use ($trip, $tripId, $data, $request): void {
+            $student = DB::table('users as u')
+                ->join('tagore_institutions as i', 'i.school_id', '=', 'u.school_id')
+                ->where('u.id', (int) $data['student_id'])->where('u.usergroup_id', 6)
+                ->where('u.status', 'active')->whereNull('u.deleted_at')
+                ->where('i.id', (int) $trip->institution_id)->where('i.status', 'active')->whereNull('i.deleted_at')
+                ->first(['u.id']);
+            abort_unless($student, 422, 'Student is not active in this transport institution.');
 
-        DB::table('tagore_transport_boardings')->insert([
-            'trip_id' => $tripId, 'student_id' => $student->id, 'event_type' => $data['event_type'],
-            'method' => 'driver_portal', 'recorded_by' => $request->user()->id,
-            'recorded_at' => now(), 'created_at' => now(), 'updated_at' => now(),
-        ]);
+            $assignment = DB::table('tagore_transport_assignments')->where('route_id', $trip->route_id)
+                ->where('institution_id', $trip->institution_id)->where('student_id', $student->id)
+                ->where('status', 'active')->lockForUpdate()->first();
+            abort_unless($assignment, 422, 'Student is not assigned to this trip route.');
+
+            $lastEvent = DB::table('tagore_transport_boardings')->where('trip_id', $tripId)
+                ->where('student_id', $student->id)->orderByDesc('id')->lockForUpdate()->first();
+            if ($data['event_type'] === 'boarded') {
+                abort_if($lastEvent?->event_type === 'boarded', 409, 'This student is already marked as onboard.');
+            } else {
+                abort_unless($lastEvent?->event_type === 'boarded', 422, 'A student must be marked onboard before being deboarded.');
+            }
+
+            DB::table('tagore_transport_boardings')->insert([
+                'trip_id' => $tripId, 'student_id' => $student->id, 'event_type' => $data['event_type'],
+                'method' => 'driver_portal', 'recorded_by' => $request->user()->id,
+                'recorded_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        });
         return back()->with('success', 'Student '.$data['event_type'].' event recorded.');
     }
 

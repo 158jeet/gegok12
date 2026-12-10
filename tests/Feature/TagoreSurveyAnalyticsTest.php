@@ -84,6 +84,29 @@ class TagoreSurveyAnalyticsTest extends TestCase
             ->assertStatus(409);
     }
 
+    public function test_expired_role_assignment_cannot_submit_a_survey_response(): void
+    {
+        $principal = User::query()->where('email', 'principal@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
+        $institution = DB::table('tagore_institutions')->where('school_id', $principal->school_id)
+            ->where('status', 'active')->whereNull('deleted_at')->firstOrFail();
+        $surveyId = DB::table('tagore_surveys')->insertGetId([
+            'institution_id' => $institution->id, 'title' => 'Expired role survey',
+            'questions_json' => json_encode([['id' => 'q1', 'text' => 'Rate', 'type' => 'rating']]),
+            'anonymous' => 0, 'status' => 'published', 'published_at' => now(),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        DB::table('tagore_user_roles')->where('user_id', $principal->id)
+            ->where('status', 'active')->update(['end_date' => today()->subDay()->toDateString()]);
+
+        $this->actingAs($principal)->postJson(route('tagore.learning.survey.respond', $surveyId), [
+            'answers_json' => json_encode(['q1' => 5]),
+        ])->assertForbidden();
+        $this->assertDatabaseMissing('tagore_survey_responses', [
+            'survey_id' => $surveyId, 'user_id' => $principal->id,
+        ]);
+    }
+
     public function test_survey_results_are_institution_scoped(): void
     {
         $principal = User::query()->where('email', 'principal@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();

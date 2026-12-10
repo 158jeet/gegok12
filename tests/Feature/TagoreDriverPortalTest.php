@@ -97,12 +97,24 @@ class TagoreDriverPortalTest extends TestCase
         ]);
 
         $this->actingAs($driver)->post(route('tagore.driver.trips.boarding', $tripId), [
+            'student_id' => $student->id, 'event_type' => 'deboarded',
+        ])->assertStatus(422);
+        $this->actingAs($driver)->post(route('tagore.driver.trips.boarding', $tripId), [
             'student_id' => $student->id, 'event_type' => 'boarded',
         ])->assertRedirect()->assertSessionHas('success');
         $this->assertDatabaseHas('tagore_transport_boardings', [
             'trip_id' => $tripId, 'student_id' => $student->id, 'event_type' => 'boarded',
             'method' => 'driver_portal', 'recorded_by' => $driver->id,
         ]);
+        $this->actingAs($driver)->post(route('tagore.driver.trips.boarding', $tripId), [
+            'student_id' => $student->id, 'event_type' => 'boarded',
+        ])->assertStatus(409);
+        $this->actingAs($driver)->post(route('tagore.driver.trips.boarding', $tripId), [
+            'student_id' => $student->id, 'event_type' => 'deboarded',
+        ])->assertRedirect()->assertSessionHas('success');
+        $this->actingAs($driver)->post(route('tagore.driver.trips.boarding', $tripId), [
+            'student_id' => $student->id, 'event_type' => 'deboarded',
+        ])->assertStatus(422);
 
         $this->actingAs($driver)->patch(route('tagore.driver.trips.complete', $tripId))
             ->assertRedirect(route('tagore.driver.index'))->assertSessionHas('success');

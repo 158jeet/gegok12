@@ -158,11 +158,14 @@ class LearningController extends Controller
         $survey = DB::table('tagore_surveys')->where('id', $surveyId)->where('status', 'published')->first();
         abort_unless($survey, 404);
 
-        $roles = $this->roles($request);
+        [$roles, $institutionIds] = $this->context($request);
         $schoolId = DB::table('tagore_institutions')->where('id', $survey->institution_id)
             ->where('status', 'active')->whereNull('deleted_at')->value('school_id');
         abort_unless($schoolId, 404);
-        $allowedSchoolIds = [(int) $request->user()->school_id];
+
+        $allowedSchoolIds = DB::table('tagore_institutions')->whereIn('id', $institutionIds)
+            ->where('status', 'active')->whereNull('deleted_at')
+            ->pluck('school_id')->map(fn ($id) => (int) $id)->all();
         if ($roles->contains('PARENT')) {
             $linkedSchoolIds = DB::table('tagore_parent_students as ps')
                 ->join('users as child', 'child.id', '=', 'ps.student_id')
@@ -170,21 +173,32 @@ class LearningController extends Controller
                 ->whereNull('child.deleted_at')->pluck('child.school_id')->map(fn ($id) => (int) $id)->all();
             $allowedSchoolIds = array_merge($allowedSchoolIds, $linkedSchoolIds);
         }
-        abort_unless($roles->contains('OWNER') || in_array((int) $schoolId, $allowedSchoolIds, true), 403);
+        if ($roles->contains('STUDENT')) {
+            $allowedSchoolIds[] = (int) $request->user()->school_id;
+        }
+        abort_unless($roles->contains('OWNER') || in_array((int) $schoolId, array_unique($allowedSchoolIds), true), 403);
 
         $data = $request->validate(['answers_json' => 'required|json']);
-        if (!$survey->anonymous) {
-            abort_if(DB::table('tagore_survey_responses')->where('survey_id', $surveyId)
-                ->where('user_id', $request->user()->id)->exists(), 409, 'You have already submitted this survey.');
-        }
+        DB::transaction(function () use ($surveyId, $request, $data): void {
+            // Serialize submissions on the survey row so two concurrent requests
+            // cannot both pass the single-use check for a named response.
+            $lockedSurvey = DB::table('tagore_surveys')->where('id', $surveyId)
+                ->where('status', 'published')->lockForUpdate()->first();
+            abort_unless($lockedSurvey, 404);
 
-        DB::table('tagore_survey_responses')->insert([
-            'survey_id' => $surveyId,
-            'user_id' => $survey->anonymous ? null : $request->user()->id,
-            'answers_json' => $data['answers_json'],
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
+            if (!$lockedSurvey->anonymous) {
+                abort_if(DB::table('tagore_survey_responses')->where('survey_id', $surveyId)
+                    ->where('user_id', $request->user()->id)->exists(), 409, 'You have already submitted this survey.');
+            }
+
+            DB::table('tagore_survey_responses')->insert([
+                'survey_id' => $surveyId,
+                'user_id' => $lockedSurvey->anonymous ? null : $request->user()->id,
+                'answers_json' => $data['answers_json'],
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        });
         return response()->json(['ok' => true]);
     }
 
@@ -215,14 +229,34 @@ class LearningController extends Controller
 
     private function roles(Request $request)
     {
-        return DB::table('tagore_user_roles as ur')->join('tagore_roles as r','r.id','=','ur.role_id')->where('ur.user_id',$request->user()->id)->where('ur.status','active')->pluck('r.code')->unique()->values();
+        return DB::table('tagore_user_roles as ur')
+            ->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+            ->where('ur.user_id', $request->user()->id)
+            ->where('ur.status', 'active')->where('r.status', 'active')
+            ->where(fn ($q) => $q->whereNull('ur.start_date')->orWhereDate('ur.start_date', '<=', today()))
+            ->where(fn ($q) => $q->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', today()))
+            ->pluck('r.code')->unique()->values();
     }
 
     private function context(Request $request): array
     {
-        $userId=(int)$request->user()->id;
-        $roles=DB::table('tagore_user_roles as ur')->join('tagore_roles as r','r.id','=','ur.role_id')->where('ur.user_id',$userId)->where('ur.status','active')->pluck('r.code')->unique()->values();
-        $ids=$roles->contains('OWNER') ? DB::table('tagore_institutions')->where('status','active')->pluck('id')->map(fn($id)=>(int)$id)->all() : DB::table('tagore_user_roles')->where('user_id',$userId)->where('status','active')->whereNotNull('institution_id')->pluck('institution_id')->map(fn($id)=>(int)$id)->unique()->values()->all();
-        return [$roles,$ids];
+        $userId = (int) $request->user()->id;
+        $roleQuery = DB::table('tagore_user_roles as ur')
+            ->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+            ->where('ur.user_id', $userId)
+            ->where('ur.status', 'active')->where('r.status', 'active')
+            ->where(fn ($q) => $q->whereNull('ur.start_date')->orWhereDate('ur.start_date', '<=', today()))
+            ->where(fn ($q) => $q->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', today()));
+        $roles = (clone $roleQuery)->pluck('r.code')->unique()->values();
+
+        if ($roles->contains('OWNER')) {
+            $ids = DB::table('tagore_institutions')->where('status', 'active')->whereNull('deleted_at')
+                ->pluck('id')->map(fn ($id) => (int) $id)->all();
+        } else {
+            $ids = (clone $roleQuery)->whereNotNull('ur.institution_id')
+                ->pluck('ur.institution_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
+        }
+
+        return [$roles, $ids];
     }
 }
