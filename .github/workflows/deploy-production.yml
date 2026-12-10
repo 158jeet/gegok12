@@ -172,7 +172,7 @@ jobs:
 
             # Public uploads are served by Nginx from the shared app_storage volume.
             # Ensure Laravel's public/storage symlink exists after every fresh deployment.
-            docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml exec -T app php artisan storage:link
+            docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml exec -T app php artisan storage:link --force
             if ($LASTEXITCODE -ne 0) { throw 'Laravel public storage link could not be created.' }
 
             # Laravel scheduling runs in its own Compose service. This avoids
