@@ -172,4 +172,25 @@ class TagoreDriverPortalTest extends TestCase
             'user_id' => $foreignDriver->id,
         ]);
     }
+
+    public function test_expired_transport_role_cannot_open_transport_workspace(): void
+    {
+        $teacher = User::query()->where('email', 'teacher@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
+        $institution = DB::table('tagore_institutions')->where('school_id', $teacher->school_id)
+            ->where('status', 'active')->whereNull('deleted_at')->firstOrFail();
+        $transportRole = DB::table('tagore_roles')->where('code', 'TRANSPORT')->where('status', 'active')->firstOrFail();
+
+        DB::table('tagore_user_roles')->insert([
+            'user_id' => $teacher->id,
+            'role_id' => $transportRole->id,
+            'institution_id' => $institution->id,
+            'status' => 'active',
+            'start_date' => today()->subMonth()->toDateString(),
+            'end_date' => today()->subDay()->toDateString(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($teacher)->get(route('tagore.transport.index'))->assertForbidden();
+    }
 }
