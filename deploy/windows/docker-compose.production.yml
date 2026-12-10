@@ -56,6 +56,24 @@ services:
         condition: service_started
     volumes:
       - app_storage:/var/www/html/storage
+  scheduler:
+    image: tagore-erp-app:production
+    build:
+      context: ../..
+      dockerfile: deploy/windows/Dockerfile
+      target: app
+    env_file: ../../.env.school
+    restart: unless-stopped
+    command: ["sh", "-lc", "mkdir -p /var/www/html/storage/app /var/www/html/storage/framework/cache/data /var/www/html/storage/framework/sessions /var/www/html/storage/framework/views /var/www/html/storage/logs /var/www/html/bootstrap/cache && chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache && chmod -R ug+rwx /var/www/html/storage /var/www/html/bootstrap/cache && exec php artisan schedule:work"]
+    depends_on:
+      app:
+        condition: service_started
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    volumes:
+      - app_storage:/var/www/html/storage
   db:
     image: mysql:8.4
     restart: unless-stopped
