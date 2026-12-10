@@ -57,7 +57,19 @@ class TransportController extends Controller
         [$roles,$ids]=$this->context($request); $this->authorizeModule($roles);
         $d=$request->validate(['institution_id'=>'required|integer','user_id'=>'required|integer','license_no'=>'nullable|string|max:80','license_expiry'=>'nullable|date']);
         abort_unless(in_array((int)$d['institution_id'],$ids,true),403);
-        abort_unless(DB::table('users')->where('id',$d['user_id'])->whereNull('deleted_at')->exists(),422,'Driver user was not found.');
+        $institution = DB::table('tagore_institutions')
+            ->where('id', (int) $d['institution_id'])
+            ->whereIn('id', $ids)
+            ->where('status', 'active')
+            ->whereNull('deleted_at')
+            ->first(['school_id']);
+        abort_unless($institution, 403);
+        abort_unless(DB::table('users')
+            ->where('id', (int) $d['user_id'])
+            ->where('school_id', (int) $institution->school_id)
+            ->where('status', 'active')
+            ->whereNull('deleted_at')
+            ->exists(), 422, 'Driver must be an active user of the selected institution.');
         DB::table('tagore_transport_drivers')->insert($d+['status'=>'active','created_at'=>now(),'updated_at'=>now()]);
         return back()->with('success','Driver registered.');
     }
