@@ -65,8 +65,9 @@ class TagoreOwnerDashboardIsolationTest extends TestCase
         }
 
         $accounts = User::query()->findOrFail($accountsId);
-        $allActiveInstitutionIds = DB::table('tagore_institutions')->where('status', 'active')->whereNull('deleted_at')
-            ->pluck('id')->map(fn ($id) => (int) $id)->sort()->values()->all();
+        $allActiveInstitutionIds = DB::table('tagore_institutions as i')->join('schools as s', 's.id', '=', 'i.school_id')
+            ->where('i.status', 'active')->whereNull('i.deleted_at')
+            ->pluck('i.id')->map(fn ($id) => (int) $id)->sort()->values()->all();
         $this->actingAs($accounts)->get(route('tagore.dashboard'))
             ->assertOk()
             ->assertViewHas('institutions', fn ($visible) => $visible->pluck('id')->map(fn ($id) => (int) $id)->sort()->values()->all() === $allActiveInstitutionIds)

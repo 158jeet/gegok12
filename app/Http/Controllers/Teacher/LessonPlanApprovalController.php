@@ -1,120 +1,81 @@
 <?php
-/**
- * SPDX-License-Identifier: MIT
- * (c) 2025 GegoSoft Technologies and GegoK12 Contributors
- */
+
 namespace App\Http\Controllers\Teacher;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Support\Facades\Auth;
 use App\Models\LessonPlanApproval;
-use Illuminate\Http\Request;
-use App\Traits\LogActivity;
-use App\Models\LessonPlan;
 use App\Traits\Common;
-use Exception;
+use App\Traits\LogActivity;
+use App\Traits\ScopesLessonPlans;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class LessonPlanApprovalController extends Controller
 {
     use LogActivity;
     use Common;
+    use ScopesLessonPlans;
 
-    /**
-     * Store a newly created resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @return \Illuminate\Http\Response
-     */
-    public function approve(Request $request,$id)
+    public function approve(Request $request, $id)
     {
-        //
-        \DB::beginTransaction();
-        try
-        {
-            $lessonplan             = LessonPlan::where('id',$id)->first();
+        abort_unless((Auth::user()->hasRole('principal') && $this->hasActiveTagoreRoleAssignment((int) Auth::id(), 'PRINCIPAL', (int) Auth::user()->school_id)) || $this->hasGlobalLessonPlanOwnerAccess((int) Auth::id()), 403);
+        $data = $request->validate(['comments' => ['nullable', 'string', 'max:2000']]);
+        $lessonPlan = $this->scopedLessonPlan($id);
+        abort_unless($lessonPlan->status === 'pending', 422, 'Only pending lesson plans can be approved.');
 
-            $lessonplan->status     = 'approved';
+        return DB::transaction(function () use ($lessonPlan, $data) {
+            $lessonPlan->status = 'approved';
+            $lessonPlan->save();
 
-            $lessonplan->save();
+            $approval = new LessonPlanApproval();
+            $approval->lesson_plan_id = $lessonPlan->id;
+            $approval->comments = $data['comments'] ?? null;
+            $approval->approved_by = Auth::id();
+            $approval->approved_at = today()->toDateString();
+            $approval->save();
 
-            $lessonplanapproval = new LessonPlanApproval;
-
-            $lessonplanapproval->lesson_plan_id     =   $lessonplan->id;
-            $lessonplanapproval->comments           =   $request->comments;
-            $lessonplanapproval->approved_by        =   Auth::id();
-            $lessonplanapproval->approved_at        =   date('Y-m-d');
-
-            $lessonplanapproval->save();
-
-            $message=trans('messages.approve_success_msg',['module' => 'Lesson Plan']);
-
-            $ip= $this->getRequestIP();
+            $message = trans('messages.approve_success_msg', ['module' => 'Lesson Plan']);
             $this->doActivityLog(
-                $lessonplanapproval,
+                $approval,
                 Auth::user(),
-                ['ip' => $ip, 'details' => $_SERVER['HTTP_USER_AGENT'] ],
+                ['ip' => $this->getRequestIP(), 'details' => request()->userAgent()],
                 LOGNAME_APPROVE_LESSON_PLAN,
                 $message
             );
-            $res['success'] = $message;
 
-            \DB::commit();
-            return $res;
-        }
-        catch(Exception $e)
-        {
-            \DB::rollBack();
-            //dd($e->getMessage());
-        }
+            return ['success' => $message];
+        });
     }
 
-    /**
-     * Update the specified resource in storage.
-     *
-     * @param  \Illuminate\Http\Request  $request
-     * @param  int  $id
-     * @return \Illuminate\Http\Response
-     */
     public function reject(Request $request, $id)
     {
-        //
-        \DB::beginTransaction();
-        try
-        {
-            $lessonplan             = LessonPlan::where('id',$id)->first();
+        abort_unless((Auth::user()->hasRole('principal') && $this->hasActiveTagoreRoleAssignment((int) Auth::id(), 'PRINCIPAL', (int) Auth::user()->school_id)) || $this->hasGlobalLessonPlanOwnerAccess((int) Auth::id()), 403);
+        $data = $request->validate(['comments' => ['nullable', 'string', 'max:2000']]);
+        $lessonPlan = $this->scopedLessonPlan($id);
+        abort_unless($lessonPlan->status === 'pending', 422, 'Only pending lesson plans can be rejected.');
 
-            $lessonplan->status     = 'rejected';
+        return DB::transaction(function () use ($lessonPlan, $data) {
+            $lessonPlan->status = 'rejected';
+            $lessonPlan->save();
 
-            $lessonplan->save();
+            $approval = new LessonPlanApproval();
+            $approval->lesson_plan_id = $lessonPlan->id;
+            $approval->comments = $data['comments'] ?? null;
+            $approval->approved_by = Auth::id();
+            $approval->approved_at = today()->toDateString();
+            $approval->save();
 
-            $lessonplanapproval = new LessonPlanApproval;
-
-            $lessonplanapproval->lesson_plan_id     =   $lessonplan->id;
-            $lessonplanapproval->comments           =   $request->comments;
-            $lessonplanapproval->approved_by        =   Auth::id();
-            $lessonplanapproval->approved_at        =   date('Y-m-d');
-
-            $lessonplanapproval->save();
-
-            $message=trans('messages.reject_success_msg',['module' => 'Lesson Plan']);
-
-            $ip= $this->getRequestIP();
+            $message = trans('messages.reject_success_msg', ['module' => 'Lesson Plan']);
             $this->doActivityLog(
-                $lessonplanapproval,
+                $approval,
                 Auth::user(),
-                ['ip' => $ip, 'details' => $_SERVER['HTTP_USER_AGENT'] ],
+                ['ip' => $this->getRequestIP(), 'details' => request()->userAgent()],
                 LOGNAME_REJECT_LESSON_PLAN,
                 $message
             );
-            $res['success'] = $message;
 
-            \DB::commit();
-            return $res;
-        }
-        catch(Exception $e)
-        {
-            \DB::rollBack();
-            //dd($e->getMessage());
-        }
+            return ['success' => $message];
+        });
     }
 }

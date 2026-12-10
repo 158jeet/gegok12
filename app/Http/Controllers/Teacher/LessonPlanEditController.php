@@ -24,6 +24,7 @@ class LessonPlanEditController extends Controller
 {
     use LogActivity;
     use Common;
+    use \App\Traits\ScopesLessonPlans;
 
     /**
      * Show the form for editing the specified resource.
@@ -34,7 +35,7 @@ class LessonPlanEditController extends Controller
     public function editList($id)
     {
         //
-        $lessonplan = LessonPlan::where('id',$id)->first();
+        $lessonplan = $this->scopedLessonPlan($id);
         $parts = explode(':',$lessonplan->duration);
 
         $array = [];
@@ -67,7 +68,7 @@ class LessonPlanEditController extends Controller
     public function edit($id)
     {
         //
-        $lessonplan = LessonPlan::where('id',$id)->first();
+        $lessonplan = $this->scopedLessonPlan($id);
 
         return view('/teacher/lessonplan/edit', ['lessonplan' => $lessonplan]);
     }
@@ -83,7 +84,7 @@ class LessonPlanEditController extends Controller
       //
         try
         {
-            $lessonplan = LessonPlan::where('id',$id)->first();
+            $lessonplan = $this->scopedLessonPlan($id);
 
             $lessonplan->unit_no            =   $request->unit_no;
             $lessonplan->unit_name          =   $request->unit_name;
@@ -126,7 +127,7 @@ class LessonPlanEditController extends Controller
       //
         try
         {
-            $lessonplan = LessonPlan::where('id',$id)->first();
+            $lessonplan = $this->scopedLessonPlan($id);
 
             $lessonplan->objective          =   $request->objective;
             $lessonplan->materials_required =   $request->materials_required;
@@ -167,7 +168,7 @@ class LessonPlanEditController extends Controller
         //
         try
         {
-            $lessonplan = LessonPlan::where('id',$id)->first();
+            $lessonplan = $this->scopedLessonPlan($id);
 
             $lessonplan->introduction       =   $request->introduction;
             $lessonplan->procedure          =   $request->procedure;
@@ -176,15 +177,20 @@ class LessonPlanEditController extends Controller
 
             $lessonplan->save();
 
-            $data = [];
-
-            $academic_year = SiteHelper::getAcademicYear(Auth::user()->school_id);
-            $principal = TeacherProfile::with('user')->where([['school_id',Auth::user()->school_id],['academic_year_id',$academic_year->id],['designation','principal']])->first();
-            
-            $data['user']       =   $principal->user;
-            $data['details']    =   trans('notification.lesson_plan_update_success_msg');
-
-            event(new SingleNotificationEvent($data));
+            $academicYear = SiteHelper::getAcademicYear(Auth::user()->school_id);
+            $principal = $academicYear
+                ? TeacherProfile::with('user')->where([
+                    ['school_id', Auth::user()->school_id],
+                    ['academic_year_id', $academicYear->id],
+                    ['designation', 'principal'],
+                ])->first()
+                : null;
+            if ($principal && $principal->user) {
+                event(new SingleNotificationEvent([
+                    'user' => $principal->user,
+                    'details' => trans('notification.lesson_plan_update_success_msg'),
+                ]));
+            }
 
             $message=trans('messages.save_success_msg',['module' => 'Step 3']);
 
@@ -217,7 +223,7 @@ class LessonPlanEditController extends Controller
         //
         try
         {
-            $lessonplan = LessonPlan::where('id',$id)->first();
+            $lessonplan = $this->scopedLessonPlan($id);
 
             $lessonplan->notes              =   $request->notes;
             $lessonplan->modification       =   $request->modification;
