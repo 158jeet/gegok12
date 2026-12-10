@@ -71,7 +71,7 @@
   @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER','ACCOUNTS'])->isNotEmpty())
     <a class="tg-side-link" href="{{ route('tagore.staff.self') }}"><span class="tg-side-icon">●</span>My workspace</a>
   @endif
-  @if($roles->contains('OWNER'))
+  @if($globalOwner)
     <div class="tg-side-label">Administration</div>
     <a class="tg-side-link" href="{{ route('tagore.admin') }}"><span class="tg-side-icon">⚙</span>Administration</a>
     <a class="tg-side-link" href="{{ route('tagore.academic.structure') }}"><span class="tg-side-icon">▦</span>Academic setup</a>
@@ -179,7 +179,7 @@
   </section>
   @endif
 
-  @if($roles->contains('OWNER') && $ownerConsole)
+  @if($globalOwner && $ownerConsole)
   <section class="tg-section" aria-label="Platform Owner command centre">
     <div class="tg-section-head">
       <div><span class="tg-eyebrow">Platform Owner · Group-wide</span><h2>Group control centre</h2><p>One view of every active institution, consolidated collections and platform operations.</p></div>
@@ -430,7 +430,7 @@
       @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR'])->isNotEmpty())
       <a class="tg-module" href="{{ route('tagore.staff.leave') }}"><div class="tg-module-icon">◷</div><b>People & leave</b><span>Review staff requests and workforce activity</span></a>
       @endif
-      @if($roles->contains('OWNER'))
+      @if($globalOwner)
       <a class="tg-module" href="{{ route('tagore.admin') }}"><div class="tg-module-icon">⚙</div><b>Administration</b><span>Institutions, roles and departments</span></a>
       <a class="tg-module" href="{{ route('tagore.academic.structure') }}"><div class="tg-module-icon">▦</div><b>Academic setup</b><span>Streams, sections and academic years</span></a>
       @endif
@@ -571,7 +571,7 @@
           @if($roles->intersect(['OWNER','ACCOUNTS'])->isNotEmpty())
           <a class="tg-module" href="{{ route('tagore.reports.usage') }}"><b>Usage & sign-in analytics</b><span>Institution activity and account access patterns</span></a>
           @endif
-          @if($roles->contains('OWNER'))
+          @if($globalOwner)
           <a class="tg-module" href="{{ route('tagore.platform.index') }}"><b>Platform services</b><span>Integrations, automation and platform controls</span></a>
           <a class="tg-module" href="{{ route('tagore.performance') }}"><b>Performance monitor</b><span>Application performance and runtime signals</span></a>
           <a class="tg-module" href="{{ route('tagore.admin') }}"><b>Group administration</b><span>Institutions, users, roles and access assignments</span></a>
