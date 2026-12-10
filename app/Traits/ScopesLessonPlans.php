@@ -23,10 +23,10 @@ trait ScopesLessonPlans
 
         $academicYear = SiteHelper::getAcademicYear((int) $user->school_id);
         abort_unless($academicYear, 403, 'No active academic year is configured for this school.');
-        $isPrincipal = $user->hasRole('principal')
-            && $this->hasActiveTagoreRoleAssignment((int) $user->id, 'PRINCIPAL', (int) $user->school_id);
-        $isTeacher = $user->hasRole('teacher')
-            && $this->hasActiveTagoreRoleAssignment((int) $user->id, 'TEACHER', (int) $user->school_id);
+        // tagore_user_roles is the canonical role authority for the ERP. Do not
+        // require a parallel legacy/Laratrust role row to grant scoped access.
+        $isPrincipal = $this->hasActiveTagoreRoleAssignment((int) $user->id, 'PRINCIPAL', (int) $user->school_id);
+        $isTeacher = $this->hasActiveTagoreRoleAssignment((int) $user->id, 'TEACHER', (int) $user->school_id);
         abort_unless($isPrincipal || $isTeacher, 403);
 
         return $query->whereHas('teacherlink', function ($teacherLink) use ($user, $academicYear, $isPrincipal): void {
