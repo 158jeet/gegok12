@@ -87,12 +87,15 @@ class TagoreSurveyAnalyticsTest extends TestCase
     public function test_survey_results_are_institution_scoped(): void
     {
         $principal = User::query()->where('email', 'principal@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
+        $assignedInstitutionIds = DB::table('tagore_user_roles')
+            ->where('user_id', $principal->id)->where('status', 'active')
+            ->whereNotNull('institution_id')->pluck('institution_id')->all();
         $otherInstitution = DB::table('tagore_institutions')
             ->where('status', 'active')->whereNull('deleted_at')
-            ->where('school_id', '!=', $principal->school_id)->first();
+            ->whereNotIn('id', $assignedInstitutionIds)->first();
 
         if (!$otherInstitution) {
-            $this->markTestSkipped('No second active institution is seeded for the scope test.');
+            $this->markTestSkipped('No active institution outside the principal assignments is seeded for the scope test.');
         }
 
         $surveyId = DB::table('tagore_surveys')->insertGetId([
