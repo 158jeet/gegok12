@@ -76,31 +76,65 @@ class LearningController extends Controller
 
     public function enroll(Request $request)
     {
-        $d=$request->validate(['course_id'=>'required|integer','student_id'=>'required|integer']);
-        $course=DB::table('tagore_course_records')->where('id',$d['course_id'])->first(); abort_unless($course && $course->status==='active',404);
-        $isSelf=(int)$request->user()->id===(int)$d['student_id'];
-        if(!$isSelf){
-            $roles=$this->roles($request);
-            abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty(),403);
+        $data = $request->validate(['course_id' => ['required', 'integer'], 'student_id' => ['required', 'integer']]);
+        [$roles, $institutionIds] = $this->context($request);
+        $course = DB::table('tagore_course_records')->where('id', $data['course_id'])
+            ->where('status', 'active')->whereIn('institution_id', $institutionIds)->first();
+        abort_unless($course, 404);
+
+        $student = DB::table('users')->where('id', $data['student_id'])->where('usergroup_id', 6)
+            ->where('status', 'active')->whereNull('deleted_at')->first(['id', 'school_id']);
+        abort_unless($student, 422, 'Student not found or inactive.');
+
+        $institutionSchoolId = (int) DB::table('tagore_institutions')->where('id', $course->institution_id)
+            ->where('status', 'active')->whereNull('deleted_at')->value('school_id');
+        abort_unless($institutionSchoolId > 0 && (int) $student->school_id === $institutionSchoolId, 403,
+            'Student and course must belong to the same active institution.');
+
+        $isSelf = (int) $request->user()->id === (int) $student->id;
+        if ($isSelf) {
+            abort_unless((int) $request->user()->usergroup_id === 6, 403);
+        } else {
+            abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL', 'COORDINATOR', 'TEACHER'])->isNotEmpty(), 403);
         }
-        abort_unless(DB::table('users')->where('id',$d['student_id'])->where('usergroup_id',6)->whereNull('deleted_at')->exists(),422,'Student not found.');
+
         DB::table('tagore_course_enrollments')->updateOrInsert(
-            ['course_id'=>$d['course_id'],'student_id'=>$d['student_id']],
-            ['enrolled_at'=>now(),'status'=>'active','updated_at'=>now(),'created_at'=>now()]
+            ['course_id' => $course->id, 'student_id' => $student->id],
+            ['enrolled_at' => now(), 'status' => 'active', 'updated_at' => now(), 'created_at' => now()]
         );
-        return response()->json(['ok'=>true]);
+        return response()->json(['ok' => true]);
     }
 
     public function progress(Request $request)
     {
-        $d=$request->validate(['course_id'=>'required|integer','content_id'=>'nullable|integer','progress'=>'required|numeric|between:0,100']);
-        $studentId=(int)$request->user()->id;
-        abort_unless(DB::table('tagore_course_enrollments')->where('course_id',$d['course_id'])->where('student_id',$studentId)->where('status','active')->exists(),403);
+        $data = $request->validate([
+            'course_id' => ['required', 'integer'],
+            'content_id' => ['nullable', 'integer'],
+            'progress' => ['required', 'numeric', 'between:0,100'],
+        ]);
+        $student = $request->user();
+        abort_unless((int) $student->usergroup_id === 6 && $student->status === 'active' && !$student->deleted_at, 403);
+
+        $course = DB::table('tagore_course_records as c')
+            ->join('tagore_institutions as i', 'i.id', '=', 'c.institution_id')
+            ->where('c.id', $data['course_id'])->where('c.status', 'active')
+            ->where('i.status', 'active')->whereNull('i.deleted_at')
+            ->where('i.school_id', $student->school_id)->first(['c.id', 'c.institution_id']);
+        abort_unless($course, 404);
+        abort_unless(DB::table('tagore_course_enrollments')->where('course_id', $course->id)
+            ->where('student_id', $student->id)->where('status', 'active')->exists(), 403);
+
+        $contentId = $data['content_id'] ?? null;
+        if ($contentId !== null) {
+            abort_unless(DB::table('tagore_content_records')->where('id', $contentId)
+                ->where('institution_id', $course->institution_id)->where('status', 'published')->exists(), 404);
+        }
+
         DB::table('tagore_content_progress')->updateOrInsert(
-            ['course_id'=>$d['course_id'],'student_id'=>$studentId,'content_id'=>$d['content_id']??null],
-            ['progress'=>(float)$d['progress'],'last_accessed_at'=>now(),'updated_at'=>now(),'created_at'=>now()]
+            ['course_id' => $course->id, 'student_id' => $student->id, 'content_id' => $contentId],
+            ['progress' => (float) $data['progress'], 'last_accessed_at' => now(), 'updated_at' => now(), 'created_at' => now()]
         );
-        return response()->json(['ok'=>true]);
+        return response()->json(['ok' => true]);
     }
 
     public function surveyResults(Request $request, int $surveyId): View
@@ -158,7 +192,7 @@ class LearningController extends Controller
         $survey = DB::table('tagore_surveys')->where('id', $surveyId)->where('status', 'published')->first();
         abort_unless($survey, 404);
 
-        [$roles, $institutionIds] = $this->context($request);
+        [$roles, $institutionIds, $globalOwner] = $this->context($request);
         $schoolId = DB::table('tagore_institutions')->where('id', $survey->institution_id)
             ->where('status', 'active')->whereNull('deleted_at')->value('school_id');
         abort_unless($schoolId, 404);
@@ -166,17 +200,18 @@ class LearningController extends Controller
         $allowedSchoolIds = DB::table('tagore_institutions')->whereIn('id', $institutionIds)
             ->where('status', 'active')->whereNull('deleted_at')
             ->pluck('school_id')->map(fn ($id) => (int) $id)->all();
-        if ($roles->contains('PARENT')) {
+        if ((int) $request->user()->usergroup_id === 7) {
             $linkedSchoolIds = DB::table('tagore_parent_students as ps')
                 ->join('users as child', 'child.id', '=', 'ps.student_id')
                 ->where('ps.parent_user_id', $request->user()->id)->where('ps.status', 'active')
-                ->whereNull('child.deleted_at')->pluck('child.school_id')->map(fn ($id) => (int) $id)->all();
+                ->where('child.status', 'active')->whereNull('child.deleted_at')
+                ->pluck('child.school_id')->map(fn ($id) => (int) $id)->all();
             $allowedSchoolIds = array_merge($allowedSchoolIds, $linkedSchoolIds);
         }
-        if ($roles->contains('STUDENT')) {
+        if ((int) $request->user()->usergroup_id === 6) {
             $allowedSchoolIds[] = (int) $request->user()->school_id;
         }
-        abort_unless($roles->contains('OWNER') || in_array((int) $schoolId, array_unique($allowedSchoolIds), true), 403);
+        abort_unless($globalOwner || in_array((int) $schoolId, array_unique($allowedSchoolIds), true), 403);
 
         $data = $request->validate(['answers_json' => 'required|json']);
         DB::transaction(function () use ($surveyId, $request, $data): void {
@@ -206,14 +241,17 @@ class LearningController extends Controller
     {
         $d=$request->validate(['institution_id'=>'required|integer','items_json'=>'required|json']);
         $items=json_decode($d['items_json'],true); abort_unless(is_array($items)&&$items,422);
-        $institution=DB::table('tagore_institutions')->where('id',$d['institution_id'])->where('status','active')->first(); abort_unless($institution,403);
+        $institution = DB::table('tagore_institutions')->where('id', $d['institution_id'])
+            ->where('status', 'active')->whereNull('deleted_at')->first();
+        abort_unless($institution, 403);
         [$roles,$ids]=$this->context($request);
-        abort_unless(in_array((int)$d['institution_id'],$ids,true) || $roles->contains('PARENT') || $roles->contains('STUDENT'),403);
+        abort_unless(in_array((int) $d['institution_id'], $ids, true), 403);
         $total=0;
         DB::transaction(function()use($d,$items,$request,&$total){
             $rows=[];
             foreach($items as $line){
-                $product=DB::table('tagore_store_products')->where('id',(int)($line['product_id']??0))->where('institution_id',$d['institution_id'])->lockForUpdate()->first();
+                $product = DB::table('tagore_store_products')->where('id', (int) ($line['product_id'] ?? 0))
+                    ->where('institution_id', $d['institution_id'])->where('status', 'active')->lockForUpdate()->first();
                 $qty=(int)($line['quantity']??0); abort_unless($product && $qty>0 && $qty <= $product->stock,422,'Invalid or unavailable store product.');
                 $lineTotal=$qty*(float)$product->price; $total += $lineTotal;
                 $rows[]=[$product,$qty,$lineTotal];
@@ -248,15 +286,36 @@ class LearningController extends Controller
             ->where(fn ($q) => $q->whereNull('ur.start_date')->orWhereDate('ur.start_date', '<=', today()))
             ->where(fn ($q) => $q->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', today()));
         $roles = (clone $roleQuery)->pluck('r.code')->unique()->values();
+        $globalOwner = (clone $roleQuery)->whereNull('ur.institution_id')->where('r.code', 'OWNER')->exists();
 
-        if ($roles->contains('OWNER')) {
+        if ($globalOwner) {
             $ids = DB::table('tagore_institutions')->where('status', 'active')->whereNull('deleted_at')
                 ->pluck('id')->map(fn ($id) => (int) $id)->all();
         } else {
+            $activeInstitutionIds = DB::table('tagore_institutions')->where('status', 'active')->whereNull('deleted_at')->pluck('id');
             $ids = (clone $roleQuery)->whereNotNull('ur.institution_id')
+                ->whereIn('ur.institution_id', $activeInstitutionIds)
                 ->pluck('ur.institution_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
+
+            if ((int) $request->user()->usergroup_id === 7) {
+                $schoolIds = DB::table('tagore_parent_students as ps')
+                    ->join('users as child', 'child.id', '=', 'ps.student_id')
+                    ->where('ps.parent_user_id', $userId)->where('ps.status', 'active')
+                    ->where('child.status', 'active')->whereNull('child.deleted_at')
+                    ->pluck('child.school_id')->unique();
+                $ids = array_merge($ids, DB::table('tagore_institutions')
+                    ->whereIn('school_id', $schoolIds)->where('status', 'active')->whereNull('deleted_at')
+                    ->pluck('id')->map(fn ($id) => (int) $id)->all());
+            }
+
+            if ((int) $request->user()->usergroup_id === 6) {
+                $ids = array_merge($ids, DB::table('tagore_institutions')
+                    ->where('school_id', $request->user()->school_id)->where('status', 'active')->whereNull('deleted_at')
+                    ->pluck('id')->map(fn ($id) => (int) $id)->all());
+            }
+            $ids = array_values(array_unique($ids));
         }
 
-        return [$roles, $ids];
+        return [$roles, $ids, $globalOwner];
     }
 }

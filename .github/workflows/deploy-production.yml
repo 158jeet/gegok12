@@ -15,7 +15,7 @@ jobs:
   deploy:
     name: Backup, deploy and verify production on the school server
     runs-on: [self-hosted, Windows, X64]
-    timeout-minutes: 60
+    timeout-minutes: 180
     steps:
       - name: Preserve existing server checkout changes before deployment
         shell: powershell
