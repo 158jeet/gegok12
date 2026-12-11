@@ -96,7 +96,7 @@ class LibraryCirculationController extends Controller
         $data = $request->validate([
             'institution_id' => ['required', 'integer'],
             'book_id' => ['required', 'integer'],
-            'user_id' => ['required', 'integer'],
+            'borrower_id' => ['required', 'integer'],
             'reserved_until' => ['nullable', 'date', 'after_or_equal:today'],
         ]);
         abort_unless(in_array((int) $data['institution_id'], $ids, true), 403);
@@ -140,7 +140,7 @@ class LibraryCirculationController extends Controller
         $data = $request->validate([
             'institution_id' => ['required', 'integer'],
             'book_id' => ['required', 'integer'],
-            'user_id' => ['required', 'integer'],
+            'borrower_id' => ['required', 'integer'],
             'library_card_no' => ['required', 'integer'],
             'due_date' => ['required', 'date', 'after_or_equal:today'],
         ]);
@@ -436,7 +436,7 @@ class LibraryCirculationController extends Controller
             })
             ->orderByRaw("CASE WHEN status = 'ready' THEN 0 ELSE 1 END")->orderBy('created_at')->orderBy('id')->first();
         if ($firstReservation && (int) $firstReservation->user_id !== $borrowerId) {
-            throw ValidationException::withMessages(['user_id' => 'This copy is reserved for the next borrower in the queue.']);
+            throw ValidationException::withMessages(['borrower_id' => 'This copy is reserved for the next borrower in the queue.']);
         }
         if ($firstReservation) {
             DB::table('tagore_library_reservations')->where('id', $firstReservation->id)->update([

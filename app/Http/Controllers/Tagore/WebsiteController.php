@@ -219,7 +219,7 @@ class WebsiteController extends Controller
             abort_unless(json_last_error() === JSON_ERROR_NONE && is_array($decoded), 422, 'Sections must be valid JSON.');
             abort_if(count($decoded) > 30, 422, 'A page can contain at most 30 sections.');
             foreach ($decoded as $block) {
-                abort_unless(is_array($block) && in_array($block['type'] ?? null, ['hero', 'text', 'stats', 'cta', 'faq', 'image', 'gallery', 'testimonial', 'contact', 'feature'], true), 422, 'Unsupported page section type.');
+                abort_unless(is_array($block) && in_array($block['type'] ?? null, ['hero', 'text', 'stats', 'cta', 'faq', 'image', 'gallery', 'testimonial', 'contact', 'feature', 'enquiry'], true), 422, 'Unsupported page section type.');
                 $clean = ['type' => $block['type']];
                 foreach (['heading', 'body', 'label', 'value', 'button_label', 'button_url', 'question', 'answer', 'image_url', 'image_alt', 'caption', 'quote', 'author', 'role', 'email', 'phone', 'address', 'images_json'] as $field) {
                     if (!isset($block[$field])) continue;
@@ -351,6 +351,76 @@ class WebsiteController extends Controller
         return view('tagore.website.public', ['page' => $page, 'site' => $site, 'preview' => false]);
     }
 
+    public function submitEnquiry(Request $request, string $siteKey)
+    {
+        $site = DB::table('tagore_website_sites')->where('site_key', $siteKey)->where('status', 'published')->first();
+        abort_unless($site, 404);
+        $institution = DB::table('tagore_institutions')->where('id', $site->institution_id)
+            ->where('status', 'active')->whereNull('deleted_at')->first();
+        abort_unless($institution, 404);
+        $data = $request->validate([
+            'student_name' => ['required', 'string', 'min:2', 'max:150'],
+            'parent_name' => ['nullable', 'string', 'max:150'],
+            'mobile' => ['required', 'string', 'min:7', 'max:30', 'regex:/^[0-9+() .-]+$/'],
+            'email' => ['nullable', 'email', 'max:190'],
+            'class_name' => ['nullable', 'string', 'max:80'],
+            'message' => ['nullable', 'string', 'max:2000'],
+            'contact_permission' => ['required', 'accepted'],
+            'marketing_consent' => ['nullable', 'boolean'],
+            'campaign' => ['nullable', 'string', 'max:100'],
+            'utm_source' => ['nullable', 'string', 'max:100'],
+            'utm_medium' => ['nullable', 'string', 'max:100'],
+            'utm_content' => ['nullable', 'string', 'max:150'],
+            'utm_term' => ['nullable', 'string', 'max:150'],
+            'website' => ['nullable', 'string', 'max:255'],
+        ]);
+        abort_if(trim((string) ($data['website'] ?? '')) !== '', 422, 'Unable to process this enquiry.');
+        $normalisePhone = static function ($value): string {
+            $digits = preg_replace('/\D+/', '', (string) $value);
+            return strlen($digits) > 10 ? substr($digits, -10) : $digits;
+        };
+        $mobileKey = $normalisePhone($data['mobile']);
+        $emailKey = mb_strtolower(trim((string) ($data['email'] ?? '')));
+        $possibleDuplicates = DB::table('tagore_admission_leads')->where('institution_id', $institution->id)
+            ->whereNotIn('status', ['lost'])->whereRaw('lower(trim(student_name)) = ?', [mb_strtolower(trim($data['student_name']))])
+            ->whereNull('deleted_at')->get(['id', 'lead_no', 'mobile', 'email']);
+        $duplicate = $possibleDuplicates->first(function ($lead) use ($normalisePhone, $mobileKey, $emailKey) {
+            return ($mobileKey !== '' && $normalisePhone($lead->mobile) === $mobileKey)
+                || ($emailKey !== '' && mb_strtolower(trim((string) $lead->email)) === $emailKey);
+        });
+        if ($duplicate) {
+            return back()->with('website_enquiry_success', 'Thank you. Your enquiry has already been received and is being followed up by our admissions team.');
+        }
+        DB::transaction(function () use ($data, $institution) {
+            $leadId = DB::table('tagore_admission_leads')->insertGetId([
+                'institution_id' => $institution->id, 'academic_year_id' => null,
+                'lead_no' => 'WEB-PENDING-' . bin2hex(random_bytes(8)),
+                'student_name' => trim($data['student_name']),
+                'parent_name' => isset($data['parent_name']) ? trim($data['parent_name']) : null,
+                'mobile' => trim($data['mobile']),
+                'email' => isset($data['email']) ? mb_strtolower(trim($data['email'])) : null,
+                'class_name' => $data['class_name'] ?? null,
+                'source' => 'website', 'campaign' => $data['campaign'] ?? ($data['utm_source'] ?? null),
+                'status' => 'new', 'next_follow_up_at' => now()->addHours(4),
+                'notes' => trim((string) ($data['message'] ?? '')) ?: null,
+                'marketing_consent' => (bool) ($data['marketing_consent'] ?? false),
+                'consented_at' => !empty($data['marketing_consent']) ? now() : null,
+                'privacy_notice_version' => '2026-12-11',
+                'utm_source' => $data['utm_source'] ?? null, 'utm_medium' => $data['utm_medium'] ?? null,
+                'utm_content' => $data['utm_content'] ?? null, 'utm_term' => $data['utm_term'] ?? null,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            DB::table('tagore_admission_leads')->where('id', $leadId)->update([
+                'lead_no' => sprintf('WEB-%s-%06d', $institution->id, $leadId),
+            ]);
+            DB::table('tagore_admission_activities')->insert([
+                'lead_id' => $leadId, 'user_id' => null, 'type' => 'created',
+                'outcome' => 'website_enquiry', 'notes' => 'Public website enquiry received.',
+                'completed_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }, 3);
+        return back()->with('website_enquiry_success', 'Thank you. Your enquiry has been sent to our admissions team. We will contact you shortly.');
+    }
     private function context(Request $request, array $allowed): array
     {
         $today = today();

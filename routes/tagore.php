@@ -459,4 +459,5 @@ Route::post('/communication/wallet', [CommunicationController::class, 'saveWalle
 
 Route::get('/website/preview/{pageId}', [\App\Http\Controllers\Tagore\WebsiteController::class, 'preview'])->whereNumber('pageId')->middleware(['signed', 'throttle:60,1'])->name('tagore.website.preview');
 Route::get('/website/{siteKey}/sitemap.xml', [\App\Http\Controllers\Tagore\WebsiteController::class, 'sitemap'])->where('siteKey', '[a-z0-9-]+')->name('tagore.website.sitemap');
+Route::post('/website/{siteKey}/enquiry', [\App\Http\Controllers\Tagore\WebsiteController::class, 'submitEnquiry'])->where('siteKey', '[a-z0-9-]+')->middleware('throttle:10,1')->name('tagore.website.enquiry');
 Route::get('/website/{siteKey}/{slug?}', [\App\Http\Controllers\Tagore\WebsiteController::class, 'publicPage'])->where(['siteKey' => '[a-z0-9-]+', 'slug' => '[a-z0-9-]+'])->name('tagore.website.public');
