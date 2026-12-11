@@ -11,6 +11,17 @@ return new class extends Migration {
         Schema::table('books_lending', function (Blueprint $table) {
             $table->unsignedTinyInteger('renewal_count')->default(0)->after('due_date');
         });
+        Schema::table('tagore_library_fines', function (Blueprint $table) {
+            $table->unsignedInteger('overdue_days')->default(0)->after('amount');
+            $table->decimal('daily_rate', 8, 2)->default(5)->after('overdue_days');
+            $table->decimal('waived_amount', 10, 2)->default(0)->after('paid_amount');
+            $table->unsignedBigInteger('assessed_by')->nullable()->after('assessed_on');
+            $table->timestamp('assessed_at')->nullable()->after('assessed_by');
+            $table->string('waiver_reason', 500)->nullable();
+            $table->unsignedBigInteger('waiver_requested_by')->nullable();
+            $table->unsignedBigInteger('waiver_approved_by')->nullable();
+            $table->timestamp('waiver_approved_at')->nullable();
+        });
         Schema::create('tagore_library_fine_policies', function (Blueprint $table) {
             $table->id();
             $table->foreignId('institution_id')->unique()->constrained('tagore_institutions')->cascadeOnDelete();
@@ -21,28 +32,6 @@ return new class extends Migration {
             $table->boolean('active')->default(true);
             $table->unsignedBigInteger('updated_by')->nullable();
             $table->timestamps();
-        });
-        Schema::create('tagore_library_fines', function (Blueprint $table) {
-            $table->id();
-            $table->foreignId('institution_id')->constrained('tagore_institutions')->restrictOnDelete();
-            $table->unsignedInteger('lending_id')->unique();
-            $table->foreign('lending_id')->references('id')->on('books_lending')->restrictOnDelete();
-            $table->unsignedInteger('borrower_id')->nullable();
-            $table->foreign('borrower_id')->references('id')->on('users')->nullOnDelete();
-            $table->unsignedInteger('overdue_days');
-            $table->decimal('daily_rate', 8, 2);
-            $table->decimal('assessed_amount', 10, 2);
-            $table->decimal('paid_amount', 10, 2)->default(0);
-            $table->decimal('waived_amount', 10, 2)->default(0);
-            $table->string('status', 24)->default('open');
-            $table->unsignedBigInteger('assessed_by')->nullable();
-            $table->timestamp('assessed_at');
-            $table->string('waiver_reason', 500)->nullable();
-            $table->unsignedBigInteger('waiver_requested_by')->nullable();
-            $table->unsignedBigInteger('waiver_approved_by')->nullable();
-            $table->timestamp('waiver_approved_at')->nullable();
-            $table->timestamps();
-            $table->index(['institution_id', 'status', 'assessed_at'], 'tag_library_fines_scope_idx');
         });
         Schema::create('tagore_library_fine_payments', function (Blueprint $table) {
             $table->id();
@@ -69,8 +58,11 @@ return new class extends Migration {
     public function down(): void
     {
         Schema::dropIfExists('tagore_library_fine_payments');
-        Schema::dropIfExists('tagore_library_fines');
         Schema::dropIfExists('tagore_library_fine_policies');
+        Schema::table('tagore_library_fines', function (Blueprint $table) {
+            $table->dropColumn(['overdue_days', 'daily_rate', 'waived_amount', 'assessed_by', 'assessed_at',
+                'waiver_reason', 'waiver_requested_by', 'waiver_approved_by', 'waiver_approved_at']);
+        });
         Schema::table('books_lending', function (Blueprint $table) {
             $table->dropColumn('renewal_count');
         });

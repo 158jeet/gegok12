@@ -57,8 +57,8 @@ class TagoreLibraryFineAndRenewalTest extends TestCase
         $this->actingAs($owner)->patch(route('tagore.library.return', $loan->id))
             ->assertRedirect()->assertSessionHas('success');
         $fine = DB::table('tagore_library_fines')->where('lending_id', $loan->id)->firstOrFail();
-        $this->assertSame('5.00', number_format((float) $fine->assessed_amount, 2, '.', ''));
-        $this->assertSame('open', $fine->status);
+        $this->assertSame('5.00', number_format((float) $fine->amount, 2, '.', ''));
+        $this->assertSame('unpaid', $fine->status);
         $this->actingAs($owner)->post(route('tagore.library.fines.pay', $fine->id), [
             'amount' => 2.50, 'payment_method' => 'cash', 'reference' => 'LIB-FINE-TEST-1',
         ])->assertRedirect()->assertSessionHas('success');

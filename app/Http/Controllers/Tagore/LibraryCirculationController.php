@@ -63,13 +63,13 @@ class LibraryCirculationController extends Controller
             ->get(['r.*', 'b.title as book_title', 'b.barcode', 'u.name as borrower_name']);
 
         $fines = DB::table('tagore_library_fines as f')
-            ->join('users as u', 'u.id', '=', 'f.borrower_id')
+            ->join('users as u', 'u.id', '=', 'f.user_id')
             ->join('books_lending as l', 'l.id', '=', 'f.lending_id')
             ->join('books as b', 'b.id', '=', 'l.book_id')
             ->whereIn('f.institution_id', $institutionIds)
-            ->when(!$roles->intersect(self::STAFF)->isNotEmpty(), fn ($q) => $q->whereIn('f.borrower_id', $borrowerIds))
+            ->when(!$roles->intersect(self::STAFF)->isNotEmpty(), fn ($q) => $q->whereIn('f.user_id', $borrowerIds))
             ->orderByDesc('f.assessed_at')->limit(300)
-            ->get(['f.*', 'u.name as borrower_name', 'b.title as book_title']);
+            ->get(['f.*', 'f.user_id as borrower_id', 'f.amount as assessed_amount', 'f.assessed_on as assessed_at', 'u.name as borrower_name', 'b.title as book_title']);
         $finePolicies = DB::table('tagore_library_fine_policies')->whereIn('institution_id', $institutionIds)->get()->keyBy('institution_id');
 
         return view('tagore.library.index', compact('roles', 'institutions', 'books', 'borrowers', 'loans', 'reservations', 'fines', 'finePolicies', 'search'));
@@ -96,7 +96,7 @@ class LibraryCirculationController extends Controller
         $data = $request->validate([
             'institution_id' => ['required', 'integer'],
             'book_id' => ['required', 'integer'],
-            'borrower_id' => ['required', 'integer'],
+            'user_id' => ['required', 'integer'],
             'reserved_until' => ['nullable', 'date', 'after_or_equal:today'],
         ]);
         abort_unless(in_array((int) $data['institution_id'], $ids, true), 403);
@@ -140,7 +140,7 @@ class LibraryCirculationController extends Controller
         $data = $request->validate([
             'institution_id' => ['required', 'integer'],
             'book_id' => ['required', 'integer'],
-            'borrower_id' => ['required', 'integer'],
+            'user_id' => ['required', 'integer'],
             'library_card_no' => ['required', 'integer'],
             'due_date' => ['required', 'date', 'after_or_equal:today'],
         ]);
@@ -232,9 +232,9 @@ class LibraryCirculationController extends Controller
                     if ($fineAmount > 0) {
                         $fineId = DB::table('tagore_library_fines')->insertGetId([
                             'institution_id' => $loan->institution_id, 'lending_id' => $lendingId,
-                            'borrower_id' => $loan->user_id, 'overdue_days' => $overdueDays,
-                            'daily_rate' => $policy->daily_rate, 'assessed_amount' => $fineAmount,
-                            'status' => 'open', 'assessed_by' => $userId, 'assessed_at' => now(),
+                            'user_id' => $loan->user_id, 'overdue_days' => $overdueDays,
+                            'daily_rate' => $policy->daily_rate, 'amount' => $fineAmount,
+                            'status' => 'unpaid', 'assessed_by' => $userId, 'assessed_on' => today()->toDateString(), 'assessed_at' => now(),
                             'created_at' => now(), 'updated_at' => now(),
                         ]);
                         $this->event((int) $loan->institution_id, (int) $loan->book_id, (int) $loan->user_id, $userId,
@@ -328,7 +328,7 @@ class LibraryCirculationController extends Controller
                 ->where('book_id', $loan->scoped_book_id)->whereIn('status', ['queued', 'ready'])
                 ->where('user_id', '<>', $loan->user_id)->exists(), 409, 'Another borrower is waiting for this book; renewal is blocked.');
             abort_if(DB::table('tagore_library_fines')->where('lending_id', $lendingId)
-                ->whereIn('status', ['open', 'partially_paid', 'waiver_pending'])->exists(), 409, 'Resolve the overdue fine before renewing.');
+                ->whereIn('status', ['unpaid', 'partially_paid', 'waiver_pending'])->exists(), 409, 'Resolve the overdue fine before renewing.');
             DB::table('books_lending')->where('id', $lendingId)->update([
                 'due_date' => $data['due_date'], 'renewal_count' => DB::raw('renewal_count + 1'), 'updated_at' => now(),
             ]);
@@ -350,8 +350,8 @@ class LibraryCirculationController extends Controller
         DB::transaction(function () use ($request, $fineId, $ids, $data) {
             $fine = DB::table('tagore_library_fines')->where('id', $fineId)->whereIn('institution_id', $ids)->lockForUpdate()->first();
             abort_unless($fine, 404);
-            abort_unless(in_array($fine->status, ['open', 'partially_paid'], true), 409, 'This fine is not payable.');
-            $balance = round((float) $fine->assessed_amount - (float) $fine->paid_amount - (float) $fine->waived_amount, 2);
+            abort_unless(in_array($fine->status, ['unpaid', 'partially_paid'], true), 409, 'This fine is not payable.');
+            $balance = round((float) $fine->amount - (float) $fine->paid_amount - (float) $fine->waived_amount, 2);
             $amount = round((float) $data['amount'], 2);
             abort_if($amount > $balance, 422, 'Payment exceeds the outstanding fine balance.');
             DB::table('tagore_library_fine_payments')->insert([
@@ -362,7 +362,8 @@ class LibraryCirculationController extends Controller
             $paid = round((float) $fine->paid_amount + $amount, 2);
             DB::table('tagore_library_fines')->where('id', $fineId)->update([
                 'paid_amount' => $paid,
-                'status' => $paid + (float) $fine->waived_amount >= (float) $fine->assessed_amount ? 'paid' : 'partially_paid',
+                'status' => $paid + (float) $fine->waived_amount >= (float) $fine->amount ? 'paid' : 'partially_paid',
+                'paid_at' => $paid + (float) $fine->waived_amount >= (float) $fine->amount ? now() : null,
                 'updated_at' => now(),
             ]);
         }, 3);
@@ -376,7 +377,7 @@ class LibraryCirculationController extends Controller
         $data = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:500']]);
         $fine = DB::table('tagore_library_fines')->where('id', $fineId)->whereIn('institution_id', $ids)->first();
         abort_unless($fine, 404);
-        abort_unless(in_array($fine->status, ['open', 'partially_paid'], true), 409);
+        abort_unless(in_array($fine->status, ['unpaid', 'partially_paid'], true), 409);
         DB::table('tagore_library_fines')->where('id', $fineId)->update([
             'status' => 'waiver_pending', 'waiver_reason' => trim($data['reason']),
             'waiver_requested_by' => $request->user()->id, 'updated_at' => now(),
@@ -394,10 +395,10 @@ class LibraryCirculationController extends Controller
                 ->where('status', 'waiver_pending')->lockForUpdate()->first();
             abort_unless($fine, 404);
             abort_if((int) $fine->waiver_requested_by === (int) $request->user()->id, 403, 'The waiver requester cannot approve their own request.');
-            $changes = ['status' => $data['decision'] === 'approve' ? 'waived' : ((float) $fine->paid_amount > 0 ? 'partially_paid' : 'open'),
+            $changes = ['status' => $data['decision'] === 'approve' ? 'waived' : ((float) $fine->paid_amount > 0 ? 'partially_paid' : 'unpaid'),
                 'updated_at' => now()];
             if ($data['decision'] === 'approve') {
-                $changes['waived_amount'] = round((float) $fine->assessed_amount - (float) $fine->paid_amount, 2);
+                $changes['waived_amount'] = round((float) $fine->amount - (float) $fine->paid_amount, 2);
                 $changes['waiver_approved_by'] = $request->user()->id;
                 $changes['waiver_approved_at'] = now();
             }
@@ -435,7 +436,7 @@ class LibraryCirculationController extends Controller
             })
             ->orderByRaw("CASE WHEN status = 'ready' THEN 0 ELSE 1 END")->orderBy('created_at')->orderBy('id')->first();
         if ($firstReservation && (int) $firstReservation->user_id !== $borrowerId) {
-            throw ValidationException::withMessages(['borrower_id' => 'This copy is reserved for the next borrower in the queue.']);
+            throw ValidationException::withMessages(['user_id' => 'This copy is reserved for the next borrower in the queue.']);
         }
         if ($firstReservation) {
             DB::table('tagore_library_reservations')->where('id', $firstReservation->id)->update([
@@ -475,7 +476,7 @@ class LibraryCirculationController extends Controller
     private function event(int $institutionId, int $bookId, ?int $borrowerId, ?int $actorId, string $type, array $metadata = []): void
     {
         DB::table('tagore_library_circulation_events')->insert([
-            'institution_id' => $institutionId, 'book_id' => $bookId, 'borrower_id' => $borrowerId,
+            'institution_id' => $institutionId, 'book_id' => $bookId, 'user_id' => $borrowerId,
             'actor_user_id' => $actorId, 'lending_id' => $metadata['lending_id'] ?? null,
             'reservation_id' => $metadata['reservation_id'] ?? null,
             'event_type' => $type, 'metadata_json' => json_encode($metadata, JSON_THROW_ON_ERROR),
