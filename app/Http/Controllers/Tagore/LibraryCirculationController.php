@@ -476,7 +476,7 @@ class LibraryCirculationController extends Controller
     private function event(int $institutionId, int $bookId, ?int $borrowerId, ?int $actorId, string $type, array $metadata = []): void
     {
         DB::table('tagore_library_circulation_events')->insert([
-            'institution_id' => $institutionId, 'book_id' => $bookId, 'user_id' => $borrowerId,
+            'institution_id' => $institutionId, 'book_id' => $bookId, 'borrower_id' => $borrowerId,
             'actor_user_id' => $actorId, 'lending_id' => $metadata['lending_id'] ?? null,
             'reservation_id' => $metadata['reservation_id'] ?? null,
             'event_type' => $type, 'metadata_json' => json_encode($metadata, JSON_THROW_ON_ERROR),
