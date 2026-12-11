@@ -218,6 +218,8 @@ jobs:
     runs-on: ubuntu-latest
     env:
       COMPOSE_PROJECT_NAME: tagore-ci-${{ github.run_id }}
+      TAGORE_HTTP_PORT: 18080
+      TAGORE_HTTPS_PORT: 18443
     steps:
       - name: Checkout
         uses: actions/checkout@v4
