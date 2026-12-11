@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -106,4 +107,24 @@ class TagoreLibraryFineAndRenewalTest extends TestCase
             ->assertRedirect()->assertSessionHas('success');
         $this->assertDatabaseHas('tagore_library_fines', ['id' => $fine->id, 'status' => 'waived', 'waived_amount' => '5.00']);
     }
-}
+
+    public function test_daily_overdue_notices_reach_borrower_and_linked_parent_once_per_day(): void
+    {
+        [$owner, $institution, $student, $bookId, $loan] = $this->issuedLoan();
+        DB::table('books_lending')->where('id', $loan->id)->update(['due_date' => today()->subDay()->toDateString()]);
+        $parent = User::factory()->create(['school_id' => $institution->school_id, 'usergroup_id' => 5, 'name' => 'Library reminder parent']);
+        DB::table('tagore_parent_students')->insert([
+            'parent_user_id' => $parent->id, 'student_id' => $student->id, 'status' => 'active',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        Artisan::call('tagore:library:overdue-notices');
+        $this->assertSame(2, DB::table('tagore_library_overdue_notices')->where('lending_id', $loan->id)->count());
+        $this->assertSame(1, DB::table('notifications')->where('notifiable_id', $student->id)->where('type', \App\Notifications\NewMessageNotification::class)->count());
+        $this->assertSame(1, DB::table('notifications')->where('notifiable_id', $parent->id)->where('type', \App\Notifications\NewMessageNotification::class)->count());
+
+        Artisan::call('tagore:library:overdue-notices');
+        $this->assertSame(2, DB::table('tagore_library_overdue_notices')->where('lending_id', $loan->id)->count());
+        $this->assertSame(1, DB::table('notifications')->where('notifiable_id', $student->id)->where('type', \App\Notifications\NewMessageNotification::class)->count());
+        $this->assertSame(1, DB::table('notifications')->where('notifiable_id', $parent->id)->where('type', \App\Notifications\NewMessageNotification::class)->count());
+    }}
