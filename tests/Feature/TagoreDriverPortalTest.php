@@ -139,4 +139,58 @@ class TagoreDriverPortalTest extends TestCase
         $this->actingAs($teacher)->get(route('tagore.driver.index'))->assertForbidden();
         $this->actingAs($teacher)->get(route('tagore.driver.trips.show', $tripId))->assertForbidden();
     }
+
+    public function test_transport_driver_registration_rejects_user_from_another_institution(): void
+    {
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
+        $institution = DB::table('tagore_institutions')->where('school_id', $owner->school_id)
+            ->where('status', 'active')->whereNull('deleted_at')->firstOrFail();
+        $foreignInstitution = DB::table('tagore_institutions')->where('status', 'active')
+            ->whereNull('deleted_at')->where('school_id', '!=', $institution->school_id)->first();
+
+        if (!$foreignInstitution) {
+            $this->markTestSkipped('A second active institution is required for the driver isolation assertion.');
+        }
+
+        $foreignDriver = User::factory()->create([
+            'school_id' => $foreignInstitution->school_id,
+            'usergroup_id' => 5,
+            'status' => 'active',
+            'name' => 'QA Foreign Transport Driver',
+            'email' => 'foreign-driver-'.Str::lower(Str::random(8)).'@tagore-demo.local',
+        ]);
+
+        $this->actingAs($owner)->post(route('tagore.transport.driver'), [
+            'institution_id' => $institution->id,
+            'user_id' => $foreignDriver->id,
+            'license_no' => 'QA-FOREIGN-'.Str::upper(Str::random(5)),
+            'license_expiry' => now()->addYear()->toDateString(),
+        ])->assertStatus(422);
+
+        $this->assertDatabaseMissing('tagore_transport_drivers', [
+            'institution_id' => $institution->id,
+            'user_id' => $foreignDriver->id,
+        ]);
+    }
+
+    public function test_expired_transport_role_cannot_open_transport_workspace(): void
+    {
+        $teacher = User::query()->where('email', 'teacher@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
+        $institution = DB::table('tagore_institutions')->where('school_id', $teacher->school_id)
+            ->where('status', 'active')->whereNull('deleted_at')->firstOrFail();
+        $transportRole = DB::table('tagore_roles')->where('code', 'TRANSPORT')->where('status', 'active')->firstOrFail();
+
+        DB::table('tagore_user_roles')->insert([
+            'user_id' => $teacher->id,
+            'role_id' => $transportRole->id,
+            'institution_id' => $institution->id,
+            'status' => 'active',
+            'start_date' => today()->subMonth()->toDateString(),
+            'end_date' => today()->subDay()->toDateString(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($teacher)->get(route('tagore.transport.index'))->assertForbidden();
+    }
 }

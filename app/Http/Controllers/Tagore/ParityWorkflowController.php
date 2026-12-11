@@ -366,7 +366,23 @@ class ParityWorkflowController extends Controller
     public function exportTally(Request $request)
     {
         [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','ACCOUNTS']);
-        $d=$request->validate(['institution_id'=>'required|integer','from'=>'required|date','to'=>'required|date|after_or_equal:from']);
+        // A bare GET (for example, a navigation health check) should still return a
+        // useful, bounded export instead of failing validation. Explicit filters win.
+        $defaults = [
+            'institution_id' => $ids[0] ?? null,
+            'from' => now()->startOfYear()->toDateString(),
+            'to' => today()->toDateString(),
+        ];
+        $d=$request->validate([
+            'institution_id'=>'sometimes|nullable|integer',
+            'from'=>'sometimes|nullable|date',
+            'to'=>'sometimes|nullable|date',
+        ]);
+        $d = array_merge($defaults, array_filter($d, static fn ($value) => $value !== null && $value !== ''));
+        abort_unless($d['institution_id'] !== null, 403, 'No active institution is available for export.');
+        $d['from'] = Carbon::parse($d['from'])->toDateString();
+        $d['to'] = Carbon::parse($d['to'])->toDateString();
+        abort_if($d['from'] > $d['to'], 422, 'Export start date must be on or before its end date.');
         $institutionId=(int)$d['institution_id']; abort_unless(in_array($institutionId,$ids,true),403);
         $query=DB::table('tagore_finance_journal_lines as l')
             ->join('tagore_finance_journals as j','j.id','=','l.journal_id')

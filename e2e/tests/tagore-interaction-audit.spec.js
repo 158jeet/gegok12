@@ -93,10 +93,43 @@ test.describe('Full page-by-page interaction inventory (disposable CI data)', ()
       ])].filter(path => path.startsWith('/tagore/') && !/[{}]/.test(path));
 
       for (const path of paths) {
-        // Attachment endpoints are not HTML pages and Chromium navigation to a
-        // streamed download is expected to fail. Their response/content is asserted
-        // in dedicated workflow tests (Olympiad template and cashier CSV export).
-        if (['/tagore/olympiad/question-template', '/tagore/cashier/export'].includes(path)) continue;
+        // Attachment endpoints are not HTML pages: validate their HTTP contract
+        // through the request context rather than navigating the browser document.
+        const downloadContracts = {
+          '/tagore/olympiad/question-template': {
+            contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            allowedRoles: ['owner', 'principal', 'coordinator', 'teacher'],
+          },
+          '/tagore/cashier/export': { contentType: 'text/csv', allowedRoles: ['owner', 'principal', 'accounts', 'cashier'] },
+          '/tagore/parity-workflows/finance/tally-export': {
+            contentType: 'text/csv',
+            allowedRoles: ['owner', 'accounts'],
+          },
+        };
+        if (Object.prototype.hasOwnProperty.call(downloadContracts, path)) {
+          const contract = downloadContracts[path];
+          let downloadError = null;
+          const downloadResponse = await page.request.get(path, { timeout: 20000 })
+            .catch(error => { downloadError = error.message; return null; });
+          if (!downloadResponse) {
+            findings.push({ role, path, type: 'download-request-failed', error: downloadError });
+            continue;
+          }
+          // The route manifest is shared across roles. A 403 is the correct result
+          // for a role that is intentionally not authorized to export finance data.
+          if (contract.allowedRoles && !contract.allowedRoles.includes(role)) {
+            if (downloadResponse.status() !== 403) {
+              findings.push({ role, path, type: 'download-authorization-invalid', status: downloadResponse.status() });
+            }
+            continue;
+          }
+          const contentType = downloadResponse.headers()['content-type'] || '';
+          const disposition = downloadResponse.headers()['content-disposition'] || '';
+          if (downloadResponse.status() >= 400 || !contentType.includes(contract.contentType) || !disposition.includes('attachment')) {
+            findings.push({ role, path, type: 'download-contract-invalid', status: downloadResponse.status(), contentType, disposition });
+          }
+          continue;
+        }
         if (visited.has(path)) continue;
         visited.add(path);
 
