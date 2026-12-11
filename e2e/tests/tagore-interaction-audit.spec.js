@@ -98,6 +98,7 @@ test.describe('Full page-by-page interaction inventory (disposable CI data)', ()
         const downloadContracts = {
           '/tagore/olympiad/question-template': {
             contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            allowedRoles: ['owner', 'principal', 'coordinator', 'teacher'],
           },
           '/tagore/cashier/export': { contentType: 'text/csv', allowedRoles: ['owner', 'principal', 'accounts', 'cashier'] },
           '/tagore/parity-workflows/finance/tally-export': {
