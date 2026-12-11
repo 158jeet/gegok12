@@ -368,8 +368,8 @@ class TagoreHostelOperationsTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        \\Illuminate\\Support\\Facades\\Artisan::call('tagore:hostel-fees:generate');
-        \\Illuminate\\Support\\Facades\\Artisan::call('tagore:hostel-fees:generate');
+        \Illuminate\Support\Facades\Artisan::call('tagore:hostel-fees:generate');
+        \Illuminate\Support\Facades\Artisan::call('tagore:hostel-fees:generate');
 
         $this->assertSame(1, DB::table('tagore_hostel_fee_cycles')
             ->where('allocation_id', $allocationId)->whereDate('billing_period', today()->startOfMonth())->count());
