@@ -35,6 +35,7 @@ class Kernel extends ConsoleKernel
             \App\Console\Commands\GenerateTagoreRecurringTasks::class,
             \App\Console\Commands\KoboSyncCommand::class,
             \App\Console\Commands\ArchiveClosedTagoreFeeYears::class,
+            \App\Console\Commands\GenerateTagoreHostelFees::class,
             \App\Console\Commands\SendTagoreCampaigns::class,
             \App\Console\Commands\RunTagoreAutomations::class,
             \App\Console\Commands\GenerateTagoreOperationalAudits::class,
@@ -94,6 +95,7 @@ class Kernel extends ConsoleKernel
                  ->withoutOverlapping();
 
         $schedule->command('tagore:archive-closed-fees')->dailyAt('02:15')->withoutOverlapping();
+        $schedule->command('tagore:hostel-fees:generate')->dailyAt('01:20')->withoutOverlapping();
         $schedule->command('tagore:send-campaigns')->everyMinute()->withoutOverlapping();
         $schedule->command('tagore:communication:reconcile-costs')->hourlyAt(15)->withoutOverlapping();
         $schedule->command('tagore:login-events:prune --days=180 --failed-days=90')->dailyAt('02:45')->withoutOverlapping();
