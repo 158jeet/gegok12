@@ -67,6 +67,11 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::post('/library/reservations/{reservationId}/fulfill', [LibraryCirculationController::class, 'fulfillReservation'])->whereNumber('reservationId')->name('tagore.library.reservations.fulfill');
     Route::patch('/library/loans/{lendingId}/return', [LibraryCirculationController::class, 'returnBook'])->whereNumber('lendingId')->name('tagore.library.return');
     Route::delete('/library/reservations/{reservationId}', [LibraryCirculationController::class, 'cancelReservation'])->whereNumber('reservationId')->name('tagore.library.reservations.cancel');
+    Route::post('/library/fine-policy', [LibraryCirculationController::class, 'updateFinePolicy'])->name('tagore.library.fine-policy');
+    Route::patch('/library/loans/{lendingId}/renew', [LibraryCirculationController::class, 'renew'])->whereNumber('lendingId')->name('tagore.library.renew');
+    Route::post('/library/fines/{fineId}/payments', [LibraryCirculationController::class, 'settleFine'])->whereNumber('fineId')->name('tagore.library.fines.pay');
+    Route::post('/library/fines/{fineId}/waiver', [LibraryCirculationController::class, 'requestFineWaiver'])->whereNumber('fineId')->name('tagore.library.fines.waiver');
+    Route::patch('/library/fines/{fineId}/waiver-decision', [LibraryCirculationController::class, 'decideFineWaiver'])->whereNumber('fineId')->name('tagore.library.fines.waiver-decision');
     Route::get('/admin/student-promotion', [StudentLifecycleController::class, 'index'])->name('tagore.students.promotion.index');
     Route::post('/students/promote', [StudentLifecycleController::class, 'promote'])->name('tagore.students.promote');
     Route::get('/students/lifecycle', [StudentLifecycleActionController::class, 'index'])->name('tagore.students.lifecycle.index');

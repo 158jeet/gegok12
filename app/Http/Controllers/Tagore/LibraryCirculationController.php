@@ -62,7 +62,17 @@ class LibraryCirculationController extends Controller
             ->orderBy('r.created_at')->limit(200)
             ->get(['r.*', 'b.title as book_title', 'b.barcode', 'u.name as borrower_name']);
 
-        return view('tagore.library.index', compact('roles', 'institutions', 'books', 'borrowers', 'loans', 'reservations', 'search'));
+        $fines = DB::table('tagore_library_fines as f')
+            ->join('users as u', 'u.id', '=', 'f.borrower_id')
+            ->join('books_lending as l', 'l.id', '=', 'f.lending_id')
+            ->join('books as b', 'b.id', '=', 'l.book_id')
+            ->whereIn('f.institution_id', $institutionIds)
+            ->when(!$roles->intersect(self::STAFF)->isNotEmpty(), fn ($q) => $q->whereIn('f.borrower_id', $borrowerIds))
+            ->orderByDesc('f.assessed_at')->limit(300)
+            ->get(['f.*', 'u.name as borrower_name', 'b.title as book_title']);
+        $finePolicies = DB::table('tagore_library_fine_policies')->whereIn('institution_id', $institutionIds)->get()->keyBy('institution_id');
+
+        return view('tagore.library.index', compact('roles', 'institutions', 'books', 'borrowers', 'loans', 'reservations', 'fines', 'finePolicies', 'search'));
     }
 
     public function updateBarcode(Request $request, int $bookId)
@@ -199,7 +209,7 @@ class LibraryCirculationController extends Controller
                 ->join('tagore_institutions as i', 'i.school_id', '=', 's.id')
                 ->where('l.id', $lendingId)->whereIn('i.id', $ids)->where('i.status', 'active')
                 ->whereNull('l.deleted_at')->lockForUpdate()
-                ->first(['l.id', 'l.user_id', 'l.status', 'l.book_code_no', 'b.id as book_id', 'i.id as institution_id']);
+                ->first(['l.id', 'l.user_id', 'l.status', 'l.book_code_no', 'l.due_date', 'b.id as book_id', 'i.id as institution_id']);
             abort_unless($loan, 404);
             abort_unless($loan->status === 'pending', 409, 'Only an active loan can be returned.');
 
@@ -209,6 +219,31 @@ class LibraryCirculationController extends Controller
             DB::table('books')->where('id', $loan->book_id)->increment('availability');
             $this->event((int) $loan->institution_id, (int) $loan->book_id, (int) $loan->user_id, $userId,
                 'returned', ['lending_id' => $lendingId]);
+
+            if ($loan->due_date && $loan->due_date < today()->toDateString()) {
+                DB::table('tagore_library_fine_policies')->insertOrIgnore([
+                    'institution_id' => $loan->institution_id, 'daily_rate' => 5, 'grace_days' => 0,
+                    'max_fine' => 500, 'max_renewals' => 2, 'active' => true, 'created_at' => now(), 'updated_at' => now(),
+                ]);
+                $policy = DB::table('tagore_library_fine_policies')->where('institution_id', $loan->institution_id)->where('active', true)->first();
+                if ($policy) {
+                    $overdueDays = max(0, today()->diffInDays(\Illuminate\Support\Carbon::parse($loan->due_date)) - (int) $policy->grace_days);
+                    $fineAmount = min((float) $policy->max_fine, round($overdueDays * (float) $policy->daily_rate, 2));
+                    if ($fineAmount > 0) {
+                        $fineId = DB::table('tagore_library_fines')->insertGetId([
+                            'institution_id' => $loan->institution_id, 'lending_id' => $lendingId,
+                            'borrower_id' => $loan->user_id, 'overdue_days' => $overdueDays,
+                            'daily_rate' => $policy->daily_rate, 'assessed_amount' => $fineAmount,
+                            'status' => 'open', 'assessed_by' => $userId, 'assessed_at' => now(),
+                            'created_at' => now(), 'updated_at' => now(),
+                        ]);
+                        $this->event((int) $loan->institution_id, (int) $loan->book_id, (int) $loan->user_id, $userId,
+                            'fine_assessed', ['lending_id' => $lendingId, 'fine_id' => $fineId, 'overdue_days' => $overdueDays, 'amount' => $fineAmount]);
+                        $this->notifyUser((int) $loan->user_id, 'Library overdue fine assessed',
+                            'A library fine of Rs '.number_format($fineAmount, 2).' has been assessed for the returned book.', '/tagore/library');
+                    }
+                }
+            }
 
             $next = DB::table('tagore_library_reservations')->where('institution_id', $loan->institution_id)
                 ->where('book_id', $loan->book_id)->where('status', 'queued')->orderBy('created_at')->orderBy('id')
@@ -248,6 +283,128 @@ class LibraryCirculationController extends Controller
         return back()->with('success', 'Reservation cancelled.');
     }
 
+    public function updateFinePolicy(Request $request)
+    {
+        [$roles, $ids] = $this->scope($request);
+        $this->authorizeStaff($roles);
+        abort_unless($roles->contains('OWNER') || $roles->contains('PRINCIPAL'), 403);
+        $data = $request->validate([
+            'institution_id' => ['required', 'integer'], 'daily_rate' => ['required', 'numeric', 'min:0', 'max:1000'],
+            'grace_days' => ['required', 'integer', 'min:0', 'max:30'], 'max_fine' => ['required', 'numeric', 'min:0', 'max:100000'],
+            'max_renewals' => ['required', 'integer', 'min:0', 'max:10'],
+        ]);
+        $institutionId = (int) $data['institution_id'];
+        abort_unless(in_array($institutionId, $ids, true), 403);
+        DB::table('tagore_library_fine_policies')->updateOrInsert(
+            ['institution_id' => $institutionId],
+            ['daily_rate' => $data['daily_rate'], 'grace_days' => $data['grace_days'], 'max_fine' => $data['max_fine'],
+             'max_renewals' => $data['max_renewals'], 'active' => true, 'updated_by' => $request->user()->id,
+             'updated_at' => now(), 'created_at' => now()]
+        );
+        return back()->with('success', 'Library fine and renewal policy saved.');
+    }
+
+    public function renew(Request $request, int $lendingId)
+    {
+        $data = $request->validate(['due_date' => ['required', 'date', 'after:today']]);
+        [$roles, $ids] = $this->scope($request);
+        $this->authorizeStaff($roles);
+        DB::transaction(function () use ($request, $lendingId, $ids, $data) {
+            $loan = DB::table('books_lending as l')->join('books as b', 'b.id', '=', 'l.book_id')
+                ->join('tagore_institutions as i', 'i.school_id', '=', 'b.school_id')
+                ->where('l.id', $lendingId)->whereIn('i.id', $ids)->where('i.status', 'active')
+                ->where('l.status', 'pending')->whereNull('l.deleted_at')->lockForUpdate()
+                ->first(['l.*', 'b.id as scoped_book_id', 'i.id as institution_id']);
+            abort_unless($loan, 404);
+            abort_unless($loan->due_date && $data['due_date'] > $loan->due_date, 422, 'A renewal must extend the current due date.');
+            DB::table('tagore_library_fine_policies')->insertOrIgnore([
+                'institution_id' => $loan->institution_id, 'daily_rate' => 5, 'grace_days' => 0,
+                'max_fine' => 500, 'max_renewals' => 2, 'active' => true, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $policy = DB::table('tagore_library_fine_policies')->where('institution_id', $loan->institution_id)->first();
+            abort_unless($policy && $policy->active, 422, 'Library renewal policy is not active.');
+            abort_if((int) $loan->renewal_count >= (int) $policy->max_renewals, 422, 'The maximum number of renewals has been reached.');
+            abort_if(DB::table('tagore_library_reservations')->where('institution_id', $loan->institution_id)
+                ->where('book_id', $loan->scoped_book_id)->whereIn('status', ['queued', 'ready'])
+                ->where('user_id', '<>', $loan->user_id)->exists(), 409, 'Another borrower is waiting for this book; renewal is blocked.');
+            abort_if(DB::table('tagore_library_fines')->where('lending_id', $lendingId)
+                ->whereIn('status', ['open', 'partially_paid', 'waiver_pending'])->exists(), 409, 'Resolve the overdue fine before renewing.');
+            DB::table('books_lending')->where('id', $lendingId)->update([
+                'due_date' => $data['due_date'], 'renewal_count' => DB::raw('renewal_count + 1'), 'updated_at' => now(),
+            ]);
+            $this->event((int) $loan->institution_id, (int) $loan->scoped_book_id, (int) $loan->user_id,
+                (int) $request->user()->id, 'renewed', ['lending_id' => $lendingId, 'old_due_date' => $loan->due_date, 'new_due_date' => $data['due_date']]);
+        }, 3);
+        return back()->with('success', 'Loan renewed and the new due date recorded.');
+    }
+
+    public function settleFine(Request $request, int $fineId)
+    {
+        [$roles, $ids] = $this->scope($request);
+        $this->authorizeStaff($roles);
+        $data = $request->validate([
+            'amount' => ['required', 'numeric', 'gt:0', 'decimal:0,2'],
+            'payment_method' => ['required', 'in:cash,upi,bank,card,cheque'],
+            'reference' => ['nullable', 'string', 'max:100'],
+        ]);
+        DB::transaction(function () use ($request, $fineId, $ids, $data) {
+            $fine = DB::table('tagore_library_fines')->where('id', $fineId)->whereIn('institution_id', $ids)->lockForUpdate()->first();
+            abort_unless($fine, 404);
+            abort_unless(in_array($fine->status, ['open', 'partially_paid'], true), 409, 'This fine is not payable.');
+            $balance = round((float) $fine->assessed_amount - (float) $fine->paid_amount - (float) $fine->waived_amount, 2);
+            $amount = round((float) $data['amount'], 2);
+            abort_if($amount > $balance, 422, 'Payment exceeds the outstanding fine balance.');
+            DB::table('tagore_library_fine_payments')->insert([
+                'fine_id' => $fineId, 'amount' => $amount, 'payment_method' => $data['payment_method'],
+                'reference' => $data['reference'] ?? null, 'received_by' => $request->user()->id,
+                'received_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $paid = round((float) $fine->paid_amount + $amount, 2);
+            DB::table('tagore_library_fines')->where('id', $fineId)->update([
+                'paid_amount' => $paid,
+                'status' => $paid + (float) $fine->waived_amount >= (float) $fine->assessed_amount ? 'paid' : 'partially_paid',
+                'updated_at' => now(),
+            ]);
+        }, 3);
+        return back()->with('success', 'Library fine payment receipted.');
+    }
+
+    public function requestFineWaiver(Request $request, int $fineId)
+    {
+        [$roles, $ids] = $this->scope($request);
+        $this->authorizeStaff($roles);
+        $data = $request->validate(['reason' => ['required', 'string', 'min:5', 'max:500']]);
+        $fine = DB::table('tagore_library_fines')->where('id', $fineId)->whereIn('institution_id', $ids)->first();
+        abort_unless($fine, 404);
+        abort_unless(in_array($fine->status, ['open', 'partially_paid'], true), 409);
+        DB::table('tagore_library_fines')->where('id', $fineId)->update([
+            'status' => 'waiver_pending', 'waiver_reason' => trim($data['reason']),
+            'waiver_requested_by' => $request->user()->id, 'updated_at' => now(),
+        ]);
+        return back()->with('success', 'Fine waiver submitted for independent approval.');
+    }
+
+    public function decideFineWaiver(Request $request, int $fineId)
+    {
+        [$roles, $ids] = $this->scope($request);
+        abort_unless($roles->contains('OWNER') || $roles->contains('PRINCIPAL'), 403);
+        $data = $request->validate(['decision' => ['required', 'in:approve,reject']]);
+        DB::transaction(function () use ($request, $fineId, $ids, $data) {
+            $fine = DB::table('tagore_library_fines')->where('id', $fineId)->whereIn('institution_id', $ids)
+                ->where('status', 'waiver_pending')->lockForUpdate()->first();
+            abort_unless($fine, 404);
+            abort_if((int) $fine->waiver_requested_by === (int) $request->user()->id, 403, 'The waiver requester cannot approve their own request.');
+            $changes = ['status' => $data['decision'] === 'approve' ? 'waived' : ((float) $fine->paid_amount > 0 ? 'partially_paid' : 'open'),
+                'updated_at' => now()];
+            if ($data['decision'] === 'approve') {
+                $changes['waived_amount'] = round((float) $fine->assessed_amount - (float) $fine->paid_amount, 2);
+                $changes['waiver_approved_by'] = $request->user()->id;
+                $changes['waiver_approved_at'] = now();
+            }
+            DB::table('tagore_library_fines')->where('id', $fineId)->update($changes);
+        }, 3);
+        return back()->with('success', 'Fine waiver decision recorded.');
+    }
     private function createLoan(object $institution, object $book, int $borrowerId, int $cardNo, int $actorId, string $dueDate, ?int $reservationId): int
     {
         abort_if((int) $book->availability < 1, 422, 'No physical copy is currently available.');
