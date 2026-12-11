@@ -336,4 +336,58 @@ class TagoreHostelOperationsTest extends TestCase
             'status' => 'active',
         ]);
     }
+
+    public function test_monthly_hostel_fee_is_created_once_per_allocation_and_billing_period(): void
+    {
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
+        $institution = DB::table('tagore_institutions')
+            ->where('school_id', $owner->school_id)->where('status', 'active')->first();
+        $student = User::factory()->create([
+            'school_id' => $institution->school_id,
+            'usergroup_id' => 6,
+            'name' => 'Hostel Fee Cycle Student',
+            'email' => 'hostel-fee-' . bin2hex(random_bytes(5)) . '@tagore-demo.local',
+        ]);
+        $roomId = DB::table('tagore_hostel_rooms')->insertGetId([
+            'institution_id' => $institution->id,
+            'hostel_name' => 'Fee Cycle QA',
+            'room_no' => 'F-01',
+            'beds' => 1,
+            'fee' => 2750,
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $allocationId = DB::table('tagore_hostel_allocations')->insertGetId([
+            'room_id' => $roomId,
+            'student_id' => $student->id,
+            'bed_no' => '1',
+            'check_in' => today()->startOfMonth()->toDateString(),
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        \Illuminate\Support\Facades\Artisan::call('tagore:hostel-fees:generate');
+        \Illuminate\Support\Facades\Artisan::call('tagore:hostel-fees:generate');
+
+        $this->assertSame(1, DB::table('tagore_hostel_fee_cycles')
+            ->where('allocation_id', $allocationId)->whereDate('billing_period', today()->startOfMonth())->count());
+        $cycle = DB::table('tagore_hostel_fee_cycles')->where('allocation_id', $allocationId)->first();
+        $this->assertNotNull($cycle);
+        $this->assertSame(2750.0, (float) $cycle->amount);
+        $this->assertDatabaseHas('tagore_fee_obligations', [
+            'id' => $cycle->fee_obligation_id,
+            'student_id' => $student->id,
+            'institution_id' => $institution->id,
+            'gross_amount' => 2750,
+            'outstanding_amount' => 2750,
+        ]);
+        $this->assertDatabaseHas('tagore_fee_obligation_items', [
+            'fee_obligation_id' => $cycle->fee_obligation_id,
+            'fee_head' => 'Hostel accommodation',
+            'gross_amount' => 2750,
+        ]);
+    }
+
 }

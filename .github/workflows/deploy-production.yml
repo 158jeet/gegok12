@@ -161,7 +161,7 @@ jobs:
 
             docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml run --rm --no-deps app php artisan optimize:clear
             if ($LASTEXITCODE -ne 0) { throw 'Laravel cache clear failed.' }
-            docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml up -d --no-deps app worker web
+            docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml up -d --no-deps app worker web scheduler
             if ($LASTEXITCODE -ne 0) { throw 'Production services failed to start.' }
             docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml exec -T app php artisan config:cache
             if ($LASTEXITCODE -ne 0) { throw 'Config cache failed.' }
@@ -170,15 +170,14 @@ jobs:
             docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml exec -T app php artisan view:cache
             if ($LASTEXITCODE -ne 0) { throw 'View cache failed.' }
 
-            # The Laravel scheduler is driven by a Windows Scheduled Task,
-            # not by the queue worker container. Reinstall it idempotently.
-            & powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\deploy\windows\Install-TagoreServerTask.ps1
-            if ($LASTEXITCODE -ne 0) { throw 'Could not install the production Laravel scheduler task.' }
-            $schedulerTask = Get-ScheduledTask -TaskName 'Tagore ERP - Laravel Scheduler' -ErrorAction SilentlyContinue
-            if (-not $schedulerTask -or $schedulerTask.State -eq 'Disabled') {
-              throw 'The production Laravel scheduler task is missing or disabled.'
-            }
-            Write-Host 'Verified enabled Windows Scheduled Task: Tagore ERP - Laravel Scheduler.'
+            # Public uploads are served by Nginx from the shared app_storage volume.
+            # Ensure Laravel's public/storage symlink exists after every fresh deployment.
+            docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml exec -T app php artisan storage:link --force
+            if ($LASTEXITCODE -ne 0) { throw 'Laravel public storage link could not be created.' }
+
+            # Laravel scheduling runs in its own Compose service. This avoids
+            # requiring the self-hosted Actions runner to have Windows admin rights.
+            Write-Host 'Laravel scheduler will run in the dedicated Compose scheduler service.'
           } finally { Pop-Location }
 
       - name: Run production health and web smoke tests
@@ -191,7 +190,7 @@ jobs:
             docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml ps
             if ($LASTEXITCODE -ne 0) { throw 'Could not inspect production services.' }
             $running = docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml ps --services --filter status=running
-            foreach ($svc in @('app','web','worker','db','redis')) {
+            foreach ($svc in @('app','web','worker','scheduler','db','redis')) {
               if ($running -notcontains $svc) { throw "Required service $svc is not running." }
             }
             docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml exec -T app php artisan about

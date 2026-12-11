@@ -57,7 +57,19 @@ class TransportController extends Controller
         [$roles,$ids]=$this->context($request); $this->authorizeModule($roles);
         $d=$request->validate(['institution_id'=>'required|integer','user_id'=>'required|integer','license_no'=>'nullable|string|max:80','license_expiry'=>'nullable|date']);
         abort_unless(in_array((int)$d['institution_id'],$ids,true),403);
-        abort_unless(DB::table('users')->where('id',$d['user_id'])->whereNull('deleted_at')->exists(),422,'Driver user was not found.');
+        $institution = DB::table('tagore_institutions')
+            ->where('id', (int) $d['institution_id'])
+            ->whereIn('id', $ids)
+            ->where('status', 'active')
+            ->whereNull('deleted_at')
+            ->first(['school_id']);
+        abort_unless($institution, 403);
+        abort_unless(DB::table('users')
+            ->where('id', (int) $d['user_id'])
+            ->where('school_id', (int) $institution->school_id)
+            ->where('status', 'active')
+            ->whereNull('deleted_at')
+            ->exists(), 422, 'Driver must be an active user of the selected institution.');
         DB::table('tagore_transport_drivers')->insert($d+['status'=>'active','created_at'=>now(),'updated_at'=>now()]);
         return back()->with('success','Driver registered.');
     }
@@ -125,8 +137,19 @@ class TransportController extends Controller
     private function context(Request $request): array
     {
         $userId=(int)$request->user()->id;
-        $roles=DB::table('tagore_user_roles as ur')->join('tagore_roles as r','r.id','=','ur.role_id')->where('ur.user_id',$userId)->where('ur.status','active')->pluck('r.code')->unique()->values();
-        $ids=$roles->contains('OWNER') ? DB::table('tagore_institutions')->where('status','active')->pluck('id')->map(fn($id)=>(int)$id)->all() : DB::table('tagore_user_roles')->where('user_id',$userId)->where('status','active')->whereNotNull('institution_id')->pluck('institution_id')->map(fn($id)=>(int)$id)->unique()->values()->all();
+        $assignments = DB::table('tagore_user_roles as ur')
+            ->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+            ->where('ur.user_id', $userId)
+            ->where('ur.status', 'active')
+            ->where('r.status', 'active')
+            ->where(fn ($query) => $query->whereNull('ur.start_date')->orWhereDate('ur.start_date', '<=', today()))
+            ->where(fn ($query) => $query->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', today()));
+        $roles = (clone $assignments)->pluck('r.code')->unique()->values();
+        $ids = $roles->contains('OWNER')
+            ? DB::table('tagore_institutions')->where('status', 'active')->whereNull('deleted_at')->pluck('id')->map(fn ($id) => (int) $id)->all()
+            : (clone $assignments)->whereNotNull('ur.institution_id')
+                ->whereIn('ur.institution_id', DB::table('tagore_institutions')->where('status', 'active')->whereNull('deleted_at')->select('id'))
+                ->pluck('ur.institution_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
         return [$roles,$ids];
     }
 }
