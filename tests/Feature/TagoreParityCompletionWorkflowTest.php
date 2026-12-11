@@ -27,11 +27,11 @@ class TagoreParityCompletionWorkflowTest extends TestCase
         return [$owner, $institution];
     }
 
-    private function createAccount(int $institutionId, string $code): int
+    private function createAccount(int $institutionId, string $code, string $accountType = 'asset', string $normalBalance = 'debit'): int
     {
         return (int) DB::table('tagore_finance_accounts')->insertGetId([
-            'institution_id'=>$institutionId,'code'=>$code,'name'=>'QA '.$code,'account_type'=>'asset',
-            'normal_balance'=>'debit','opening_balance'=>0,'status'=>'active','created_at'=>now(),'updated_at'=>now(),
+            'institution_id'=>$institutionId,'code'=>$code,'name'=>'QA '.$code,'account_type'=>$accountType,
+            'normal_balance'=>$normalBalance,'opening_balance'=>0,'status'=>'active','created_at'=>now(),'updated_at'=>now(),
         ]);
     }
 
@@ -181,15 +181,19 @@ class TagoreParityCompletionWorkflowTest extends TestCase
         $this->assertSame(1,DB::table('tagore_hostel_mess_stock_movements')->where('stock_item_id',$item->id)->count());
     }
 
-    public function test_asset_depreciation_is_capped_at_salvage_value_and_idempotent_for_same_month(): void
+    public function test_asset_depreciation_posts_balanced_finance_journal_and_is_idempotent_for_same_month(): void
     {
         [$owner,$institution]=$this->ownerAndInstitution();
+        $expenseAccount=$this->createAccount((int)$institution->id,'QA-DEP-EXP-'.bin2hex(random_bytes(3)),'expense','debit');
+        $accumulatedAccount=$this->createAccount((int)$institution->id,'QA-DEP-ACC-'.bin2hex(random_bytes(3)),'asset','credit');
         $assetId=DB::table('tagore_assets')->insertGetId([
             'institution_id'=>$institution->id,'asset_tag'=>'QA-ASSET-'.bin2hex(random_bytes(3)),
             'name'=>'QA Laptop','category'=>'IT','purchase_date'=>today()->startOfMonth()->toDateString(),
             'cost'=>1200,'department'=>'QA','assigned_to'=>null,'status'=>'active',
             'serial_no'=>'QA-SERIAL','useful_life_months'=>12,'salvage_value'=>0,
             'depreciation_method'=>'straight_line','accumulated_depreciation'=>0,
+            'depreciation_expense_account_id'=>$expenseAccount,
+            'accumulated_depreciation_account_id'=>$accumulatedAccount,
             'last_depreciated_on'=>null,'disposed_at'=>null,'created_at'=>now(),'updated_at'=>now(),
         ]);
         $this->actingAs($owner)->post(route('tagore.parity-workflows.assets.depreciate'),[
@@ -198,10 +202,54 @@ class TagoreParityCompletionWorkflowTest extends TestCase
         $asset=DB::table('tagore_assets')->where('id',$assetId)->firstOrFail();
         $this->assertEquals(100.00,(float)$asset->accumulated_depreciation);
 
+        $journal=DB::table('tagore_finance_journals')
+            ->where('source_key','asset-depreciation:'.$institution->id.':'.today()->format('Y-m'))
+            ->firstOrFail();
+        $this->assertSame('posted',$journal->status);
+        $this->assertDatabaseHas('tagore_finance_journal_lines',[
+            'journal_id'=>$journal->id,'account_id'=>$expenseAccount,'debit'=>'100.00','credit'=>'0.00',
+        ]);
+        $this->assertDatabaseHas('tagore_finance_journal_lines',[
+            'journal_id'=>$journal->id,'account_id'=>$accumulatedAccount,'debit'=>'0.00','credit'=>'100.00',
+        ]);
+
         $this->actingAs($owner)->post(route('tagore.parity-workflows.assets.depreciate'),[
             'institution_id'=>$institution->id,'through_date'=>today()->toDateString(),
-        ])->assertRedirect();
+        ])->assertRedirect()->assertSessionHas('success');
         $this->assertSame(1,DB::table('tagore_asset_events')->where('asset_id',$assetId)->where('event_type','depreciation')->count());
+        $this->assertSame(1,DB::table('tagore_finance_journals')->where('source_key','asset-depreciation:'.$institution->id.':'.today()->format('Y-m'))->count());
+    }
+
+    public function test_depreciation_mapping_failure_rolls_back_the_entire_institution_month(): void
+    {
+        [$owner,$institution]=$this->ownerAndInstitution();
+        $expenseAccount=$this->createAccount((int)$institution->id,'QA-DEP-ROLLBACK-EXP-'.bin2hex(random_bytes(3)),'expense','debit');
+        $accumulatedAccount=$this->createAccount((int)$institution->id,'QA-DEP-ROLLBACK-ACC-'.bin2hex(random_bytes(3)),'asset','credit');
+        $assetIds=[];
+        foreach ([true,false] as $mapped) {
+            $assetIds[]=DB::table('tagore_assets')->insertGetId([
+                'institution_id'=>$institution->id,'asset_tag'=>'QA-ASSET-'.bin2hex(random_bytes(3)),
+                'name'=>'QA Depreciation Asset','category'=>'IT','purchase_date'=>today()->startOfMonth()->toDateString(),
+                'cost'=>1200,'department'=>'QA','assigned_to'=>null,'status'=>'active',
+                'serial_no'=>null,'useful_life_months'=>12,'salvage_value'=>0,
+                'depreciation_method'=>'straight_line','accumulated_depreciation'=>0,
+                'depreciation_expense_account_id'=>$mapped ? $expenseAccount : null,
+                'accumulated_depreciation_account_id'=>$mapped ? $accumulatedAccount : null,
+                'last_depreciated_on'=>null,'disposed_at'=>null,'created_at'=>now(),'updated_at'=>now(),
+            ]);
+        }
+
+        $this->actingAs($owner)->post(route('tagore.parity-workflows.assets.depreciate'),[
+            'institution_id'=>$institution->id,'through_date'=>today()->toDateString(),
+        ])->assertRedirect()->assertSessionHasErrors('assets');
+
+        foreach ($assetIds as $assetId) {
+            $this->assertDatabaseHas('tagore_assets',['id'=>$assetId,'accumulated_depreciation'=>'0.00']);
+            $this->assertDatabaseMissing('tagore_asset_events',['asset_id'=>$assetId,'event_type'=>'depreciation']);
+        }
+        $this->assertDatabaseMissing('tagore_finance_journals',[
+            'source_key'=>'asset-depreciation:'.$institution->id.':'.today()->format('Y-m'),
+        ]);
     }
 
     public function test_bank_statement_line_matches_only_an_equal_posted_journal_line_in_the_same_account(): void

@@ -271,6 +271,9 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::patch('/parity-workflows/assets/disposals/{disposalId}/decision', [ParityWorkflowController::class, 'decideAssetDisposal'])->whereNumber('disposalId')->name('tagore.parity-workflows.assets.disposals.decision');
     Route::post('/parity-workflows/mess/stock-items', [ParityWorkflowController::class, 'storeMessStockItem'])->name('tagore.parity-workflows.mess.items.store');
     Route::post('/parity-workflows/mess/movements', [ParityWorkflowController::class, 'moveMessStock'])->name('tagore.parity-workflows.mess.movements.store');
+    Route::post('/parity-workflows/mess/purchase-orders', [ParityWorkflowController::class, 'storeMessPurchaseOrder'])->name('tagore.parity-workflows.mess.purchase-orders.store');
+    Route::patch('/parity-workflows/mess/purchase-orders/{id}/approve', [ParityWorkflowController::class, 'approveMessPurchaseOrder'])->whereNumber('id')->name('tagore.parity-workflows.mess.purchase-orders.approve');
+    Route::patch('/parity-workflows/mess/purchase-orders/{id}/receive', [ParityWorkflowController::class, 'receiveMessPurchaseOrder'])->whereNumber('id')->name('tagore.parity-workflows.mess.purchase-orders.receive');
     Route::post('/parity-workflows/timetable/slots', [ParityWorkflowController::class, 'storeTimetableSlot'])->name('tagore.parity-workflows.timetable.slots.store');
     Route::post('/parity-workflows/timetable/substitutions', [ParityWorkflowController::class, 'requestSubstitution'])->name('tagore.parity-workflows.timetable.substitutions.store');
     Route::patch('/parity-workflows/timetable/substitutions/{substitutionId}/decision', [ParityWorkflowController::class, 'decideSubstitution'])->whereNumber('substitutionId')->name('tagore.parity-workflows.timetable.substitutions.decision');
@@ -420,6 +423,8 @@ Route::post('/communication/wallet', [CommunicationController::class, 'saveWalle
     Route::post('/inventory/purchase-order', [InventoryController::class, 'purchaseOrder'])->name('tagore.inventory.po');
     Route::patch('/inventory/purchase-order/{id}/approve', [InventoryController::class, 'approvePurchaseOrder'])->whereNumber('id')->name('tagore.inventory.po.approve');
     Route::patch('/inventory/purchase-order/{id}/receive', [InventoryController::class, 'receivePurchaseOrder'])->whereNumber('id')->name('tagore.inventory.po.receive');
+    Route::post('/inventory/stocktakes', [InventoryController::class, 'createStocktake'])->name('tagore.inventory.stocktakes.store');
+    Route::patch('/inventory/stocktakes/{id}/post', [InventoryController::class, 'postStocktake'])->whereNumber('id')->name('tagore.inventory.stocktakes.post');
     Route::post('/inventory/expense', [InventoryController::class, 'expense'])->name('tagore.inventory.expense');
     Route::post('/inventory/asset', [InventoryController::class, 'asset'])->name('tagore.inventory.asset');
     Route::patch('/inventory/expense/{id}/decide', [InventoryController::class, 'decideExpense'])->whereNumber('id')->name('tagore.inventory.expense.decide');

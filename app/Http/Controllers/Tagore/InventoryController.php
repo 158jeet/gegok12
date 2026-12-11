@@ -18,6 +18,8 @@ class InventoryController extends Controller
         $institutions=DB::table('tagore_institutions')->whereIn('id',$ids)->where('status','active')->orderBy('display_name')->get(['id','display_name']);
         $vendors=DB::table('tagore_inventory_vendors')->whereIn('institution_id',$ids)->where('status','active')->orderBy('name')->get();
         $items=DB::table('tagore_inventory_items')->whereIn('institution_id',$ids)->orderBy('name')->limit(500)->get();
+        $stocktakeItems=DB::table('tagore_inventory_items')->whereIn('institution_id',$ids)
+            ->where('status','active')->orderBy('institution_id')->orderBy('name')->get();
         $orders=DB::table('tagore_inventory_purchase_orders')->whereIn('institution_id',$ids)->orderByDesc('id')->limit(100)->get();
         $expenses=DB::table('tagore_expense_claims')->whereIn('institution_id',$ids)->orderByDesc('id')->limit(100)->get();
         $assets=DB::table('tagore_assets')->whereIn('institution_id',$ids)->orderByDesc('id')->limit(100)->get();
@@ -30,7 +32,14 @@ class InventoryController extends Controller
             ->orderBy('po.id')->orderBy('line.id')
             ->get(['line.id as purchase_order_item_id','line.purchase_order_id','line.ordered_quantity','line.received_quantity','line.unit_cost','item.name as item_name','po.po_no','po.institution_id']);
         $goodsReceipts=DB::table('tagore_inventory_goods_receipts')->whereIn('institution_id',$ids)->orderByDesc('id')->limit(100)->get();
-        return view('tagore.inventory.index',compact('institutions','vendors','items','orders','expenses','assets','lowStockItems','valuation','poLines','goodsReceipts'));
+        $stocktakes=DB::table('tagore_inventory_stocktakes as s')
+            ->leftJoinSub(DB::table('tagore_inventory_stocktake_lines')
+                ->selectRaw('stocktake_id, COUNT(*) as line_count, COALESCE(SUM(variance_value),0) as variance_value')
+                ->groupBy('stocktake_id'),'lines',function($join){$join->on('lines.stocktake_id','=','s.id');})
+            ->whereIn('s.institution_id',$ids)->orderByDesc('s.id')->limit(100)
+            ->get(['s.*',DB::raw('COALESCE(lines.line_count,0) as line_count'),DB::raw('COALESCE(lines.variance_value,0) as variance_value')]);
+        $currentUserId=(int)$request->user()->id;
+        return view('tagore.inventory.index',compact('institutions','vendors','items','stocktakeItems','orders','expenses','assets','lowStockItems','valuation','poLines','goodsReceipts','stocktakes','currentUserId'));
     }
 
     public function vendor(Request $request)
@@ -123,6 +132,90 @@ class InventoryController extends Controller
         ])->validate()['lines'];
         $grnId=$service->receivePurchaseOrder($id,(int)$po->institution_id,(int)$request->user()->id,$lines,$data['client_reference']??null,$data['notes']??null);
         return back()->with('success','Goods receipt recorded (#'.$grnId.'). Stock and PO balances updated.');
+    }
+
+    public function createStocktake(Request $request)
+    {
+        [$roles,$ids]=$this->context($request); $this->authorizeModule($roles);
+        $d=$request->validate([
+            'institution_id'=>'required|integer','reference'=>'required|string|max:100',
+            'counted_on'=>'required|date|before_or_equal:today','notes'=>'nullable|string|max:2000',
+            'counts'=>'required|array|min:1','counts.*'=>'required|numeric|min:0',
+        ]);
+        $institutionId=(int)$d['institution_id'];
+        abort_unless(in_array($institutionId,$ids,true),403);
+        $reference=trim($d['reference']);
+        $stocktakeId=DB::transaction(function()use($d,$institutionId,$reference,$request){
+            abort_if(DB::table('tagore_inventory_stocktakes')->where('institution_id',$institutionId)->where('reference',$reference)->exists(),422,'This stocktake reference already exists for the institution.');
+            $items=DB::table('tagore_inventory_items')->where('institution_id',$institutionId)
+                ->where('status','active')->orderBy('id')->lockForUpdate()->get();
+            abort_if($items->isEmpty(),422,'There are no active inventory items to count.');
+            $submittedIds=array_map('intval',array_keys($d['counts']));
+            $expectedIds=$items->pluck('id')->map(fn($id)=>(int)$id)->all();
+            sort($submittedIds); sort($expectedIds);
+            abort_unless($submittedIds===$expectedIds,422,'Count every active item in the selected institution. Refresh the page if the item list changed.');
+            $id=DB::table('tagore_inventory_stocktakes')->insertGetId([
+                'institution_id'=>$institutionId,'reference'=>$reference,'counted_on'=>$d['counted_on'],
+                'status'=>'draft','notes'=>$d['notes']??null,'created_by'=>$request->user()->id,
+                'created_at'=>now(),'updated_at'=>now(),
+            ]);
+            foreach($items as $item){
+                $counted=round((float)$d['counts'][$item->id],3);
+                $expected=round((float)$item->quantity,3);
+                $variance=round($counted-$expected,3);
+                DB::table('tagore_inventory_stocktake_lines')->insert([
+                    'stocktake_id'=>$id,'institution_id'=>$institutionId,'inventory_item_id'=>$item->id,
+                    'expected_quantity'=>$expected,'counted_quantity'=>$counted,'variance_quantity'=>$variance,
+                    'unit_cost'=>round((float)$item->unit_cost,2),'variance_value'=>round($variance*(float)$item->unit_cost,2),
+                    'created_at'=>now(),'updated_at'=>now(),
+                ]);
+            }
+            return $id;
+        },3);
+        return back()->with('success','Stocktake draft #'.$stocktakeId.' saved. A different authorised user must post it after review.');
+    }
+
+    public function postStocktake(Request $request,int $id)
+    {
+        [$roles,$ids]=$this->context($request);
+        abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','ACCOUNTS'])->isNotEmpty(),403);
+        DB::transaction(function()use($id,$ids,$request){
+            $stocktake=DB::table('tagore_inventory_stocktakes')->where('id',$id)->whereIn('institution_id',$ids)->lockForUpdate()->first();
+            abort_unless($stocktake,404);
+            abort_unless($stocktake->status==='draft',422,'Only draft stocktakes can be posted.');
+            abort_if((int)$stocktake->created_by===(int)$request->user()->id,403,'The stocktake creator cannot approve their own count.');
+            $lines=DB::table('tagore_inventory_stocktake_lines')->where('stocktake_id',$id)
+                ->where('institution_id',$stocktake->institution_id)->orderBy('inventory_item_id')->lockForUpdate()->get();
+            abort_if($lines->isEmpty(),422,'The stocktake has no count lines.');
+            $activeCount=DB::table('tagore_inventory_items')->where('institution_id',$stocktake->institution_id)->where('status','active')->count();
+            abort_unless($activeCount===$lines->count(),409,'The active inventory list changed after this stocktake was drafted. Create a new count.');
+
+            foreach($lines as $line){
+                $item=DB::table('tagore_inventory_items')->where('id',$line->inventory_item_id)
+                    ->where('institution_id',$stocktake->institution_id)->lockForUpdate()->first();
+                abort_unless($item && $item->status==='active',409,'A counted inventory item is no longer active in this institution.');
+                if(abs((float)$item->quantity-(float)$line->expected_quantity)>0.0005){
+                    abort(409,'Stock changed after the count was drafted. Create a fresh stocktake before posting.');
+                }
+                DB::table('tagore_inventory_items')->where('id',$item->id)->update([
+                    'quantity'=>$line->counted_quantity,'updated_at'=>now(),
+                ]);
+                if(abs((float)$line->variance_quantity)>0.0005){
+                    DB::table('tagore_inventory_movements')->insert([
+                        'institution_id'=>$stocktake->institution_id,'inventory_item_id'=>$item->id,
+                        'movement_type'=>'adjust','quantity'=>abs((float)$line->variance_quantity),
+                        'unit_cost'=>$line->unit_cost,'reference_type'=>'stocktake','reference_id'=>$id,
+                        'performed_by'=>$request->user()->id,
+                        'notes'=>'Stocktake '.$stocktake->reference.'; expected '.$line->expected_quantity.', counted '.$line->counted_quantity,
+                        'created_at'=>now(),'updated_at'=>now(),
+                    ]);
+                }
+            }
+            DB::table('tagore_inventory_stocktakes')->where('id',$id)->update([
+                'status'=>'posted','posted_by'=>$request->user()->id,'posted_at'=>now(),'updated_at'=>now(),
+            ]);
+        },3);
+        return back()->with('success','Stocktake #'.$id.' posted. Counted balances and variance movements are now in the inventory ledger.');
     }
 
     public function expense(Request $request)
