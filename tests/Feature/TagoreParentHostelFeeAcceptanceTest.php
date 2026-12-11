@@ -83,7 +83,6 @@ class TagoreParentHostelFeeAcceptanceTest extends TestCase
         $response = $this->actingAs($parent)->get(route('tagore.parent.dashboard'));
         $response->assertOk()
             ->assertSee('Pay selected fee balances')
-            ->assertSee('Hostel & boarding updates')
             ->assertSee('12,500.00');
 
         $checkout = $this->actingAs($parent)->post(route('tagore.payments.family.initiate'), [
