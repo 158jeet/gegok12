@@ -99,7 +99,7 @@ test.describe('Full page-by-page interaction inventory (disposable CI data)', ()
           '/tagore/olympiad/question-template': {
             contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
           },
-          '/tagore/cashier/export': { contentType: 'text/csv' },
+          '/tagore/cashier/export': { contentType: 'text/csv', allowedRoles: ['owner', 'principal', 'accounts', 'cashier'] },
           '/tagore/parity-workflows/finance/tally-export': {
             contentType: 'text/csv',
             allowedRoles: ['owner', 'accounts'],
