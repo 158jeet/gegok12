@@ -227,7 +227,7 @@ class LibraryCirculationController extends Controller
                 ]);
                 $policy = DB::table('tagore_library_fine_policies')->where('institution_id', $loan->institution_id)->where('active', true)->first();
                 if ($policy) {
-                    $overdueDays = max(0, today()->diffInDays(\Illuminate\Support\Carbon::parse($loan->due_date)) - (int) $policy->grace_days);
+                    $overdueDays = max(0, \Illuminate\Support\Carbon::parse($loan->due_date)->diffInDays(today()) - (int) $policy->grace_days);
                     $fineAmount = min((float) $policy->max_fine, round($overdueDays * (float) $policy->daily_rate, 2));
                     if ($fineAmount > 0) {
                         $fineId = DB::table('tagore_library_fines')->insertGetId([
