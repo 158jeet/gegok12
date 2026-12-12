@@ -220,8 +220,8 @@ class TagoreDriverPortalTest extends TestCase
         $this->assertSame(3, DB::table('tagore_transport_trip_notices')->where('trip_id', $tripId)
             ->where('recipient_user_id', $parent->id)->count());
         $this->assertSame(3, DB::table('notifications')->where('notifiable_id', $parent->id)
-            ->where('notifiable_type', \\App\\Models\\User::class)->count());
-        app(\\App\\Services\\Tagore\\TransportTripNoticeService::class)->notify(
+            ->where('notifiable_type', \App\Models\User::class)->count());
+        app(\App\Services\Tagore\TransportTripNoticeService::class)->notify(
             $tripId, 'trip_completed', 'Transport trip completed', 'Duplicate retry must not create another notice.'
         );
         $this->assertSame(3, DB::table('tagore_transport_trip_notices')->where('trip_id', $tripId)
