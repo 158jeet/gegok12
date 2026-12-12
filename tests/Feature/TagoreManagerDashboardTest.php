@@ -55,6 +55,46 @@ class TagoreManagerDashboardTest extends TestCase
             ->assertSee('Academic');
     }
 
+    public function test_dashboard_renders_real_fee_admission_and_academic_trends_with_role_gating(): void
+    {
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
+        $student = User::query()->where('email', 'student@tagore-demo.local')->firstOrFail();
+        $institution = DB::table('tagore_institutions')->where('school_id', $student->school_id)
+            ->where('status', 'active')->whereNull('deleted_at')->firstOrFail();
+
+        DB::table('tagore_payments')->insert([
+            'student_id' => $student->id, 'parent_user_id' => null, 'institution_id' => $institution->id,
+            'amount' => 1250, 'currency' => 'INR', 'status' => 'success', 'paid_at' => now(),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('tagore_admission_leads')->insert([
+            'institution_id' => $institution->id, 'lead_no' => 'DASH-'.now()->format('His'),
+            'student_name' => 'Dashboard Trend Applicant', 'parent_name' => 'Trend Parent',
+            'mobile' => '9000000099', 'status' => 'new', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('tagore_results')->insert([
+            'student_id' => $student->id, 'institution_id' => $institution->id,
+            'academic_year_id' => null, 'exam_name' => 'Dashboard Trend Exam',
+            'subject' => 'Mathematics', 'marks' => 82, 'max_marks' => 100,
+            'grade' => 'A', 'status' => 'published', 'published_at' => now(),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->actingAs($owner)->get(route('tagore.dashboard', ['period' => 7]))
+            ->assertOk()->assertSee('Fee collection trend')->assertSee('Admissions trend')
+            ->assertSee('Academic publication trend')->assertSee('₹1,250');
+
+        $teacher = User::query()->where('email', 'teacher@tagore-demo.local')->firstOrFail();
+        $teacherRoleId = (int) DB::table('tagore_roles')->where('code', 'TEACHER')->value('id');
+        DB::table('tagore_user_roles')->insertOrIgnore([
+            'user_id' => $teacher->id, 'role_id' => $teacherRoleId, 'institution_id' => $institution->id,
+            'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $this->actingAs($teacher)->get(route('tagore.dashboard', ['period' => 7]))
+            ->assertOk()->assertDontSee('Fee collection trend')->assertDontSee('Admissions trend')
+            ->assertSee('Academic publication trend');
+    }
+
     public function test_manager_can_open_department_performance_profile(): void
     {
         $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();

@@ -54,7 +54,11 @@ class DashboardController extends Controller
             'admission_leads' => 0, 'pending_leads' => 0, 'active_tasks' => 0, 'overdue_tasks' => 0,
             'pending_leave' => 0, 'departments' => 0,
             'attendance_total_today' => 0, 'attendance_present_today' => 0, 'attendance_rate_today' => null,
-            'attendance_trend' => collect(),
+            'attendance_trend' => collect(), 'fee_trend' => collect(),
+            'admissions_trend' => collect(), 'academic_trend' => collect(),
+            'can_view_finance' => $roles->intersect(['OWNER','PRINCIPAL','ACCOUNTS','CASHIER'])->isNotEmpty(),
+            'can_view_admissions' => $roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty(),
+            'can_view_academics' => $roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty(),
         ];
         if (!$isParent && !$isStudent && !empty($institutionIds)) {
             $schoolIds = DB::table('tagore_institutions')->whereIn('id',$institutionIds)->pluck('school_id');
@@ -113,6 +117,41 @@ class DashboardController extends Controller
                         'present' => $present,
                         'rate' => $total > 0 ? round(($present / $total) * 100, 1) : null,
                     ];
+                });
+            }
+
+            if ($erp['can_view_finance']) {
+                $feeRows = DB::table('tagore_payments')->whereIn('institution_id', $institutionIds)
+                    ->where('status', 'success')->whereNotNull('paid_at')
+                    ->whereBetween('paid_at', [$analyticsStart, now()->endOfDay()])
+                    ->selectRaw('DATE(paid_at) as day')->selectRaw('SUM(amount) as amount')
+                    ->groupBy('day')->get()->keyBy('day');
+                $erp['fee_trend'] = collect(range(0, $analyticsDays - 1))->map(function ($offset) use ($analyticsStart, $feeRows) {
+                    $day = $analyticsStart->copy()->addDays($offset)->format('Y-m-d');
+                    return (object) ['day' => $day, 'amount' => round((float) ($feeRows->get($day)->amount ?? 0), 2)];
+                });
+            }
+
+            if ($erp['can_view_admissions']) {
+                $leadRows = DB::table('tagore_admission_leads')->whereIn('institution_id', $institutionIds)
+                    ->whereNull('deleted_at')->whereBetween('created_at', [$analyticsStart, now()->endOfDay()])
+                    ->selectRaw('DATE(created_at) as day')->selectRaw('COUNT(*) as total')
+                    ->groupBy('day')->get()->keyBy('day');
+                $erp['admissions_trend'] = collect(range(0, $analyticsDays - 1))->map(function ($offset) use ($analyticsStart, $leadRows) {
+                    $day = $analyticsStart->copy()->addDays($offset)->format('Y-m-d');
+                    return (object) ['day' => $day, 'total' => (int) ($leadRows->get($day)->total ?? 0)];
+                });
+            }
+
+            if ($erp['can_view_academics']) {
+                $resultRows = DB::table('tagore_results')->whereIn('institution_id', $institutionIds)
+                    ->where('status', 'published')->whereNotNull('published_at')
+                    ->whereBetween('published_at', [$analyticsStart, now()->endOfDay()])
+                    ->selectRaw('DATE(published_at) as day')->selectRaw('COUNT(*) as total')
+                    ->groupBy('day')->get()->keyBy('day');
+                $erp['academic_trend'] = collect(range(0, $analyticsDays - 1))->map(function ($offset) use ($analyticsStart, $resultRows) {
+                    $day = $analyticsStart->copy()->addDays($offset)->format('Y-m-d');
+                    return (object) ['day' => $day, 'total' => (int) ($resultRows->get($day)->total ?? 0)];
                 });
             }
         }
