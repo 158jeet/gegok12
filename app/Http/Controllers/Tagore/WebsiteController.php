@@ -216,6 +216,8 @@ class WebsiteController extends Controller
             'slug' => ['required', 'string', 'max:190', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/'],
             'locale' => 'required|in:en,hi', 'body' => 'nullable|string|max:20000',
             'meta_title' => 'nullable|string|max:190', 'meta_description' => 'nullable|string|max:500',
+            'canonical_url' => ['nullable','url','max:2048','regex:/^https:\/\//i'],
+            'og_image_url' => ['nullable','url','max:2048','regex:/^https:\/\//i'],
             'blocks_json' => 'nullable|string|max:30000',
         ]);
         $site = DB::table('tagore_website_sites')->where('id', $data['site_id'])
@@ -257,6 +259,7 @@ class WebsiteController extends Controller
         $values = [
             'slug' => $data['slug'], 'title' => $data['title'], 'body' => $data['body'] ?? null,
             'meta_title' => $data['meta_title'] ?? null, 'meta_description' => $data['meta_description'] ?? null,
+            'canonical_url' => $data['canonical_url'] ?? null, 'og_image_url' => $data['og_image_url'] ?? null,
             'content_json' => json_encode($blocks, JSON_UNESCAPED_UNICODE), 'locale' => $data['locale'],
             'status' => 'draft', 'published_at' => null, 'updated_by' => $request->user()->id, 'updated_at' => now(),
         ];
@@ -267,7 +270,7 @@ class WebsiteController extends Controller
             $duplicate = DB::table('tagore_cms_pages')->where('institution_id', $site->institution_id)->where('slug', $data['slug'])->where('id', '!=', $page->id)->exists();
             abort_if($duplicate, 422, 'This URL slug already exists for the selected institution.');
             if ($page->status === 'published') {
-                $draft = collect($values)->only(['slug', 'title', 'body', 'meta_title', 'meta_description', 'content_json', 'locale'])->all();
+                $draft = collect($values)->only(['slug', 'title', 'body', 'meta_title', 'meta_description', 'canonical_url', 'og_image_url', 'content_json', 'locale'])->all();
                 DB::table('tagore_cms_pages')->where('id', $page->id)->update(['draft_snapshot_json' => json_encode($draft, JSON_UNESCAPED_UNICODE), 'updated_by' => $request->user()->id, 'updated_at' => now()]);
             } else {
                 DB::table('tagore_cms_pages')->where('id', $page->id)->update($values);
