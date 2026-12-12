@@ -19,7 +19,13 @@ class TransportController extends Controller
         $vehicles=DB::table('tagore_transport_vehicles')->whereIn('institution_id',$ids)->orderBy('registration_no')->get();
         $drivers=DB::table('tagore_transport_drivers as d')->leftJoin('users as u','u.id','=','d.user_id')->whereIn('d.institution_id',$ids)->orderBy('u.name')->get(['d.*','u.name as driver_name']);
         $trips=DB::table('tagore_transport_trips as t')->join('tagore_transport_routes as r','r.id','=','t.route_id')->join('tagore_transport_vehicles as v','v.id','=','t.vehicle_id')->whereIn('t.institution_id',$ids)->orderByDesc('t.id')->limit(100)->get(['t.*','r.name as route_name','v.registration_no']);
-        return view('tagore.transport.index',compact('institutions','routes','vehicles','drivers','trips'));
+        $vehicleChecks = DB::table('tagore_transport_vehicle_checks as c')
+            ->join('tagore_transport_vehicles as v', 'v.id', '=', 'c.vehicle_id')
+            ->join('tagore_institutions as i', 'i.id', '=', 'c.institution_id')
+            ->whereIn('c.institution_id', $ids)->orderByRaw('CASE WHEN c.status IN (\'expired\', \'open\') THEN 0 WHEN c.status = \'due\' THEN 1 ELSE 2 END')
+            ->orderByRaw('COALESCE(c.valid_until, c.due_at, c.reported_at) ASC')->limit(100)
+            ->get(['c.*', 'v.registration_no', 'i.display_name as institution_name']);
+        return view('tagore.transport.index',compact('institutions','routes','vehicles','drivers','trips','vehicleChecks'));
     }
 
     public function route(Request $request)
@@ -84,6 +90,72 @@ class TransportController extends Controller
         if (!empty($d['driver_id'])) abort_unless(DB::table('tagore_transport_drivers')->where('id',$d['driver_id'])->where('institution_id',$d['institution_id'])->exists(),422);
         $id=DB::table('tagore_transport_trips')->insertGetId($d+['status'=>'active','started_at'=>now(),'created_at'=>now(),'updated_at'=>now()]);
         return back()->with('success','Trip started (#'.$id.').');
+    }
+
+    public function storeVehicleCheck(Request $request)
+    {
+        [$roles, $ids] = $this->context($request);
+        $this->authorizeModule($roles);
+        $data = $request->validate([
+            'institution_id' => ['required', 'integer'], 'vehicle_id' => ['required', 'integer'],
+            'check_type' => ['required', 'in:insurance,fitness,permit,pollution,breakdown,scheduled_service'],
+            'reference_no' => ['nullable', 'string', 'max:120'], 'valid_until' => ['nullable', 'date'],
+            'due_at' => ['nullable', 'date'], 'notes' => ['required', 'string', 'max:2000'],
+        ]);
+        $institutionId = (int) $data['institution_id'];
+        abort_unless(in_array($institutionId, $ids, true), 403);
+        abort_unless(DB::table('tagore_transport_vehicles')->where('id', (int) $data['vehicle_id'])
+            ->where('institution_id', $institutionId)->exists(), 422, 'Select a vehicle belonging to the selected institution.');
+        $compliance = in_array($data['check_type'], ['insurance', 'fitness', 'permit', 'pollution'], true);
+        if ($compliance) {
+            abort_unless(!empty($data['valid_until']) && !empty($data['reference_no']), 422, 'Compliance records require a reference number and validity date.');
+        }
+        $validUntil = empty($data['valid_until']) ? null : \Illuminate\Support\Carbon::parse($data['valid_until'])->toDateString();
+        $status = !$compliance ? 'open' : ($validUntil < today()->toDateString() ? 'expired' : ($validUntil <= today()->addDays(30)->toDateString() ? 'due' : 'active'));
+        $id = DB::table('tagore_transport_vehicle_checks')->insertGetId([
+            'institution_id' => $institutionId, 'vehicle_id' => (int) $data['vehicle_id'],
+            'check_type' => $data['check_type'], 'reference_no' => $data['reference_no'] ?? null,
+            'valid_until' => $validUntil, 'reported_at' => $compliance ? null : now(),
+            'due_at' => empty($data['due_at']) ? null : \Illuminate\Support\Carbon::parse($data['due_at'])->toDateString(),
+            'status' => $status, 'notes' => trim($data['notes']), 'created_by' => $request->user()->id,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('tagore_audit_events')->insert([
+            'user_id' => $request->user()->id, 'institution_id' => $institutionId,
+            'action' => 'TRANSPORT_VEHICLE_CHECK_RECORDED', 'entity_type' => 'tagore_transport_vehicle_checks', 'entity_id' => $id,
+            'old_values_json' => null, 'new_values_json' => json_encode(['check_type' => $data['check_type'], 'status' => $status, 'valid_until' => $validUntil]),
+            'ip_address' => $request->ip(), 'user_agent' => substr((string) $request->userAgent(), 0, 1000),
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        return back()->with('success', 'Vehicle compliance / maintenance record saved.');
+    }
+
+    public function updateVehicleCheck(Request $request, int $checkId)
+    {
+        [$roles, $ids] = $this->context($request);
+        $this->authorizeModule($roles);
+        $check = DB::table('tagore_transport_vehicle_checks')->where('id', $checkId)->whereIn('institution_id', $ids)->first();
+        abort_unless($check, 404);
+        $data = $request->validate([
+            'status' => ['required', 'in:in_progress,resolved'],
+            'notes' => ['required', 'string', 'max:2000'],
+        ]);
+        abort_unless(in_array($check->check_type, ['breakdown', 'scheduled_service'], true), 422, 'Only maintenance and breakdown records can be progressed here.');
+        DB::transaction(function () use ($request, $check, $data) {
+            DB::table('tagore_transport_vehicle_checks')->where('id', $check->id)->update([
+                'status' => $data['status'], 'notes' => trim($data['notes']),
+                'resolved_by' => $data['status'] === 'resolved' ? $request->user()->id : null,
+                'resolved_at' => $data['status'] === 'resolved' ? now() : null, 'updated_at' => now(),
+            ]);
+            DB::table('tagore_audit_events')->insert([
+                'user_id' => $request->user()->id, 'institution_id' => $check->institution_id,
+                'action' => 'TRANSPORT_MAINTENANCE_STATUS_CHANGED', 'entity_type' => 'tagore_transport_vehicle_checks', 'entity_id' => $check->id,
+                'old_values_json' => json_encode(['status' => $check->status]), 'new_values_json' => json_encode(['status' => $data['status']]),
+                'ip_address' => $request->ip(), 'user_agent' => substr((string) $request->userAgent(), 0, 1000),
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+        });
+        return back()->with('success', 'Vehicle maintenance status updated.');
     }
 
     public function gpsPing(Request $request,int $tripId)
