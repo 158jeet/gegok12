@@ -44,7 +44,7 @@ class SendTagoreLateArrivalNotices extends Command
                     'data' => json_encode(['data' => [
                         'title' => 'Student late-arrival alert',
                         'message' => $record->student_name.' arrived '.$record->minutes_late.' minutes late for the '.($record->session === 'afternoon' ? 'afternoon' : 'morning').' session on '.$record->arrival_date.' at '.$record->arrived_at.'.',
-                        'url' => '/tagore/attendance/late-arrivals',
+                        'url' => route('tagore.parent.dashboard'),
                     ]], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES),
                     'read_at' => null, 'created_at' => now(), 'updated_at' => now(),
                 ]);

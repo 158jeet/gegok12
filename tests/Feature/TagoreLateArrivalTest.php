@@ -65,6 +65,7 @@ class TagoreLateArrivalTest extends TestCase
         $payload = json_decode($notification->data, true);
         $this->assertStringContainsString('35 minutes late', $payload['data']['message']);
         $this->assertStringContainsString('Student', $payload['data']['message']);
+        $this->assertSame(route('tagore.parent.dashboard'), $payload['data']['url']);
     }
 
     public function test_arrival_before_expected_time_is_rejected(): void
