@@ -79,10 +79,37 @@ class TagoreManagerDashboardTest extends TestCase
             'grade' => 'A', 'status' => 'published', 'published_at' => now(),
             'created_at' => now(), 'updated_at' => now(),
         ]);
+        $academic = DB::table('student_academics')->where('user_id', $student->id)->whereNull('deleted_at')->first();
+        $class = DB::table('standards_link')->where('id', $academic->standardLink_id)->firstOrFail();
+        $subject = DB::table('subjects')->where('school_id', $student->school_id)
+            ->where('academic_year_id', $academic->academic_year_id)->where('standard_id', $class->standard_id)
+            ->where('section_id', $class->section_id)->where('status', 1)->whereNull('deleted_at')->first();
+        if (!$subject) {
+            $subjectId = DB::table('subjects')->insertGetId([
+                'school_id' => $student->school_id, 'academic_year_id' => $academic->academic_year_id,
+                'standard_id' => $class->standard_id, 'section_id' => $class->section_id,
+                'name' => 'Dashboard Mathematics', 'type' => 'core', 'status' => 1,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $subject = DB::table('subjects')->where('id', $subjectId)->first();
+        }
+        $unitId = DB::table('tagore_syllabus_units')->insertGetId([
+            'institution_id' => $institution->id, 'school_id' => $student->school_id,
+            'academic_year_id' => $academic->academic_year_id, 'standard_link_id' => $class->id,
+            'subject_id' => $subject->id, 'unit_code' => 'DASH-U777', 'title' => 'Dashboard unit',
+            'sequence_no' => 777, 'planned_sessions' => 4, 'created_by' => $owner->id,
+            'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('tagore_syllabus_coverage')->insert([
+            'unit_id' => $unitId, 'completed_sessions' => 2, 'status' => 'approved',
+            'updated_by' => $owner->id, 'approved_by' => $owner->id,
+            'submitted_at' => now(), 'approved_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+        ]);
 
         $this->actingAs($owner)->get(route('tagore.dashboard', ['period' => 7]))
             ->assertOk()->assertSee('Fee collection trend')->assertSee('Admissions trend')
-            ->assertSee('Academic publication trend')->assertSee('₹1,250');
+            ->assertSee('Academic publication trend')->assertSee('Syllabus coverage')
+            ->assertSee('2 of 4 planned sessions completed')->assertSee('Dashboard Mathematics')->assertSee('₹1,250');
 
         $teacher = User::query()->where('email', 'teacher@tagore-demo.local')->firstOrFail();
         $teacherRoleId = (int) DB::table('tagore_roles')->where('code', 'TEACHER')->value('id');

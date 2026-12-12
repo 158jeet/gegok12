@@ -181,37 +181,93 @@
   @if($erp['can_view_finance'] || $erp['can_view_admissions'] || $erp['can_view_academics'])
   <section class="tg-section tg-three" aria-label="Operational trends">
     @if($erp['can_view_finance'])
-    <div class="tg-card" style="padding:18px">
-      <div class="tg-section-head"><div><h3>Fee collection trend</h3><p>Successful receipts · last {{ $analyticsDays }} days</p></div><a class="tg-kpi-link" href="{{ route('tagore.fees.manage') }}">Fee ledger →</a></div>
-      @php($feePeak=max(1,(float)$erp['fee_trend']->max('amount')))
-      <div class="tg-list">@foreach($erp['fee_trend'] as $day)
-        <div class="tg-list-item" style="gap:10px"><span class="tg-list-meta" style="min-width:66px">{{ \Carbon\Carbon::parse($day->day)->format('d M') }}</span><div style="flex:1;min-width:45px;height:8px;background:var(--tg-line);border-radius:99px;overflow:hidden"><div style="height:100%;width:{{ min(100,($day->amount/$feePeak)*100) }}%;background:var(--tg-accent,#2563eb);border-radius:99px"></div></div><strong style="min-width:70px;text-align:right;font-size:12px">₹{{ number_format($day->amount,0) }}</strong></div>
-      @endforeach</div>
-    </div>
+      <div class="tg-card" style="padding:18px">
+        <div class="tg-section-head">
+          <div><h3>Fee collection trend</h3><p>Successful receipts · last {{ $analyticsDays }} days</p></div>
+          <a class="tg-kpi-link" href="{{ route('tagore.fees.manage') }}">Fee ledger →</a>
+        </div>
+        @php
+          $feePeak = max(1, (float) $erp['fee_trend']->max('amount'));
+        @endphp
+        <div class="tg-list">
+          @foreach($erp['fee_trend'] as $day)
+            <div class="tg-list-item" style="gap:10px">
+              <span class="tg-list-meta" style="min-width:66px">{{ \Carbon\Carbon::parse($day->day)->format('d M') }}</span>
+              <div style="flex:1;min-width:45px;height:8px;background:var(--tg-line);border-radius:99px;overflow:hidden"><div style="height:100%;width:{{ min(100,($day->amount/$feePeak)*100) }}%;background:var(--tg-accent,#2563eb);border-radius:99px"></div></div>
+              <strong style="min-width:70px;text-align:right;font-size:12px">₹{{ number_format($day->amount,0) }}</strong>
+            </div>
+          @endforeach
+        </div>
+      </div>
     @endif
     @if($erp['can_view_admissions'])
-    <div class="tg-card" style="padding:18px">
-      <div class="tg-section-head"><div><h3>Admissions trend</h3><p>New leads created · last {{ $analyticsDays }} days</p></div><a class="tg-kpi-link" href="{{ route('tagore.admissions.index') }}">Admissions →</a></div>
-      @php($leadPeak=max(1,(int)$erp['admissions_trend']->max('total')))
-      <div class="tg-list">@foreach($erp['admissions_trend'] as $day)
-        <div class="tg-list-item" style="gap:10px"><span class="tg-list-meta" style="min-width:66px">{{ \Carbon\Carbon::parse($day->day)->format('d M') }}</span><div style="flex:1;min-width:45px;height:8px;background:var(--tg-line);border-radius:99px;overflow:hidden"><div style="height:100%;width:{{ min(100,($day->total/$leadPeak)*100) }}%;background:var(--tg-accent,#2563eb);border-radius:99px"></div></div><strong style="min-width:32px;text-align:right;font-size:12px">{{ $day->total }}</strong></div>
-      @endforeach</div>
-    </div>
+      <div class="tg-card" style="padding:18px">
+        <div class="tg-section-head">
+          <div><h3>Admissions trend</h3><p>New leads created · last {{ $analyticsDays }} days</p></div>
+          <a class="tg-kpi-link" href="{{ route('tagore.admissions.index') }}">Admissions →</a>
+        </div>
+        @php
+          $leadPeak = max(1, (int) $erp['admissions_trend']->max('total'));
+        @endphp
+        <div class="tg-list">
+          @foreach($erp['admissions_trend'] as $day)
+            <div class="tg-list-item" style="gap:10px">
+              <span class="tg-list-meta" style="min-width:66px">{{ \Carbon\Carbon::parse($day->day)->format('d M') }}</span>
+              <div style="flex:1;min-width:45px;height:8px;background:var(--tg-line);border-radius:99px;overflow:hidden"><div style="height:100%;width:{{ min(100,($day->total/$leadPeak)*100) }}%;background:var(--tg-accent,#2563eb);border-radius:99px"></div></div>
+              <strong style="min-width:32px;text-align:right;font-size:12px">{{ $day->total }}</strong>
+            </div>
+          @endforeach
+        </div>
+      </div>
     @endif
     @if($erp['can_view_academics'])
-    <div class="tg-card" style="padding:18px">
-      <div class="tg-section-head"><div><h3>Academic publication trend</h3><p>Published subject results · last {{ $analyticsDays }} days</p></div><a class="tg-kpi-link" href="{{ route('tagore.examinations.index') }}">Examinations →</a></div>
-      @php($resultPeak=max(1,(int)$erp['academic_trend']->max('total')))
-      <div class="tg-list">@foreach($erp['academic_trend'] as $day)
-        <div class="tg-list-item" style="gap:10px"><span class="tg-list-meta" style="min-width:66px">{{ \Carbon\Carbon::parse($day->day)->format('d M') }}</span><div style="flex:1;min-width:45px;height:8px;background:var(--tg-line);border-radius:99px;overflow:hidden"><div style="height:100%;width:{{ min(100,($day->total/$resultPeak)*100) }}%;background:var(--tg-accent,#2563eb);border-radius:99px"></div></div><strong style="min-width:32px;text-align:right;font-size:12px">{{ $day->total }}</strong></div>
-      @endforeach</div>
-    </div>
+      <div class="tg-card" style="padding:18px">
+        <div class="tg-section-head">
+          <div><h3>Academic publication trend</h3><p>Published subject results · last {{ $analyticsDays }} days</p></div>
+          <a class="tg-kpi-link" href="{{ route('tagore.examinations.index') }}">Examinations →</a>
+        </div>
+        @php
+          $resultPeak = max(1, (int) $erp['academic_trend']->max('total'));
+        @endphp
+        <div class="tg-list">
+          @foreach($erp['academic_trend'] as $day)
+            <div class="tg-list-item" style="gap:10px">
+              <span class="tg-list-meta" style="min-width:66px">{{ \Carbon\Carbon::parse($day->day)->format('d M') }}</span>
+              <div style="flex:1;min-width:45px;height:8px;background:var(--tg-line);border-radius:99px;overflow:hidden"><div style="height:100%;width:{{ min(100,($day->total/$resultPeak)*100) }}%;background:var(--tg-accent,#2563eb);border-radius:99px"></div></div>
+              <strong style="min-width:32px;text-align:right;font-size:12px">{{ $day->total }}</strong>
+            </div>
+          @endforeach
+        </div>
+        <div class="tg-divider"></div>
+        <div class="tg-section-head">
+          <div><h4>Syllabus coverage</h4><p>{{ $erp['syllabus_coverage']['completed'] }} of {{ $erp['syllabus_coverage']['planned'] }} planned sessions completed</p></div>
+          <a class="tg-kpi-link" href="{{ route('tagore.syllabus.index') }}">Coverage plan →</a>
+        </div>
+        <div style="display:flex;align-items:center;gap:12px;margin:10px 0">
+          <strong style="font-size:26px">{{ number_format($erp['syllabus_coverage']['percent'],1) }}%</strong>
+          <span class="tg-list-meta">{{ $erp['syllabus_coverage']['approved'] }} units approved · {{ $erp['syllabus_coverage']['submitted'] }} awaiting approval · {{ $erp['syllabus_coverage']['units'] }} active units</span>
+        </div>
+        <div style="height:9px;background:var(--tg-line);border-radius:99px;overflow:hidden"><div style="height:100%;width:{{ min(100,$erp['syllabus_coverage']['percent']) }}%;background:var(--tg-accent,#2563eb);border-radius:99px"></div></div>
+        @if($erp['syllabus_by_subject']->isNotEmpty())
+          <div class="tg-list" style="margin-top:12px">
+            @foreach($erp['syllabus_by_subject'] as $subject)
+              <div class="tg-list-item"><span class="tg-list-meta">{{ $subject->subject_name }}</span><strong>{{ $subject->completed }} / {{ $subject->planned }} sessions</strong></div>
+            @endforeach
+          </div>
+        @else
+          <div class="tg-empty"><strong>No syllabus plan recorded</strong><span>Add subject units and planned sessions to start tracking curriculum pacing.</span></div>
+        @endif
+      </div>
     @endif
   </section>
   @endif
   @else
   <section class="tg-card" style="padding:20px;margin-bottom:18px">
-    <div class="tg-section-head"><div><h2>Your student workspace</h2><p>Your account is signed in. Use the student portal for classes, assignments, homework and results.</p></div><a class="tg-btn primary" href="{{ url('/student/dashboard') }}">Open student portal →</a><a class="tg-btn" href="{{ route('tagore.results.student', auth()->id()) }}">My published results</a></div>
+    <div class="tg-section-head">
+      <div><h2>Your student workspace</h2><p>Your account is signed in. Use the student portal for classes, assignments, homework and results.</p></div>
+      <a class="tg-btn primary" href="{{ url('/student/dashboard') }}">Open student portal →</a>
+      <a class="tg-btn" href="{{ route('tagore.results.student', auth()->id()) }}">My published results</a>
+    </div>
   </section>
   @endif
 
