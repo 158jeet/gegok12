@@ -66,12 +66,18 @@ class CashierController extends Controller
         $institutions = DB::table('tagore_institutions')->whereIn('id', $institutionIds)
             ->orderBy('display_name')->get(['id', 'display_name']);
         $activeShift = DB::table('tagore_cashier_shifts')->where('cashier_user_id', $request->user()->id)->where('status', 'open')->first();
+        $shiftModeTotals = $activeShift
+            ? DB::table('tagore_payments')->where('cashier_shift_id', $activeShift->id)->where('status', 'success')
+                ->whereIn('payment_mode', ['upi', 'card', 'cheque', 'bank_transfer', 'other'])
+                ->select('payment_mode')->selectRaw('COUNT(*) as transactions, COALESCE(SUM(amount),0) as amount')
+                ->groupBy('payment_mode')->get()
+            : collect();
         $recentShifts = DB::table('tagore_cashier_shifts as s')
             ->join('tagore_institutions as i', 'i.id', '=', 's.institution_id')
             ->where('s.cashier_user_id', $request->user()->id)->orderByDesc('s.opened_at')->limit(10)
             ->get(['s.*', 'i.display_name as institution_name']);
 
-        return view('tagore.cashier.index', compact('roles', 'filters', 'summary', 'modeTotals', 'transactions', 'dueStudents', 'institutions', 'activeShift', 'recentShifts'));
+        return view('tagore.cashier.index', compact('roles', 'filters', 'summary', 'modeTotals', 'transactions', 'dueStudents', 'institutions', 'activeShift', 'shiftModeTotals', 'recentShifts'));
     }
 
     public function family(Request $request): View
@@ -362,6 +368,12 @@ class CashierController extends Controller
             'denominations.5' => ['nullable', 'integer', 'min:0', 'max:100000'],
             'denominations.2' => ['nullable', 'integer', 'min:0', 'max:100000'],
             'denominations.1' => ['nullable', 'integer', 'min:0', 'max:100000'],
+            'non_cash_actuals' => ['nullable', 'array'],
+            'non_cash_actuals.upi' => ['nullable', 'numeric', 'min:0', 'max:100000000'],
+            'non_cash_actuals.card' => ['nullable', 'numeric', 'min:0', 'max:100000000'],
+            'non_cash_actuals.cheque' => ['nullable', 'numeric', 'min:0', 'max:100000000'],
+            'non_cash_actuals.bank_transfer' => ['nullable', 'numeric', 'min:0', 'max:100000000'],
+            'non_cash_actuals.other' => ['nullable', 'numeric', 'min:0', 'max:100000000'],
             'variance_note' => ['nullable', 'string', 'max:1000'],
         ]);
 
@@ -378,18 +390,39 @@ class CashierController extends Controller
             $expectedCash = round((float) $shift->opening_float + $cashCollected, 2);
             $actualCash = round($actualCash, 2);
             $variance = round($actualCash - $expectedCash, 2);
-            abort_if(abs($variance) > 0.009 && trim((string) ($data['variance_note'] ?? '')) === '', 422,
-                'A variance explanation is required when counted cash differs from expected cash.');
+            $paymentModeTotals = DB::table('tagore_payments')->where('cashier_shift_id', $shiftId)
+                ->where('status', 'success')->whereIn('payment_mode', ['upi', 'card', 'cheque', 'bank_transfer', 'other'])
+                ->select('payment_mode')->selectRaw('COALESCE(SUM(amount),0) as amount')
+                ->groupBy('payment_mode')->pluck('amount', 'payment_mode')->map(fn ($amount) => round((float) $amount, 2))->all();
+            $paymentModeActuals = [];
+            $paymentModeVariances = [];
+            foreach (['upi', 'card', 'cheque', 'bank_transfer', 'other'] as $mode) {
+                $expectedMode = round((float) ($paymentModeTotals[$mode] ?? 0), 2);
+                if ($expectedMode > 0 && !isset($data['non_cash_actuals'][$mode])) {
+                    abort(422, 'Enter the statement / terminal total for every non-cash payment mode used in this shift.');
+                }
+                $actualMode = round((float) ($data['non_cash_actuals'][$mode] ?? 0), 2);
+                $paymentModeActuals[$mode] = $actualMode;
+                $paymentModeVariances[$mode] = round($actualMode - $expectedMode, 2);
+            }
+            $hasNonCashVariance = collect($paymentModeVariances)->contains(fn ($amount) => abs((float) $amount) > 0.009);
+            abort_if((abs($variance) > 0.009 || $hasNonCashVariance) && trim((string) ($data['variance_note'] ?? '')) === '', 422,
+                'A variance explanation is required when counted cash or non-cash settlement totals differ from expected collections.');
 
             DB::table('tagore_cashier_shifts')->where('id', $shiftId)->update([
                 'denominations_json' => json_encode($denominations), 'cash_collected' => round($cashCollected, 2),
                 'expected_cash' => $expectedCash, 'actual_cash' => $actualCash, 'cash_variance' => $variance,
+                'payment_mode_totals_json' => json_encode($paymentModeTotals),
+                'payment_mode_actuals_json' => json_encode($paymentModeActuals),
+                'payment_mode_variances_json' => json_encode($paymentModeVariances),
                 'variance_note' => $data['variance_note'] ?? null, 'closed_at' => now(),
                 'status' => 'closed', 'review_status' => 'pending_review', 'active_guard' => null, 'updated_at' => now(),
             ]);
             $this->auditShift($request, (int) $shift->institution_id, 'CASHIER_SHIFT_CLOSED', $shiftId, [
                 'cash_collected' => $cashCollected, 'expected_cash' => $expectedCash,
                 'actual_cash' => $actualCash, 'cash_variance' => $variance, 'denominations' => $denominations,
+                'payment_mode_totals' => $paymentModeTotals, 'payment_mode_actuals' => $paymentModeActuals,
+                'payment_mode_variances' => $paymentModeVariances,
             ]);
         });
         return back()->with('success', 'Shift closed and submitted to Owner / Accounts for review.');

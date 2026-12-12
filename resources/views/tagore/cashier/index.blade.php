@@ -53,7 +53,7 @@
   </section>
   @if($roles->contains('CASHIER'))
   <section class="tg-section" id="cashier-shift">
-    <div class="tg-section-head"><div><h2>Cash drawer & shift control</h2><p>Counter collections require an open shift. Closing reconciles the cash drawer and sends any variance for finance review.</p></div><span class="tg-status">{{ $activeShift ? 'Shift #' . $activeShift->id . ' open' : 'No open shift' }}</span></div>
+    <div class="tg-section-head"><div><h2>Cash drawer & shift control</h2><p>Counter collections require an open shift. Closing reconciles cash by denomination and non-cash receipts against terminal / bank statements; variances go to finance review.</p></div><span class="tg-status">{{ $activeShift ? 'Shift #' . $activeShift->id . ' open' : 'No open shift' }}</span></div>
     @if(!$activeShift)
       <form class="tg-card cashier-filter" method="POST" action="{{ route('tagore.cashier.shift.open') }}" style="padding:14px">
         @csrf
@@ -71,14 +71,24 @@
           <div class="cashier-filter" style="grid-template-columns:repeat(3,minmax(0,1fr))">
             @foreach([500,200,100,50,20,10,5,2,1] as $note)<label>₹{{ $note }} notes / coins<input type="number" min="0" max="100000" step="1" name="denominations[{{ $note }}]" value="0" required></label>@endforeach
           </div>
-          <label style="display:grid;gap:5px;margin-top:10px">Variance explanation (mandatory if counted cash differs)<input name="variance_note" maxlength="1000" placeholder="Explain shortage / excess if any"></label>
+          <h3 style="margin-top:18px">Reconcile non-cash settlements</h3>
+          <p class="cashier-muted">Compare each mode against the UPI / bank / POS settlement statement. A variance requires an explanation and is sent for Accounts review.</p>
+          <div class="cashier-filter" style="grid-template-columns:repeat(2,minmax(0,1fr))">
+            @foreach(['upi'=>'UPI / QR','card'=>'Card / POS','cheque'=>'Cheque','bank_transfer'=>'Bank transfer','other'=>'Other'] as $modeKey=>$modeLabel)
+              @php($modeTotal = $shiftModeTotals->firstWhere('payment_mode',$modeKey))
+              <label>{{ $modeLabel }} expected ₹{{ number_format((float)($modeTotal->amount ?? 0),2) }}
+                <input type="number" name="non_cash_actuals[{{ $modeKey }}]" min="0" max="100000000" step="0.01" value="{{ ($modeTotal && (float)$modeTotal->amount > 0) ? '' : '0.00' }}" {{ ($modeTotal && (float)$modeTotal->amount > 0) ? 'required' : '' }}>
+              </label>
+            @endforeach
+          </div>
+          <label style="display:grid;gap:5px;margin-top:10px">Variance explanation (mandatory if cash or non-cash totals differ)<input name="variance_note" maxlength="1000" placeholder="Explain shortage / excess / settlement difference"></label>
           <button class="tg-btn primary" type="submit" style="margin-top:12px">Close shift & submit reconciliation</button>
         </form>
       </div>
     @endif
     @if($recentShifts->isNotEmpty())
-      <div class="tg-card" style="padding:14px;margin-top:12px"><h3>Recent shift history</h3><div class="tg-table-wrap"><table class="table cashier-table"><thead><tr><th>Shift</th><th>Institution</th><th>Opened</th><th>Closed</th><th>Expected</th><th>Counted</th><th>Variance</th><th>Review</th></tr></thead><tbody>
-      @foreach($recentShifts as $shift)<tr><td>#{{ $shift->id }}</td><td>{{ $shift->institution_name }}</td><td>{{ $shift->opened_at }}</td><td>{{ $shift->closed_at ?: 'Open' }}</td><td>₹{{ number_format((float)$shift->expected_cash,2) }}</td><td>₹{{ number_format((float)$shift->actual_cash,2) }}</td><td>₹{{ number_format((float)$shift->cash_variance,2) }}</td><td>{{ str_replace('_',' ',$shift->review_status) }}</td></tr>@endforeach
+      <div class="tg-card" style="padding:14px;margin-top:12px"><h3>Recent shift history</h3><div class="tg-table-wrap"><table class="table cashier-table"><thead><tr><th>Shift</th><th>Institution</th><th>Opened</th><th>Closed</th><th>Expected cash</th><th>Counted cash</th><th>Cash variance</th><th>Non-cash reconciliation</th><th>Review</th></tr></thead><tbody>
+      @foreach($recentShifts as $shift)<tr><td>#{{ $shift->id }}</td><td>{{ $shift->institution_name }}</td><td>{{ $shift->opened_at }}</td><td>{{ $shift->closed_at ?: 'Open' }}</td><td>₹{{ number_format((float)$shift->expected_cash,2) }}</td><td>₹{{ number_format((float)$shift->actual_cash,2) }}</td><td>₹{{ number_format((float)$shift->cash_variance,2) }}</td><td>{{ $shift->payment_mode_totals_json ? 'Mode totals captured' : 'Not available' }}</td><td>{{ str_replace('_',' ',$shift->review_status) }}</td></tr>@endforeach
       </tbody></table></div></div>
     @endif
   </section>

@@ -54,8 +54,23 @@ class TagoreCashierShiftTest extends TestCase
         $this->assertNotNull($payment);
         $this->assertSame((int) $shift->id, (int) $payment->cashier_shift_id);
 
+        $this->actingAs($cashier)->post(route('tagore.fees.payment', $student->id), [
+            'amount' => 20, 'payment_mode' => 'upi', 'reference_number' => 'QA-UPI-WITH-SHIFT',
+        ])->assertRedirect()->assertSessionHas('success');
+
         $this->actingAs($cashier)->post(route('tagore.cashier.shift.close', $shift->id), [
             'denominations' => [500=>0,200=>0,100=>1,50=>1,20=>0,10=>0,5=>0,2=>0,1=>0],
+        ])->assertStatus(422);
+        $this->assertDatabaseHas('tagore_cashier_shifts', ['id' => $shift->id, 'status' => 'open']);
+
+        $this->actingAs($cashier)->post(route('tagore.cashier.shift.close', $shift->id), [
+            'denominations' => [500=>0,200=>0,100=>1,50=>1,20=>0,10=>0,5=>0,2=>0,1=>0],
+            'non_cash_actuals' => ['upi'=>19, 'card'=>0, 'cheque'=>0, 'bank_transfer'=>0, 'other'=>0],
+        ])->assertStatus(422);
+
+        $this->actingAs($cashier)->post(route('tagore.cashier.shift.close', $shift->id), [
+            'denominations' => [500=>0,200=>0,100=>1,50=>1,20=>0,10=>0,5=>0,2=>0,1=>0],
+            'non_cash_actuals' => ['upi'=>20, 'card'=>0, 'cheque'=>0, 'bank_transfer'=>0, 'other'=>0],
         ])->assertRedirect()->assertSessionHas('success');
 
         $closed = DB::table('tagore_cashier_shifts')->where('id', $shift->id)->first();
@@ -64,6 +79,9 @@ class TagoreCashierShiftTest extends TestCase
         $this->assertEquals(150.00, (float) $closed->expected_cash);
         $this->assertEquals(150.00, (float) $closed->actual_cash);
         $this->assertEquals(0.00, (float) $closed->cash_variance);
+        $this->assertSame(20.0, (float) json_decode($closed->payment_mode_totals_json, true)['upi']);
+        $this->assertSame(20.0, (float) json_decode($closed->payment_mode_actuals_json, true)['upi']);
+        $this->assertSame(0.0, (float) json_decode($closed->payment_mode_variances_json, true)['upi']);
         $this->assertNull($closed->active_guard);
         $this->assertDatabaseHas('tagore_audit_events', [
             'user_id' => $cashier->id, 'action' => 'CASHIER_SHIFT_OPENED',
@@ -87,6 +105,7 @@ class TagoreCashierShiftTest extends TestCase
 
         $this->actingAs($cashier)->post(route('tagore.cashier.shift.close', $shift->id), [
             'denominations' => [500=>0,200=>0,100=>0,50=>0,20=>0,10=>0,5=>0,2=>0,1=>0],
+            'non_cash_actuals' => [],
         ])->assertStatus(422);
 
         $this->assertDatabaseHas('tagore_cashier_shifts', ['id' => $shift->id, 'status' => 'open']);

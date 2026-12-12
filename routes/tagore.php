@@ -438,6 +438,8 @@ Route::post('/communication/wallet', [CommunicationController::class, 'saveWalle
     Route::post('/transport/route', [TransportController::class, 'route'])->name('tagore.transport.route');
     Route::post('/transport/vehicle', [TransportController::class, 'vehicle'])->name('tagore.transport.vehicle');
     Route::post('/transport/driver', [TransportController::class, 'driver'])->name('tagore.transport.driver');
+    Route::post('/transport/vehicle-checks', [TransportController::class, 'storeVehicleCheck'])->name('tagore.transport.vehicle-checks.store');
+    Route::patch('/transport/vehicle-checks/{checkId}', [TransportController::class, 'updateVehicleCheck'])->whereNumber('checkId')->name('tagore.transport.vehicle-checks.update');
     Route::post('/transport/trip', [TransportController::class, 'startTrip'])->name('tagore.transport.trip');
     Route::post('/transport/trip/{tripId}/gps', [TransportController::class, 'gpsPing'])->whereNumber('tripId')->name('tagore.transport.gps');
     Route::get('/transport/trip/{tripId}/live', [TransportController::class, 'live'])->whereNumber('tripId')->name('tagore.transport.live');
