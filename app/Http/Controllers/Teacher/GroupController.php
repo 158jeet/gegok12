@@ -108,13 +108,16 @@ class GroupController extends Controller
             ->where('school_id', Auth::user()->school_id)
             ->where('status', 1)
             ->whereNull('deleted_at')
-            ->whereExists(function ($query) {
-                $query->selectRaw('1')
-                    ->from('class_teacher_links as ctl')
-                    ->whereColumn('ctl.standardLink_id', 'standards_link.id')
-                    ->where('ctl.teacher_id', Auth::id())
-                    ->where('ctl.status', 1)
-                    ->whereNull('ctl.deleted_at');
+            ->where(function ($query) {
+                $query->where('class_teacher_id', Auth::id())
+                    ->orWhereExists(function ($assignment) {
+                        $assignment->selectRaw('1')
+                            ->from('class_teacher_links as ctl')
+                            ->whereColumn('ctl.standardLink_id', 'standards_link.id')
+                            ->where('ctl.teacher_id', Auth::id())
+                            ->where('ctl.status', 1)
+                            ->whereNull('ctl.deleted_at');
+                    });
             });
     }
 }

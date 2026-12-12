@@ -40,6 +40,7 @@ use App\Http\Controllers\Tagore\ReportController;
 use App\Http\Controllers\Tagore\UsageAnalyticsController;
 use App\Http\Controllers\Tagore\SecurityController;
 use App\Http\Controllers\Tagore\LearningController;
+use App\Http\Controllers\Tagore\SyllabusCoverageController;
 use App\Http\Controllers\Tagore\ExaminationController;
 use App\Http\Controllers\Tagore\PlatformController;
 use App\Http\Controllers\Tagore\DocumentController;
@@ -352,6 +353,10 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::patch('/hostel/maintenance/{requestId}', [HostelController::class, 'updateMaintenance'])->whereNumber('requestId')->name('tagore.hostel.maintenance.update');
 
     Route::get('/learning', [LearningController::class, 'index'])->name('tagore.learning.index');
+    Route::get('/academics/syllabus', [SyllabusCoverageController::class, 'index'])->name('tagore.syllabus.index');
+    Route::post('/academics/syllabus/units', [SyllabusCoverageController::class, 'store'])->name('tagore.syllabus.units.store');
+    Route::patch('/academics/syllabus/units/{unitId}/coverage', [SyllabusCoverageController::class, 'updateCoverage'])->whereNumber('unitId')->name('tagore.syllabus.units.coverage');
+    Route::patch('/academics/syllabus/units/{unitId}/approve', [SyllabusCoverageController::class, 'approve'])->whereNumber('unitId')->name('tagore.syllabus.units.approve');
     Route::get('/learning/surveys/{surveyId}/results', [LearningController::class, 'surveyResults'])->whereNumber('surveyId')->name('tagore.learning.survey.results');
     Route::get('/website', [\App\Http\Controllers\Tagore\WebsiteController::class, 'index'])->name('tagore.website.index');
     Route::post('/website/site', [\App\Http\Controllers\Tagore\WebsiteController::class, 'storeSite'])->name('tagore.website.site.store');
