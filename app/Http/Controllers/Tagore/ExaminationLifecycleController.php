@@ -37,7 +37,8 @@ class ExaminationLifecycleController extends Controller
             ->orderBy('exam_date')->orderBy('start_time')->orderBy('subject_name')->get();
         abort_if($subjects->isEmpty(), 409, 'The examination schedule has not been published yet.');
 
-        return view('tagore.examinations.admit-card', compact('exam', 'student', 'subjects'));
+        $isStudent = $isSelf;
+        return view('tagore.examinations.admit-card', compact('exam', 'student', 'subjects', 'isStudent'));
     }
 
     public function availableAdmitCards(Request $request)
@@ -46,6 +47,7 @@ class ExaminationLifecycleController extends Controller
         abort_unless($roles->contains('PARENT') || $roles->contains('STUDENT'), 403);
         $studentIds = $this->visibleStudentIds($request, $roles);
         abort_unless($studentIds !== [], 403);
+        $isStudent = $roles->contains('STUDENT');
         $exams = DB::table('tagore_exams as e')
             ->join('tagore_institutions as i', 'i.id', '=', 'e.institution_id')
             ->join('student_academics as sa', function ($join) {
@@ -63,7 +65,7 @@ class ExaminationLifecycleController extends Controller
                 'e.id as exam_id', 'e.name as exam_name', 'e.exam_type', 'e.start_date', 'e.end_date',
                 'i.display_name as institution_name', 'u.id as student_id', 'u.name as student_name', 'sa.roll_number',
             ]);
-        return view('tagore.examinations.available-admit-cards', compact('exams'));
+        return view('tagore.examinations.available-admit-cards', compact('exams', 'isStudent'));
     }
 
     public function admitCards(Request $request, int $examId)

@@ -104,7 +104,14 @@ class TagoreExaminationTest extends TestCase
     {
         $parent = User::query()->where('email', 'parent@tagore-demo.local')->firstOrFail();
         $this->actingAs($parent)->get(route('tagore.examinations.admit-cards.available'))
-            ->assertOk()->assertSee('Upcoming examination admit cards');
+            ->assertOk()->assertSee('Upcoming examination admit cards')->assertSee('Family workspace')->assertSee(route('tagore.parent.dashboard'));
+    }
+
+    public function test_student_can_open_admit_card_index_and_return_to_student_workspace(): void
+    {
+        $student = User::query()->where('email', 'student@tagore-demo.local')->firstOrFail();
+        $this->actingAs($student)->get(route('tagore.examinations.admit-cards.available'))
+            ->assertOk()->assertSee('Student workspace')->assertSee(route('tagore.dashboard'));
     }
 
     public function test_parent_revaluation_request_and_owner_decision_update_result_with_audit(): void
