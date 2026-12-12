@@ -24,6 +24,33 @@ class TagoreDocumentAccessTest extends TestCase
         parent::tearDown();
     }
 
+    private function createSecondInstitution(object $firstInstitution): object
+    {
+        $now = now();
+        $schoolId = DB::table('schools')->insertGetId([
+            'name' => 'Document Scope Test School',
+            'email' => 'document-scope-'.uniqid().'@tagore-demo.local',
+            'phone' => '9000000002',
+            'status' => 1,
+            'slug' => 'document-scope-'.uniqid(),
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+        $groupId = (int) DB::table('tagore_groups')->where('code', 'TAGORE')->value('id');
+        $institutionId = DB::table('tagore_institutions')->insertGetId([
+            'tagore_group_id' => $groupId,
+            'school_id' => $schoolId,
+            'code' => 'DOC-SCOPE-'.$schoolId,
+            'display_name' => 'Document Scope Test School',
+            'type' => 'school',
+            'status' => 'active',
+            'created_at' => $now,
+            'updated_at' => $now,
+        ]);
+
+        return DB::table('tagore_institutions')->where('id', $institutionId)->first();
+    }
+
     private function createDocument(int $institutionId, ?string $accessRoles = null): int
     {
         $documentId = DB::table('tagore_document_records')->insertGetId([
@@ -85,17 +112,17 @@ class TagoreDocumentAccessTest extends TestCase
     public function test_document_upload_rejects_a_student_owned_by_another_institution(): void
     {
         $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
-        $institutions = DB::table('tagore_institutions')->where('status', 'active')->whereNull('deleted_at')->orderBy('id')->limit(2)->get();
-        $this->assertCount(2, $institutions);
+        $firstInstitution = DB::table('tagore_institutions')->where('status', 'active')->whereNull('deleted_at')->orderBy('id')->firstOrFail();
+        $otherInstitution = $this->createSecondInstitution($firstInstitution);
         $foreignStudent = User::factory()->create([
-            'school_id' => $institutions[1]->school_id,
+            'school_id' => $otherInstitution->school_id,
             'usergroup_id' => 6,
             'name' => 'Foreign document student',
         ]);
         Storage::fake('private');
 
         $this->actingAs($owner)->post(route('tagore.documents.upload'), [
-            'institution_id' => $institutions[0]->id,
+            'institution_id' => $firstInstitution->id,
             'title' => 'Foreign student record',
             'document_type' => 'identity',
             'owner_type' => 'student',
@@ -127,7 +154,7 @@ class TagoreDocumentAccessTest extends TestCase
     public function test_institution_scoped_owner_cannot_read_another_institutions_document_history(): void
     {
         $firstInstitution = DB::table('tagore_institutions')->where('status', 'active')->whereNull('deleted_at')->orderBy('id')->firstOrFail();
-        $otherInstitution = DB::table('tagore_institutions')->where('status', 'active')->whereNull('deleted_at')->where('id', '<>', $firstInstitution->id)->orderBy('id')->firstOrFail();
+        $otherInstitution = $this->createSecondInstitution($firstInstitution);
 
         $scopedOwner = User::factory()->create([
             'school_id' => $firstInstitution->school_id,
