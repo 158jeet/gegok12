@@ -22,6 +22,7 @@ class ExaminationLifecycleController extends Controller
             ->where('parent_user_id', $request->user()->id)->where('student_id', $studentId)
             ->where('status', 'active')->exists();
         $isManager = $roles->intersect(self::MANAGERS)->isNotEmpty();
+        abort_unless($isManager || in_array($exam->status, ['marks_entry', 'moderated', 'published'], true), 404);
         abort_unless($isSelf || $isParent || ($isManager && in_array((int) $exam->institution_id, $institutionIds, true)), 403);
 
         $student = DB::table('users as u')
@@ -53,7 +54,7 @@ class ExaminationLifecycleController extends Controller
             })
             ->join('users as u', 'u.id', '=', 'sa.user_id')
             ->whereIn('u.id', $studentIds)->whereIn('e.institution_id', $institutionIds)
-            ->where('u.usergroup_id', 6)->where('e.status', '<>', 'withdrawn')
+            ->where('u.usergroup_id', 6)->whereIn('e.status', ['marks_entry', 'moderated', 'published'])
             ->whereDate('e.end_date', '>=', today())->whereNull('u.deleted_at')->whereNull('sa.deleted_at')
             ->whereExists(function ($query) {
                 $query->selectRaw('1')->from('tagore_exam_subjects as es')->whereColumn('es.exam_id', 'e.id');

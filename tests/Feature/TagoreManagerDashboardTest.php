@@ -109,7 +109,7 @@ class TagoreManagerDashboardTest extends TestCase
         $this->actingAs($owner)->get(route('tagore.dashboard', ['period' => 7]))
             ->assertOk()->assertSee('Fee collection trend')->assertSee('Admissions trend')
             ->assertSee('Academic publication trend')->assertSee('Syllabus coverage')
-            ->assertSee('2 of 4 planned sessions completed')->assertSee('Dashboard Mathematics')->assertSee('₹1,250');
+            ->assertSee('2 of 4 planned sessions completed')->assertSee('2 / 4 sessions')->assertSee('₹1,250');
 
         $teacher = User::query()->where('email', 'teacher@tagore-demo.local')->firstOrFail();
         $teacherRoleId = (int) DB::table('tagore_roles')->where('code', 'TEACHER')->value('id');

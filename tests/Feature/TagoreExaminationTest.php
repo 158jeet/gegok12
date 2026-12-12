@@ -213,7 +213,7 @@ class TagoreExaminationTest extends TestCase
                 'standard_id' => $class->standard_id, 'standard_link_id' => $class->id,
                 'name' => 'Admit card acceptance exam', 'exam_type' => 'annual',
                 'start_date' => today()->addDays(7)->toDateString(), 'end_date' => today()->addDays(9)->toDateString(),
-                'status' => 'draft', 'created_by' => $owner->id, 'created_at' => now(), 'updated_at' => now(),
+                'status' => 'marks_entry', 'created_by' => $owner->id, 'created_at' => now(), 'updated_at' => now(),
             ]);
             $subject = DB::table('subjects')->where('school_id', $student->school_id)
                 ->where('academic_year_id', $academic->academic_year_id)->where('standard_id', $class->standard_id)
@@ -233,7 +233,10 @@ class TagoreExaminationTest extends TestCase
                 'start_time' => '09:00:00', 'duration_minutes' => 180, 'created_at' => now(), 'updated_at' => now(),
             ]);
 
-            $this->actingAs($parent)->get(route('tagore.examinations.admit-card', [$examId, $student->id]))
+            DB::table('tagore_exams')->where('id', $examId)->update(['status' => 'draft']);
+            $this->actingAs($parent)->get(route('tagore.examinations.admit-card', [$examId, $student->id]))->assertNotFound();
+            DB::table('tagore_exams')->where('id', $examId)->update(['status' => 'marks_entry']);
+            $this->get(route('tagore.examinations.admit-card', [$examId, $student->id]))
                 ->assertOk()->assertSee('Examination Admit Card')->assertSee($student->name)->assertSee($subject->name);
 
             $unlinked = User::query()->where('usergroup_id', 6)->where('id', '<>', $student->id)
