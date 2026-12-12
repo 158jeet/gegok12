@@ -430,7 +430,7 @@ class StudentDetailsController extends Controller
         catch(Exception $e)
         {
             Log::info($e->getMessage());
-            dd($e->getMessage());
+            throw $e;
         }
     } 
 

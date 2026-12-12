@@ -252,7 +252,7 @@ trait EventProcess
         catch(Exception $e)
         { 
             Log::info($e->getMessage());
-            dd($e->getMessage());
+            throw $e;
         }  
     }
 
@@ -315,7 +315,7 @@ trait EventProcess
         catch(Exception $e)
         { 
             Log::info($e->getMessage());
-            dd($e->getMessage());
+            throw $e;
         }  
     }
 
@@ -345,7 +345,7 @@ trait EventProcess
         catch(Exception $e)
         { 
             Log::info($e->getMessage());
-            dd($e->getMessage());
+            throw $e;
         }  
     }
 

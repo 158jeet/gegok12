@@ -468,7 +468,7 @@ public function create(Request $request)
         catch(Exception $e)
         {
             Log::info($e->getMessage());
-            dd($e->getMessage());
+            throw $e;
         }
     }
 
@@ -624,7 +624,7 @@ public function create(Request $request)
         catch(Exception $e)
         {
             Log::info($e->getMessage());
-            dd($e->getMessage());
+            throw $e;
         }
     }
 
@@ -670,7 +670,7 @@ public function create(Request $request)
         catch(Exception $e)
         {
             Log::info($e->getMessage());
-            dd($e->getMessage());
+            throw $e;
         }
     }
 
@@ -714,7 +714,7 @@ public function create(Request $request)
         catch(Exception $e)
         {
             Log::info($e->getMessage());
-            dd($e->getMessage());
+            throw $e;
         }
     }
 }

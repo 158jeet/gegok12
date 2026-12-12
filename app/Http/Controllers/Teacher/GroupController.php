@@ -6,69 +6,115 @@
 namespace App\Http\Controllers\Teacher;
 
 use App\Http\Controllers\Controller;
-use Illuminate\Http\Request;
 use App\Http\Requests\AddGroupMembersRequest;
 use App\Http\Requests\GroupStoreRequest;
 use App\Http\Resources\GroupResource;
-use App\Models\GroupMember;
 use App\Models\Group;
+use App\Models\GroupMember;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 class GroupController extends Controller
 {
     public function store(GroupStoreRequest $request)
     {
+        $standardLink = $this->schoolStandardLinks()
+            ->where('id', (int) $request->standards_link_id)
+            ->first();
+        abort_unless($standardLink, 404);
+
         $group = Group::create([
             'group_name' => $request->group_name,
-            'standardLink_id' => $request->standards_link_id,
+            'standardLink_id' => $standardLink->id,
         ]);
 
         return response()->json([
             'status' => true,
             'message' => 'Group created successfully',
-            'data' => $group
+            'data' => $group,
         ]);
     }
+
     public function index($standardLinkId)
     {
-        $groups = Group::where('standardLink_id', $standardLinkId)
-            ->latest()
-            ->get();
+        $standardLink = $this->schoolStandardLinks()->where('id', (int) $standardLinkId)->first();
+        abort_unless($standardLink, 404);
+
+        $groups = Group::where('standardLink_id', $standardLink->id)
+            ->latest()->get();
 
         return response()->json([
             'success' => true,
             'message' => 'Group List',
-            'data'    => GroupResource::collection($groups)
+            'data' => GroupResource::collection($groups),
         ], 200);
     }
+
     public function list()
     {
-        $groups = Group::get();
-        dd($groups);
+        $standardLinkIds = $this->schoolStandardLinks()->pluck('id');
+
+        $groups = Group::whereIn('standardLink_id', $standardLinkIds)
+            ->latest()->get();
 
         return response()->json([
-            'data'    => GroupResource::collection($groups)
+            'success' => true,
+            'data' => GroupResource::collection($groups),
         ]);
     }
 
     public function addMembers(AddGroupMembersRequest $request)
     {
-        $request->validate([
-            'group_id' => 'required|exists:groups,id',
-            'selectedUsers' => 'required|array',
-        ]);
+        $group = Group::query()
+            ->whereKey((int) $request->group_id)
+            ->whereIn('standardLink_id', $this->schoolStandardLinks()->pluck('id'))
+            ->first();
+        abort_unless($group, 404);
 
-        foreach ($request->selectedUsers as $studentId)
-        {
-            GroupMember::create(
-            [
-                'group_id'  => $request->group_id,
-                'member_id' => $studentId,
-                'member_type' => 'student',
-            ]);
-        }
+        $studentIds = collect($request->selectedUsers)
+            ->map(fn ($id) => (int) $id)->unique()->values();
+        $validStudentIds = DB::table('users as u')
+            ->join('student_academics as sa', 'sa.user_id', '=', 'u.id')
+            ->whereIn('u.id', $studentIds)
+            ->where('u.school_id', Auth::user()->school_id)
+            ->where('u.usergroup_id', 6)
+            ->where('u.status', 'active')
+            ->whereNull('u.deleted_at')
+            ->where('sa.standardLink_id', (int) $group->standardLink_id)
+            ->where('sa.school_id', Auth::user()->school_id)
+            ->whereNull('sa.deleted_at')
+            ->distinct()->pluck('u.id')->map(fn ($id) => (int) $id)->values();
+
+        abort_unless($validStudentIds->count() === $studentIds->count(), 422, 'Every selected student must be active and belong to your school.');
+
+        DB::transaction(function () use ($group, $studentIds) {
+            foreach ($studentIds as $studentId) {
+                GroupMember::firstOrCreate([
+                    'group_id' => $group->id,
+                    'member_id' => $studentId,
+                    'member_type' => 'student',
+                ]);
+            }
+        });
 
         return response()->json([
-            'message' => 'Students added to group successfully'
+            'message' => 'Students added to group successfully',
         ]);
+    }
+
+    private function schoolStandardLinks()
+    {
+        return DB::table('standards_link')
+            ->where('school_id', Auth::user()->school_id)
+            ->where('status', 1)
+            ->whereNull('deleted_at')
+            ->whereExists(function ($query) {
+                $query->selectRaw('1')
+                    ->from('class_teacher_links as ctl')
+                    ->whereColumn('ctl.standardLink_id', 'standards_link.id')
+                    ->where('ctl.teacher_id', Auth::id())
+                    ->where('ctl.status', 1)
+                    ->whereNull('ctl.deleted_at');
+            });
     }
 }
