@@ -37,6 +37,8 @@ class RecruitmentController extends Controller
         $staff = DB::table('users as u')->join('tagore_user_roles as ur', 'ur.user_id', '=', 'u.id')
             ->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
             ->whereIn('ur.institution_id', $institutionIds)->where('ur.status', 'active')
+            ->where(fn ($q) => $q->whereNull('ur.start_date')->orWhereDate('ur.start_date', '<=', today()))
+            ->where(fn ($q) => $q->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', today()))
             ->where('r.status', 'active')->whereIn('r.code', ['TEACHER', 'PRINCIPAL', 'COORDINATOR', 'HR', 'ACCOUNTS'])
             ->where('u.status', 'active')->whereNull('u.deleted_at')->distinct()->orderBy('u.name')
             ->get(['u.id', 'u.name', 'ur.institution_id']);
@@ -118,6 +120,8 @@ class RecruitmentController extends Controller
                     ->where('u.id', $employeeId)->where('u.school_id', $institution->school_id)
                     ->where('u.status', 'active')->whereNull('u.deleted_at')
                     ->where('ur.institution_id', $candidate->institution_id)->where('ur.status', 'active')
+                    ->where(fn ($q) => $q->whereNull('ur.start_date')->orWhereDate('ur.start_date', '<=', today()))
+                    ->where(fn ($q) => $q->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', today()))
                     ->where('r.status', 'active')->whereIn('r.code', ['TEACHER', 'PRINCIPAL', 'COORDINATOR', 'HR', 'ACCOUNTS'])
                     ->first(['u.id']);
                 abort_unless($employee, 422, 'The selected employee must be active and assigned to this institution.');

@@ -101,6 +101,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('tagore:library:overdue-notices')->dailyAt('08:00')->withoutOverlapping();
         $schedule->command('tagore:attendance:absence-notices')->dailyAt('10:45')->withoutOverlapping();
         $schedule->command('tagore:attendance:absence-notices')->dailyAt('15:45')->withoutOverlapping();
+        $schedule->command('tagore:attendance:late-arrival-notices')->everyFifteenMinutes()->withoutOverlapping();
         $schedule->command('tagore:send-campaigns')->everyMinute()->withoutOverlapping();
         $schedule->command('tagore:communication:reconcile-costs')->hourlyAt(15)->withoutOverlapping();
         $schedule->command('tagore:login-events:prune --days=180 --failed-days=90')->dailyAt('02:45')->withoutOverlapping();

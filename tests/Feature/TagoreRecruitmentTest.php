@@ -31,6 +31,26 @@ class TagoreRecruitmentTest extends TestCase
         $this->actingAs($parent)->get(route('tagore.recruitment.index'))->assertForbidden();
     }
 
+    public function test_hr_recruitment_access_is_limited_to_assigned_institutions(): void
+    {
+        $teacher = User::query()->where('email', 'teacher@tagore-demo.local')->firstOrFail();
+        $institutions = DB::table('tagore_institutions')->where('status', 'active')->whereNull('deleted_at')->orderBy('id')->get();
+        $this->assertGreaterThanOrEqual(2, $institutions->count());
+        $assigned = $institutions->first();
+        $other = $institutions->firstWhere('id', '<>', $assigned->id);
+        $hrRoleId = (int) DB::table('tagore_roles')->where('code', 'HR')->value('id');
+        DB::table('tagore_user_roles')->insertOrIgnore([
+            'user_id' => $teacher->id, 'role_id' => $hrRoleId, 'institution_id' => $assigned->id,
+            'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->actingAs($teacher)->get(route('tagore.recruitment.index'))->assertOk();
+        $this->post(route('tagore.recruitment.store'), [
+            'institution_id' => $other->id, 'full_name' => 'Out of scope applicant',
+            'position' => 'Teacher', 'employment_type' => 'full_time', 'experience_years' => 1,
+        ])->assertForbidden();
+    }
+
     public function test_owner_can_move_candidate_through_interview_offer_and_hire_with_employee_link_and_audit(): void
     {
         $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();

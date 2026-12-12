@@ -28,6 +28,7 @@ use App\Http\Controllers\Tagore\HomeworkWorkflowController;
 use App\Http\Controllers\Tagore\TaskController;
 use App\Http\Controllers\Tagore\PayrollController;
 use App\Http\Controllers\Tagore\RecruitmentController;
+use App\Http\Controllers\Tagore\StudentLateArrivalController;
 use App\Http\Controllers\Tagore\InventoryController;
 use App\Http\Controllers\Tagore\TransportController;
 use App\Http\Controllers\Tagore\DriverPortalController;
@@ -254,6 +255,8 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::get('/accounts/fees/import/{batchId}/mapping/suggestions', [LegacyStudentMappingController::class, 'suggestions'])->whereNumber('batchId')->name('tagore.fees.import.mapping.suggestions');
     Route::post('/accounts/fees/import/{batchId}/mapping/auto', [LegacyStudentMappingController::class, 'autoMatch'])->whereNumber('batchId')->name('tagore.fees.import.mapping.auto');
     Route::post('/accounts/fees/import/{batchId}/mapping/{rowId}', [LegacyStudentMappingController::class, 'store'])->whereNumber('batchId')->whereNumber('rowId')->name('tagore.fees.import.mapping.store');
+    Route::get('/attendance/late-arrivals', [StudentLateArrivalController::class, 'index'])->name('tagore.attendance.late-arrivals.index');
+    Route::post('/attendance/late-arrivals', [StudentLateArrivalController::class, 'store'])->name('tagore.attendance.late-arrivals.store');
     Route::get('/hr/recruitment', [RecruitmentController::class, 'index'])->name('tagore.recruitment.index');
     Route::post('/hr/recruitment/candidates', [RecruitmentController::class, 'store'])->name('tagore.recruitment.store');
     Route::patch('/hr/recruitment/candidates/{candidateId}/stage', [RecruitmentController::class, 'stage'])->whereNumber('candidateId')->name('tagore.recruitment.stage');
