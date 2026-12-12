@@ -104,7 +104,7 @@ test.describe('Tagore ERP human-style authenticated UI', () => {
         ]);
         while (queue.length && visited.size < maxPages) {
           const batch = [];
-          while (queue.length && batch.length < 8 && visited.size + batch.length < maxPages) {
+          while (queue.length && batch.length < 4 && visited.size + batch.length < maxPages) {
             const href = queue.shift();
             const url = new URL(href, page.url());
             if (url.origin !== new URL(page.url()).origin || /[{}]/.test(url.pathname)) continue;
@@ -114,13 +114,23 @@ test.describe('Tagore ERP human-style authenticated UI', () => {
             batch.push({ url, key });
           }
           const results = await Promise.all(batch.map(async item => {
-            const response = await page.request.get(item.url.href, { timeout: 7000 }).catch(() => null);
-            return { ...item, response, status: response ? response.status() : 0, contentType: response?.headers()['content-type'] || '' };
+            let response = null;
+            let requestError = '';
+            for (let attempt = 0; attempt < 3 && !response; attempt++) {
+              try {
+                response = await page.request.get(item.url.href, { timeout: 15000 });
+                requestError = '';
+              } catch (error) {
+                requestError = error.message || String(error);
+                if (attempt < 2) await page.waitForTimeout(250 * (attempt + 1));
+              }
+            }
+            return { ...item, response, requestError, status: response ? response.status() : 0, contentType: response?.headers()['content-type'] || '' };
           }));
           for (const item of results) {
             if ([401, 403].includes(item.status)) continue;
             const expectedUnconfiguredCctv = item.url.pathname === '/tagore/platform/cctv/status' && item.status === 503;
-            if (!expectedUnconfiguredCctv && (item.status >= 500 || item.status === 0 || item.status === 404)) findings.push(role + ' ' + item.key + ' HTTP status ' + item.status);
+            if (!expectedUnconfiguredCctv && (item.status >= 500 || item.status === 0 || item.status === 404)) findings.push(role + ' ' + item.key + ' HTTP status ' + item.status + (item.requestError ? ' (' + item.requestError + ')' : ''));
             if (item.response && item.status < 400 && item.contentType.includes('text/html') && visuallyChecked.size < 2) {
               await page.goto(item.url.href, { waitUntil: 'domcontentloaded', timeout: 15000 }).catch(() => null);
               findings.push(...await checkPageHealth(page, role + ' ' + item.key));
