@@ -296,6 +296,23 @@ jobs:
       - name: Verify Laravel migrations
         run: docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml exec -T app php artisan migrate --force --no-interaction
 
+      - name: Verify disposable database backup and restore round-trip
+        shell: bash
+        run: |
+          set -euo pipefail
+          compose=(docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml)
+          dump="$(mktemp)"
+          "${compose[@]}" exec -T db sh -lc 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqldump --single-transaction --routines --triggers --events --no-tablespaces -uroot tagore_erp' > "$dump"
+          test -s "$dump"
+          "${compose[@]}" exec -T db sh -lc 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot -e "CREATE DATABASE tagore_erp_restore_test CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"'
+          cat "$dump" | "${compose[@]}" exec -T db sh -lc 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -uroot tagore_erp_restore_test'
+          source_tables=$("${compose[@]}" exec -T db sh -lc 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -N -uroot -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 0x7461676f72655f657270"' | tr -d '\r')
+          restored_tables=$("${compose[@]}" exec -T db sh -lc 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql -N -uroot -e "SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 0x7461676f72655f6572705f726573746f72655f74657374"' | tr -d '\r')
+          test "$source_tables" -gt 0
+          test "$source_tables" -eq "$restored_tables"
+          echo "Database backup/restore round-trip passed ($restored_tables tables)."
+          rm -f "$dump"
+
       - name: Verify Laravel optimization
         run: docker compose --env-file .env.school -f deploy/windows/docker-compose.production.yml exec -T app php artisan optimize:clear --no-interaction
 

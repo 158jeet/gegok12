@@ -21,6 +21,54 @@
 @endif
 @endforeach
 <h3>Recent GRNs</h3><div class="tg-table-wrap"><table><thead><tr><th>GRN</th><th>PO</th><th>Reference</th><th>Received at</th><th>Total</th></tr></thead><tbody>@forelse($goodsReceipts as $grn)<tr><td>{{ $grn->grn_no }}</td><td>#{{ $grn->purchase_order_id }}</td><td>{{ $grn->client_reference }}</td><td>{{ $grn->received_at }}</td><td>₹{{ number_format($grn->total_amount,2) }}</td></tr>@empty<tr><td colspan="5">No goods receipts recorded.</td></tr>@endforelse</tbody></table></div></section>
+@if($canManageFinanceMapping)
+<section class="tg-card"><h2>Inventory finance mapping</h2><p>Map stock value to an institution-owned asset account and physical-count variances to an institution-owned expense account. A non-zero stocktake variance cannot be posted without a valid mapping.</p>
+@foreach($institutions as $institution)
+@php($mapping = $financeMappings->get($institution->id))
+@php($institutionAccounts = $financeAccounts->where('institution_id', $institution->id))
+<form class="tg-form" method="POST" action="{{ route('tagore.inventory.finance-mapping') }}">@csrf
+<input type="hidden" name="institution_id" value="{{ $institution->id }}">
+<h3>{{ $institution->display_name }}</h3>
+<div class="tg-grid">
+<label class="tg-field"><span>Inventory asset account</span><select name="inventory_asset_account_id" required><option value="">Select debit-normal asset</option>@foreach($institutionAccounts->where('account_type','asset')->where('normal_balance','debit') as $account)<option value="{{ $account->id }}" @selected((int)($mapping->inventory_asset_account_id ?? 0)===(int)$account->id)>{{ $account->code }} — {{ $account->name }}</option>@endforeach</select></label>
+<label class="tg-field"><span>Inventory adjustment expense</span><select name="inventory_adjustment_account_id" required><option value="">Select debit-normal expense</option>@foreach($institutionAccounts->where('account_type','expense')->where('normal_balance','debit') as $account)<option value="{{ $account->id }}" @selected((int)($mapping->inventory_adjustment_account_id ?? 0)===(int)$account->id)>{{ $account->code }} — {{ $account->name }}</option>@endforeach</select></label>
+</div><button class="tg-btn primary">Save audited mapping</button>
+@if($mapping)<small class="tg-muted">Last updated {{ $mapping->updated_at }} by user #{{ $mapping->updated_by }}</small>@endif
+</form>
+@endforeach
+</section>
+@endif
+<section class="tg-card"><h2>Physical inventory stocktake</h2><p>Capture a physical count as a draft. A different authorised user reviews and posts it; posting is blocked if stock moved after the count was captured.</p>
+@foreach($institutions as $institution)
+@php($institutionItems = $stocktakeItems->where('institution_id', $institution->id))
+@if($institutionItems->isNotEmpty())
+<form class="tg-form" method="POST" action="{{ route('tagore.inventory.stocktakes.store') }}">@csrf
+<input type="hidden" name="institution_id" value="{{ $institution->id }}">
+<h3>{{ $institution->display_name }} · {{ $institutionItems->count() }} active items</h3>
+<div class="tg-grid">
+<label class="tg-field"><span>Stocktake reference</span><input name="reference" maxlength="100" required placeholder="e.g. STORE-{{ today()->format('Ymd') }}"></label>
+<label class="tg-field"><span>Counted on</span><input type="date" name="counted_on" value="{{ today()->toDateString() }}" max="{{ today()->toDateString() }}" required></label>
+<label class="tg-field" style="grid-column:1/-1"><span>Notes</span><input name="notes" maxlength="2000"></label>
+</div>
+<div class="tg-table-wrap"><table><thead><tr><th>Item</th><th>Book quantity</th><th>Physical count</th><th>Unit</th><th>Unit cost</th></tr></thead><tbody>
+@foreach($institutionItems as $item)
+<tr><td>{{ $item->name }} @if($item->sku)<small class="tg-muted">{{ $item->sku }}</small>@endif</td><td>{{ number_format($item->quantity,3) }}</td><td><input type="number" name="counts[{{ $item->id }}]" min="0" step="0.001" value="{{ number_format($item->quantity,3,'.','') }}" required></td><td>{{ $item->unit }}</td><td>₹{{ number_format($item->unit_cost,2) }}</td></tr>
+@endforeach
+</tbody></table></div>
+<button class="tg-btn primary">Save stocktake draft</button>
+</form>
+@endif
+@endforeach
+<h3>Stocktake register</h3><div class="tg-table-wrap"><table><thead><tr><th>Reference</th><th>Institution</th><th>Count date</th><th>Lines</th><th>Net variance value</th><th>Finance journal</th><th>Status / action</th></tr></thead><tbody>
+@forelse($stocktakes as $stocktake)
+<tr><td>{{ $stocktake->reference }}</td><td>{{ optional($institutions->firstWhere('id',$stocktake->institution_id))->display_name }}</td><td>{{ $stocktake->counted_on }}</td><td>{{ $stocktake->line_count }}</td><td>₹{{ number_format($stocktake->variance_value,2) }}</td><td>{{ $stocktake->finance_journal_id ? '#'.$stocktake->finance_journal_id : '—' }}</td><td>{{ strtoupper($stocktake->status) }}
+@if($stocktake->status==='draft' && (int)$stocktake->created_by!==$currentUserId)
+<form method="POST" action="{{ route('tagore.inventory.stocktakes.post',$stocktake->id) }}">@csrf @method('PATCH')<button class="tg-btn primary">Review & post</button></form>
+@elseif($stocktake->status==='draft')<small class="tg-muted">Awaiting independent review</small>
+@else<small class="tg-muted">Posted by #{{ $stocktake->posted_by }}</small>@endif
+</td></tr>
+@empty<tr><td colspan="7">No stocktakes have been recorded.</td></tr>@endforelse
+</tbody></table></div></section>
 <section class="tg-card"><h2>Submit department expense</h2><form class="tg-form" method="POST" action="{{ route('tagore.inventory.expense') }}">@csrf<div class="tg-grid"><label class="tg-field"><span>Institution</span><select name="institution_id" required>@foreach($institutions as $i)<option value="{{ $i->id }}">{{ $i->display_name }}</option>@endforeach</select></label><label class="tg-field"><span>Date</span><input type="date" name="expense_date" value="{{ today()->toDateString() }}" required></label><label class="tg-field"><span>Department</span><input name="department"></label><label class="tg-field"><span>Category</span><input name="category" required></label><label class="tg-field"><span>Amount</span><input name="amount" type="number" step="0.01" min="0.01" required></label><label class="tg-field"><span>Vendor</span><input name="vendor"></label><label class="tg-field" style="grid-column:1/-1"><span>Description</span><textarea name="description" rows="2" required></textarea></label></div><button class="tg-btn primary">Submit expense</button></form></section><section class="tg-card"><h2>Expense approvals</h2><div class="tg-table-wrap"><table><thead><tr><th>Date</th><th>Department</th><th>Category</th><th>Amount</th><th>Status</th><th>Action</th></tr></thead><tbody>@foreach($expenses as $e)<tr><td>{{ $e->expense_date }}</td><td>{{ $e->department }}</td><td>{{ $e->category }}</td><td>₹{{ number_format($e->amount,2) }}</td><td>{{ $e->status }}</td><td>@if($e->status==='pending')<form method="POST" action="{{ route('tagore.inventory.expense.decide',$e->id) }}" style="display:inline">@csrf @method('PATCH')<input type="hidden" name="status" value="approved"><button class="tg-btn">Approve</button></form><form method="POST" action="{{ route('tagore.inventory.expense.decide',$e->id) }}" style="display:inline">@csrf @method('PATCH')<input type="hidden" name="status" value="rejected"><button class="tg-btn danger">Reject</button></form>@endif</td></tr>@endforeach</tbody></table></div></section>
 <section class="tg-card"><h2>Asset register</h2><form class="tg-form" method="POST" action="{{ route('tagore.inventory.asset') }}">@csrf<div class="tg-grid"><label class="tg-field"><span>Institution</span><select name="institution_id" required>@foreach($institutions as $i)<option value="{{ $i->id }}">{{ $i->display_name }}</option>@endforeach</select></label><label class="tg-field"><span>Asset tag</span><input name="asset_tag" required></label><label class="tg-field"><span>Name</span><input name="name" required></label><label class="tg-field"><span>Category</span><input name="category"></label><label class="tg-field"><span>Purchase date</span><input type="date" name="purchase_date"></label><label class="tg-field"><span>Cost</span><input name="cost" type="number" step="0.01" min="0" value="0"></label><label class="tg-field"><span>Department</span><input name="department"></label><label class="tg-field"><span>Assigned user ID</span><input name="assigned_to" type="number"></label></div><button class="tg-btn primary">Register asset</button></form></section><section class="tg-card"><h2>Assets</h2><div class="tg-table-wrap"><table><thead><tr><th>Tag</th><th>Name</th><th>Category</th><th>Cost</th><th>Department</th><th>Status</th></tr></thead><tbody>@foreach($assets as $a)<tr><td>{{ $a->asset_tag }}</td><td>{{ $a->name }}</td><td>{{ $a->category }}</td><td>₹{{ number_format($a->cost,2) }}</td><td>{{ $a->department }}</td><td>{{ $a->status }}</td></tr>@endforeach</tbody></table></div></section>
 </div></div>

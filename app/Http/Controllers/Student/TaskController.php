@@ -216,7 +216,7 @@ class TaskController extends Controller
         catch(Exception $e)
         {
             Log::info($e->getMessage());
-            dd($e->getMessage());
+            throw $e;
         }
     }
 
@@ -348,7 +348,7 @@ class TaskController extends Controller
         catch(Exception $e)
         {
             Log::info($e->getMessage());
-            dd($e->getMessage());
+            throw $e;
         }
     }
 
@@ -394,7 +394,7 @@ class TaskController extends Controller
         catch(Exception $e)
         {
             Log::info($e->getMessage());
-            dd($e->getMessage());
+            throw $e;
         }
     }
 
@@ -429,7 +429,7 @@ class TaskController extends Controller
         catch(Exception $e) 
         {
             Log::info($e->getMessage());
-            dd($e->getMessage());
+            throw $e;
         }
     }
 }

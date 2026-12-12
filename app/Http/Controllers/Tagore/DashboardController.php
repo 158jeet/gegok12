@@ -54,7 +54,13 @@ class DashboardController extends Controller
             'admission_leads' => 0, 'pending_leads' => 0, 'active_tasks' => 0, 'overdue_tasks' => 0,
             'pending_leave' => 0, 'departments' => 0,
             'attendance_total_today' => 0, 'attendance_present_today' => 0, 'attendance_rate_today' => null,
-            'attendance_trend' => collect(),
+            'attendance_trend' => collect(), 'fee_trend' => collect(),
+            'admissions_trend' => collect(), 'academic_trend' => collect(),
+            'syllabus_coverage' => ['units' => 0, 'planned' => 0, 'completed' => 0, 'approved' => 0, 'submitted' => 0, 'percent' => 0],
+            'syllabus_by_subject' => collect(),
+            'can_view_finance' => $roles->intersect(['OWNER','PRINCIPAL','ACCOUNTS','CASHIER'])->isNotEmpty(),
+            'can_view_admissions' => $roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty(),
+            'can_view_academics' => $roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty(),
         ];
         if (!$isParent && !$isStudent && !empty($institutionIds)) {
             $schoolIds = DB::table('tagore_institutions')->whereIn('id',$institutionIds)->pluck('school_id');
@@ -114,6 +120,72 @@ class DashboardController extends Controller
                         'rate' => $total > 0 ? round(($present / $total) * 100, 1) : null,
                     ];
                 });
+            }
+
+            if ($erp['can_view_finance']) {
+                $feeRows = DB::table('tagore_payments')->whereIn('institution_id', $institutionIds)
+                    ->where('status', 'success')->whereNotNull('paid_at')
+                    ->whereBetween('paid_at', [$analyticsStart, now()->endOfDay()])
+                    ->selectRaw('DATE(paid_at) as day')->selectRaw('SUM(amount) as amount')
+                    ->groupBy('day')->get()->keyBy('day');
+                $erp['fee_trend'] = collect(range(0, $analyticsDays - 1))->map(function ($offset) use ($analyticsStart, $feeRows) {
+                    $day = $analyticsStart->copy()->addDays($offset)->format('Y-m-d');
+                    return (object) ['day' => $day, 'amount' => round((float) ($feeRows->get($day)->amount ?? 0), 2)];
+                });
+            }
+
+            if ($erp['can_view_admissions']) {
+                $leadRows = DB::table('tagore_admission_leads')->whereIn('institution_id', $institutionIds)
+                    ->whereNull('deleted_at')->whereBetween('created_at', [$analyticsStart, now()->endOfDay()])
+                    ->selectRaw('DATE(created_at) as day')->selectRaw('COUNT(*) as total')
+                    ->groupBy('day')->get()->keyBy('day');
+                $erp['admissions_trend'] = collect(range(0, $analyticsDays - 1))->map(function ($offset) use ($analyticsStart, $leadRows) {
+                    $day = $analyticsStart->copy()->addDays($offset)->format('Y-m-d');
+                    return (object) ['day' => $day, 'total' => (int) ($leadRows->get($day)->total ?? 0)];
+                });
+            }
+
+            if ($erp['can_view_academics']) {
+                $resultRows = DB::table('tagore_results')->whereIn('institution_id', $institutionIds)
+                    ->where('status', 'published')->whereNotNull('published_at')
+                    ->whereBetween('published_at', [$analyticsStart, now()->endOfDay()])
+                    ->selectRaw('DATE(published_at) as day')->selectRaw('COUNT(*) as total')
+                    ->groupBy('day')->get()->keyBy('day');
+                $erp['academic_trend'] = collect(range(0, $analyticsDays - 1))->map(function ($offset) use ($analyticsStart, $resultRows) {
+                    $day = $analyticsStart->copy()->addDays($offset)->format('Y-m-d');
+                    return (object) ['day' => $day, 'total' => (int) ($resultRows->get($day)->total ?? 0)];
+                });
+                $syllabusQuery = DB::table('tagore_syllabus_units as u')
+                    ->leftJoin('tagore_syllabus_coverage as c', 'c.unit_id', '=', 'u.id')
+                    ->whereIn('u.institution_id', $institutionIds)->where('u.status', 'active');
+                if ($roles->contains('TEACHER') && $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR'])->isEmpty()) {
+                    $assignedStandards = DB::table('class_teacher_links')->where('teacher_id', $userId)
+                        ->where('status', 1)->whereNull('deleted_at')->pluck('standardLink_id');
+                    $syllabusQuery->whereIn('u.standard_link_id', $assignedStandards);
+                }
+                $syllabusTotals = (clone $syllabusQuery)
+                    ->selectRaw('COUNT(u.id) as units')
+                    ->selectRaw('COALESCE(SUM(u.planned_sessions), 0) as planned')
+                    ->selectRaw('COALESCE(SUM(c.completed_sessions), 0) as completed')
+                    ->selectRaw("SUM(CASE WHEN c.status = 'approved' THEN 1 ELSE 0 END) as approved")
+                    ->selectRaw("SUM(CASE WHEN c.status = 'submitted' THEN 1 ELSE 0 END) as submitted")
+                    ->first();
+                $plannedSessions = (int) ($syllabusTotals->planned ?? 0);
+                $completedSessions = (int) ($syllabusTotals->completed ?? 0);
+                $erp['syllabus_coverage'] = [
+                    'units' => (int) ($syllabusTotals->units ?? 0),
+                    'planned' => $plannedSessions,
+                    'completed' => $completedSessions,
+                    'approved' => (int) ($syllabusTotals->approved ?? 0),
+                    'submitted' => (int) ($syllabusTotals->submitted ?? 0),
+                    'percent' => $plannedSessions > 0 ? round(min(100, ($completedSessions / $plannedSessions) * 100), 1) : 0,
+                ];
+                $erp['syllabus_by_subject'] = (clone $syllabusQuery)
+                    ->join('subjects as sub', 'sub.id', '=', 'u.subject_id')
+                    ->groupBy('sub.id', 'sub.name')->select('sub.id', 'sub.name as subject_name')
+                    ->selectRaw('SUM(u.planned_sessions) as planned')
+                    ->selectRaw('SUM(COALESCE(c.completed_sessions, 0)) as completed')
+                    ->orderByDesc('completed')->limit(8)->get();
             }
         }
         // The Owner receives a true group-wide platform view. Institution staff

@@ -34,7 +34,7 @@
         .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:14px}.stat{background:{{ $background }};border-radius:14px;padding:20px}.stat b{display:block;font-size:1.8rem;color:var(--site-primary)}
         .cta a{display:inline-block;background:var(--site-accent);color:#14243a;text-decoration:none;padding:13px 20px;border-radius:999px;font-weight:700}
         .footer{background:var(--site-primary);color:#fff;padding:30px max(22px,calc((100% - 1120px)/2));display:grid;gap:12px}.footer a{color:#fff}.footer-links{display:flex;gap:14px;flex-wrap:wrap}
-        .gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.gallery img{width:100%;height:220px;object-fit:cover;border-radius:14px}
+        .enquiry-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}.enquiry-grid label{display:grid;gap:6px;font-weight:650}.enquiry-grid input,.enquiry-grid textarea{width:100%;padding:11px 12px;border:1px solid #cbd5e1;border-radius:10px;font:inherit}.enquiry-grid textarea{min-height:100px}.enquiry-submit{border:0;background:var(--site-primary);color:#fff;padding:13px 22px;border-radius:999px;font-weight:750;cursor:pointer}.gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px}.gallery img{width:100%;height:220px;object-fit:cover;border-radius:14px}
         @media(max-width:640px){.wrap{margin:20px auto}.hero{padding:32px 24px}.section{padding:22px}.bar{align-items:flex-start}.nav{gap:10px}}
     </style>
 </head>
@@ -51,6 +51,8 @@
         </nav>
     </header>
     <main class="wrap">
+        @if(session('website_enquiry_success'))<div class="section" role="status">{{ session('website_enquiry_success') }}</div>@endif
+        @if($errors->any())<div class="section" role="alert">Please review the enquiry details and submit again.</div>@endif
         <h1>{{ $page->title }}</h1>
         @if(count($blocks) === 0)
             <section class="section"><p style="white-space:pre-line">{{ $page->body }}</p></section>
@@ -72,7 +74,26 @@
                 <section class="section"><h2>{{ $block['heading'] ?? 'Gallery' }}</h2><div class="gallery">@foreach((json_decode($block['images_json'] ?? '[]', true) ?: []) as $imageUrl)<img src="{{ $imageUrl }}" alt="{{ $block['image_alt'] ?? 'Institution gallery image' }}" loading="lazy" referrerpolicy="strict-origin-when-cross-origin">@endforeach</div>@if(!empty($block['caption']))<p>{{ $block['caption'] }}</p>@endif</section>
             @elseif(($block['type'] ?? '') === 'testimonial')
                 <section class="section"><blockquote style="margin:0;font-size:1.15rem;line-height:1.8">“{{ $block['quote'] ?? '' }}”</blockquote><p><strong>{{ $block['author'] ?? '' }}</strong>@if(!empty($block['role'])) · {{ $block['role'] }}@endif</p></section>
-            @elseif(($block['type'] ?? '') === 'contact')
+            @elseif(($block['type'] ?? '') === 'enquiry' && !$preview && $site)
+                <section class="section"><h2>{{ $block['heading'] ?? 'Admission enquiry' }}</h2><p>{{ $block['body'] ?? 'Share your details and our admissions team will contact you.' }}</p>
+                    <form method="POST" action="{{ route('tagore.website.enquiry', ['siteKey' => $site->site_key]) }}" class="enquiry-grid">@csrf
+                        <label>Student name<input name="student_name" maxlength="150" autocomplete="name" required></label>
+                        <label>Parent / guardian name<input name="parent_name" maxlength="150" autocomplete="name"></label>
+                        <label>Mobile number<input name="mobile" maxlength="30" inputmode="tel" autocomplete="tel" required></label>
+                        <label>Email address<input name="email" type="email" maxlength="190" autocomplete="email"></label>
+                        <label>Class seeking admission<input name="class_name" maxlength="80"></label>
+                        <label>Message<textarea name="message" maxlength="2000"></textarea></label>
+                        <label><span><input type="checkbox" name="contact_permission" value="1" required> I agree that the admissions team may contact me about this enquiry.</span></label>
+                        <label><span><input type="checkbox" name="marketing_consent" value="1"> I would also like to receive future admission updates and offers.</span></label>
+                        <input type="hidden" name="campaign" value="{{ request()->query('campaign','') }}">
+                        <input type="hidden" name="utm_source" value="{{ request()->query('utm_source','') }}">
+                        <input type="hidden" name="utm_medium" value="{{ request()->query('utm_medium','') }}">
+                        <input type="hidden" name="utm_content" value="{{ request()->query('utm_content','') }}">
+                        <input type="hidden" name="utm_term" value="{{ request()->query('utm_term','') }}">
+                        <div aria-hidden="true" style="position:absolute;left:-10000px"><label>Leave this field empty<input name="website" tabindex="-1" autocomplete="off"></label></div>
+                        <div><button class="enquiry-submit" type="submit">{{ $block['button_label'] ?? 'Submit enquiry' }}</button></div>
+                    </form>
+                </section>            @elseif(($block['type'] ?? '') === 'contact')
                 <section class="section"><h2>{{ $block['heading'] ?? 'Contact' }}</h2>@if(!empty($block['address']))<p>{{ $block['address'] }}</p>@endif<div style="display:flex;gap:18px;flex-wrap:wrap">@if(!empty($block['email']))<a href="mailto:{{ $block['email'] }}">{{ $block['email'] }}</a>@endif @if(!empty($block['phone']))<a href="tel:{{ preg_replace('/[^0-9+]/', '', $block['phone']) }}">{{ $block['phone'] }}</a>@endif</div></section>
             @elseif(($block['type'] ?? '') === 'feature')
                 <section class="section"><h2>{{ $block['heading'] ?? '' }}</h2><p style="line-height:1.8">{{ $block['body'] ?? '' }}</p></section>

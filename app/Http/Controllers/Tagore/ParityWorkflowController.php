@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Validator;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -62,6 +63,18 @@ class ParityWorkflowController extends Controller
         $disposals = DB::table('tagore_asset_disposals')->whereIn('institution_id',$ids)->where('status','pending')->orderBy('created_at')->limit(50)->get();
         $stock = DB::table('tagore_hostel_mess_stock_items')->whereIn('institution_id',$ids)->where('status','active')->orderBy('name')->get();
         $stockMovements = DB::table('tagore_hostel_mess_stock_movements')->whereIn('institution_id',$ids)->orderByDesc('id')->limit(50)->get();
+        $messVendors=DB::table('tagore_inventory_vendors')->whereIn('institution_id',$ids)->where('status','active')->orderBy('name')->get();
+        $messPurchaseOrders=DB::table('tagore_hostel_mess_purchase_orders as po')
+            ->join('tagore_inventory_vendors as v','v.id','=','po.vendor_id')
+            ->whereIn('po.institution_id',$ids)->orderByDesc('po.id')->limit(100)
+            ->get(['po.*','v.name as vendor_name']);
+        $messPurchaseOrderLines=DB::table('tagore_hostel_mess_purchase_order_lines as line')
+            ->join('tagore_hostel_mess_purchase_orders as po','po.id','=','line.purchase_order_id')
+            ->join('tagore_hostel_mess_stock_items as item','item.id','=','line.stock_item_id')
+            ->whereIn('po.institution_id',$ids)->whereIn('po.status',['approved','partial'])
+            ->orderBy('po.id')->orderBy('line.id')
+            ->get(['line.*','po.po_no','po.institution_id','item.name as item_name','item.unit']);
+        $messGoodsReceipts=DB::table('tagore_hostel_mess_goods_receipts')->whereIn('institution_id',$ids)->orderByDesc('id')->limit(100)->get();
         $slots = DB::table('tagore_timetable_slots')->whereIn('institution_id',$ids)->where('status','active')->orderBy('day_of_week')->orderBy('period_no')->limit(200)->get();
         $substitutions = DB::table('tagore_timetable_substitutions as s')->join('users as original','original.id','=','s.original_teacher_id')->join('users as substitute','substitute.id','=','s.substitute_teacher_id')
             ->whereIn('s.institution_id',$ids)->orderByDesc('s.id')->limit(100)->get(['s.*','original.name as original_teacher_name','substitute.name as substitute_teacher_name']);
@@ -74,7 +87,7 @@ class ParityWorkflowController extends Controller
         }
         $reservations = $reservationQuery->orderByDesc('r.id')->limit(100)->get(['r.*','b.title as book_title','u.name as borrower_name']);
         $fines = $fineQuery->orderByDesc('f.id')->limit(100)->get(['f.*','u.name as borrower_name']);
-        return view('tagore.parity-workflows.index', compact('roles','institutions','schoolIds','books','staff','classes','accounts','ledgerBalances','statementSummary','budgets','currentUserId','journals','periods','bankLines','journalLines','assets','maintenance','disposals','stock','stockMovements','slots','substitutions','reservations','fines'));
+        return view('tagore.parity-workflows.index', compact('roles','institutions','schoolIds','books','staff','classes','accounts','ledgerBalances','statementSummary','budgets','currentUserId','journals','periods','bankLines','journalLines','assets','maintenance','disposals','stock','stockMovements','messVendors','messPurchaseOrders','messPurchaseOrderLines','messGoodsReceipts','slots','substitutions','reservations','fines'));
     }
 
     public function financialStatements(Request $request): View
@@ -483,16 +496,33 @@ class ParityWorkflowController extends Controller
     public function configureAssetDepreciation(Request $request)
     {
         [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','ACCOUNTS']);
-        $d=$request->validate(['institution_id'=>'required|integer','asset_id'=>'required|integer','serial_no'=>'nullable|string|max:120','useful_life_months'=>'required|integer|min:1|max:1200','salvage_value'=>'required|numeric|min:0','depreciation_method'=>'required|in:straight_line']);
+        $d=$request->validate([
+            'institution_id'=>'required|integer','asset_id'=>'required|integer','serial_no'=>'nullable|string|max:120',
+            'useful_life_months'=>'required|integer|min:1|max:1200','salvage_value'=>'required|numeric|min:0',
+            'depreciation_method'=>'required|in:straight_line',
+            'depreciation_expense_account_id'=>'required|integer',
+            'accumulated_depreciation_account_id'=>'required|integer',
+        ]);
         abort_unless(in_array((int)$d['institution_id'],$ids,true),403);
         $asset=DB::table('tagore_assets')->where('id',$d['asset_id'])->where('institution_id',$d['institution_id'])->whereNull('disposed_at')->first();
         abort_unless($asset,404);
         abort_if((float)$d['salvage_value']>(float)$asset->cost,422,'Salvage value cannot exceed the recorded asset cost.');
+        abort_unless(DB::table('tagore_finance_accounts')->where('id',$d['depreciation_expense_account_id'])
+            ->where('institution_id',$d['institution_id'])->where('account_type','expense')
+            ->where('normal_balance','debit')->where('status','active')->exists(),422,
+            'Depreciation expense must map to an active debit-normal expense account in this institution.');
+        abort_unless(DB::table('tagore_finance_accounts')->where('id',$d['accumulated_depreciation_account_id'])
+            ->where('institution_id',$d['institution_id'])->where('account_type','asset')
+            ->where('normal_balance','credit')->where('status','active')->exists(),422,
+            'Accumulated depreciation must map to an active credit-normal asset account in this institution.');
         DB::table('tagore_assets')->where('id',$asset->id)->update([
             'serial_no'=>$d['serial_no']??null,'useful_life_months'=>$d['useful_life_months'],
-            'salvage_value'=>$d['salvage_value'],'depreciation_method'=>$d['depreciation_method'],'updated_at'=>now(),
+            'salvage_value'=>$d['salvage_value'],'depreciation_method'=>$d['depreciation_method'],
+            'depreciation_expense_account_id'=>$d['depreciation_expense_account_id'],
+            'accumulated_depreciation_account_id'=>$d['accumulated_depreciation_account_id'],
+            'updated_at'=>now(),
         ]);
-        return back()->with('success','Asset depreciation policy saved.');
+        return back()->with('success','Asset depreciation policy and institution ledger mappings saved.');
     }
 
     public function assignAsset(Request $request)
@@ -518,13 +548,20 @@ class ParityWorkflowController extends Controller
     {
         [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','ACCOUNTS']);
         $d=$request->validate(['institution_id'=>'required|integer','through_date'=>'required|date']);
-        abort_unless(in_array((int)$d['institution_id'],$ids,true),403);
-        $this->assertOpenPeriod((int)$d['institution_id'],(string)$d['through_date']);
+        $institutionId=(int)$d['institution_id'];
+        abort_unless(in_array($institutionId,$ids,true),403);
         $through=Carbon::parse($d['through_date'])->endOfMonth();
-        $updated=0;
-        DB::transaction(function()use($d,$through,$request,&$updated){
-            $assets=DB::table('tagore_assets')->where('institution_id',$d['institution_id'])->whereNull('disposed_at')
-                ->whereNotNull('purchase_date')->whereNotNull('useful_life_months')->where('useful_life_months','>',0)->lockForUpdate()->get();
+        $sourceKey='asset-depreciation:'.$institutionId.':'.$through->format('Y-m');
+        $result=DB::transaction(function()use($institutionId,$through,$request,$sourceKey){
+            $existing=DB::table('tagore_finance_journals')->where('source_key',$sourceKey)->first();
+            if($existing) return ['updated'=>0,'journal_id'=>(int)$existing->id,'already_posted'=>true];
+            $this->assertOpenPeriod($institutionId,$through->toDateString());
+
+            $assets=DB::table('tagore_assets')->where('institution_id',$institutionId)->whereNull('disposed_at')
+                ->whereNotNull('purchase_date')->whereNotNull('useful_life_months')->where('useful_life_months','>',0)
+                ->lockForUpdate()->get();
+            $totals=[];
+            $updated=0;
             foreach($assets as $asset){
                 if((float)$asset->cost <= (float)$asset->salvage_value) continue;
                 $purchaseMonth=Carbon::parse($asset->purchase_date)->startOfMonth();
@@ -536,6 +573,21 @@ class ParityWorkflowController extends Controller
                 $remaining=max(0,(float)$asset->cost-(float)$asset->salvage_value-(float)$asset->accumulated_depreciation);
                 $amount=min($remaining,round($monthly*$months,2));
                 if($amount<=0) continue;
+
+                $expenseId=(int)($asset->depreciation_expense_account_id??0);
+                $accumulatedId=(int)($asset->accumulated_depreciation_account_id??0);
+                if($expenseId===0 || $accumulatedId===0){
+                    throw ValidationException::withMessages(['assets'=>'Every depreciable asset must have an expense and accumulated-depreciation ledger account before a depreciation run. No asset was changed.']);
+                }
+                $accounts=DB::table('tagore_finance_accounts')->where('institution_id',$institutionId)
+                    ->where('status','active')->whereIn('id',[$expenseId,$accumulatedId])->get()->keyBy('id');
+                $expense=$accounts->get($expenseId);
+                $accumulated=$accounts->get($accumulatedId);
+                if(!$expense || $expense->account_type!=='expense' || $expense->normal_balance!=='debit'
+                    || !$accumulated || $accumulated->account_type!=='asset' || $accumulated->normal_balance!=='credit'){
+                    throw ValidationException::withMessages(['assets'=>'A depreciation ledger mapping is inactive, incorrectly typed, or outside this institution. No asset was changed.']);
+                }
+
                 DB::table('tagore_assets')->where('id',$asset->id)->update([
                     'accumulated_depreciation'=>round((float)$asset->accumulated_depreciation+$amount,2),
                     'last_depreciated_on'=>$through->toDateString(),'updated_at'=>now(),
@@ -545,10 +597,38 @@ class ParityWorkflowController extends Controller
                     'amount'=>$amount,'notes'=>'Straight-line depreciation through '.$through->toDateString(),
                     'performed_by'=>$request->user()->id,'created_at'=>now(),'updated_at'=>now(),
                 ]);
+                $key=$expenseId.':'.$accumulatedId;
+                $totals[$key]=($totals[$key]??0)+$amount;
                 $updated++;
             }
-        });
-        return back()->with('success',"Depreciation recorded for {$updated} asset(s). Post the corresponding depreciation journal using the finance ledger.");
+
+            if($updated===0) return ['updated'=>0,'journal_id'=>null,'already_posted'=>false];
+
+            $voucher='ADJ-'.$institutionId.'-'.$through->format('Ym').'-'.Str::upper(Str::random(5));
+            $journalId=DB::table('tagore_finance_journals')->insertGetId([
+                'institution_id'=>$institutionId,'voucher_no'=>$voucher,'voucher_type'=>'adjustment',
+                'entry_date'=>$through->toDateString(),'narration'=>'Asset depreciation through '.$through->toDateString(),
+                'status'=>'posted','source_key'=>$sourceKey,'created_by'=>$request->user()->id,
+                'posted_by'=>$request->user()->id,'posted_at'=>now(),'created_at'=>now(),'updated_at'=>now(),
+            ]);
+            foreach($totals as $key=>$amount){
+                [$expenseId,$accumulatedId]=array_map('intval',explode(':',$key));
+                $amount=round($amount,2);
+                DB::table('tagore_finance_journal_lines')->insert([
+                    'journal_id'=>$journalId,'account_id'=>$expenseId,'line_memo'=>'Depreciation expense',
+                    'debit'=>$amount,'credit'=>0,'created_at'=>now(),'updated_at'=>now(),
+                ]);
+                DB::table('tagore_finance_journal_lines')->insert([
+                    'journal_id'=>$journalId,'account_id'=>$accumulatedId,'line_memo'=>'Accumulated depreciation',
+                    'debit'=>0,'credit'=>$amount,'created_at'=>now(),'updated_at'=>now(),
+                ]);
+            }
+            return ['updated'=>$updated,'journal_id'=>$journalId,'already_posted'=>false];
+        },3);
+
+        if($result['already_posted']) return back()->with('success','Depreciation for this institution and month was already posted in journal #'.$result['journal_id'].'. No duplicate entries were created.');
+        if(!$result['journal_id']) return back()->with('success','No new depreciation was due for the selected month.');
+        return back()->with('success',"Depreciation posted for {$result['updated']} asset(s) to finance journal #{$result['journal_id']}.");
     }
 
     public function assessLibraryFine(Request $request)
@@ -643,6 +723,156 @@ class ParityWorkflowController extends Controller
             }
         });
         return back()->with('success','Asset disposal decision recorded.');
+    }
+
+    public function storeMessPurchaseOrder(Request $request)
+    {
+        [$roles,$ids]=$this->scope($request);
+        $this->allow($roles,['OWNER','PRINCIPAL','ACCOUNTS','HOSTEL_SUPERINTENDENT','MESS_INCHARGE']);
+        $d=$request->validate([
+            'institution_id'=>'required|integer','vendor_id'=>'required|integer',
+            'items_json'=>'required|json','notes'=>'nullable|string|max:2000',
+        ]);
+        $institutionId=(int)$d['institution_id'];
+        abort_unless(in_array($institutionId,$ids,true),403);
+        abort_unless(DB::table('tagore_inventory_vendors')->where('id',$d['vendor_id'])
+            ->where('institution_id',$institutionId)->where('status','active')->exists(),422,
+            'Mess vendor must be active in the selected institution.');
+        $items=json_decode($d['items_json'],true);
+        $items=Validator::make(['items'=>$items],[
+            'items'=>['required','array','min:1','max:100'],
+            'items.*.stock_item_id'=>['required','integer','distinct'],
+            'items.*.quantity'=>['required','numeric','gt:0'],
+            'items.*.unit_cost'=>['required','numeric','min:0'],
+        ])->validate()['items'];
+        $total=0.0;
+        foreach($items as $line){
+            abort_unless(DB::table('tagore_hostel_mess_stock_items')->where('id',$line['stock_item_id'])
+                ->where('institution_id',$institutionId)->where('status','active')->exists(),422,
+                'Every mess purchase item must be active in the selected institution.');
+            $total+=((float)$line['quantity']*(float)$line['unit_cost']);
+        }
+        $poId=DB::transaction(function()use($d,$items,$institutionId,$total,$request){
+            $id=DB::table('tagore_hostel_mess_purchase_orders')->insertGetId([
+                'institution_id'=>$institutionId,'vendor_id'=>$d['vendor_id'],
+                'po_no'=>'MPO-'.$institutionId.'-'.now()->format('YmdHis').'-'.Str::upper(Str::random(4)),
+                'order_date'=>today()->toDateString(),'total_amount'=>round($total,2),'status'=>'draft',
+                'created_by'=>$request->user()->id,'notes'=>$d['notes']??null,
+                'created_at'=>now(),'updated_at'=>now(),
+            ]);
+            foreach($items as $line){
+                $quantity=round((float)$line['quantity'],3);
+                $unitCost=round((float)$line['unit_cost'],2);
+                DB::table('tagore_hostel_mess_purchase_order_lines')->insert([
+                    'purchase_order_id'=>$id,'stock_item_id'=>$line['stock_item_id'],
+                    'ordered_quantity'=>$quantity,'received_quantity'=>0,'unit_cost'=>$unitCost,
+                    'line_total'=>round($quantity*$unitCost,2),'created_at'=>now(),'updated_at'=>now(),
+                ]);
+            }
+            return $id;
+        },3);
+        return back()->with('success','Mess purchase order #'.$poId.' saved as draft for independent approval.');
+    }
+
+    public function approveMessPurchaseOrder(Request $request,int $id)
+    {
+        [$roles,$ids]=$this->scope($request);
+        $this->allow($roles,['OWNER','PRINCIPAL','ACCOUNTS']);
+        DB::transaction(function()use($id,$ids,$request){
+            $po=DB::table('tagore_hostel_mess_purchase_orders')->where('id',$id)
+                ->whereIn('institution_id',$ids)->lockForUpdate()->first();
+            abort_unless($po,404);
+            abort_unless($po->status==='draft',422,'Only draft mess purchase orders can be approved.');
+            abort_if((int)$po->created_by===(int)$request->user()->id,403,'A purchase order creator cannot approve their own order.');
+            DB::table('tagore_hostel_mess_purchase_orders')->where('id',$id)->update([
+                'status'=>'approved','approved_by'=>$request->user()->id,'approved_at'=>now(),'updated_at'=>now(),
+            ]);
+        },3);
+        return back()->with('success','Mess purchase order approved. Goods can now be received against the approved quantities.');
+    }
+
+    public function receiveMessPurchaseOrder(Request $request,int $id)
+    {
+        [$roles,$ids]=$this->scope($request);
+        $this->allow($roles,['OWNER','PRINCIPAL','ACCOUNTS','HOSTEL_SUPERINTENDENT','MESS_INCHARGE']);
+        $po=DB::table('tagore_hostel_mess_purchase_orders')->where('id',$id)->whereIn('institution_id',$ids)->first();
+        abort_unless($po,404);
+        $d=$request->validate([
+            'client_reference'=>'required|string|max:100','lines_json'=>'required|json',
+            'notes'=>'nullable|string|max:2000',
+        ]);
+        $lines=json_decode($d['lines_json'],true);
+        $lines=Validator::make(['lines'=>$lines],[
+            'lines'=>['required','array','min:1','max:100'],
+            'lines.*.purchase_order_item_id'=>['required','integer','distinct'],
+            'lines.*.received_quantity'=>['required','numeric','gt:0'],
+            'lines.*.unit_cost'=>['nullable','numeric','min:0'],
+        ])->validate()['lines'];
+        $reference=trim($d['client_reference']);
+        $grnId=DB::transaction(function()use($id,$po,$ids,$d,$lines,$reference,$request){
+            $existing=DB::table('tagore_hostel_mess_goods_receipts')
+                ->where('institution_id',$po->institution_id)->where('client_reference',$reference)->first();
+            if($existing){
+                abort_unless((int)$existing->purchase_order_id===$id,422,'This supplier reference is already used for another mess purchase order.');
+                return (int)$existing->id;
+            }
+            $lockedPo=DB::table('tagore_hostel_mess_purchase_orders')->where('id',$id)
+                ->whereIn('institution_id',$ids)->lockForUpdate()->first();
+            abort_unless($lockedPo && in_array($lockedPo->status,['approved','partial'],true),422,
+                'Only approved or partially received mess purchase orders can be received.');
+            $grnNo='MGRN-'.$po->institution_id.'-'.now()->format('YmdHis').'-'.Str::upper(Str::random(4));
+            $receiptId=DB::table('tagore_hostel_mess_goods_receipts')->insertGetId([
+                'institution_id'=>$po->institution_id,'purchase_order_id'=>$id,'grn_no'=>$grnNo,
+                'client_reference'=>$reference,'received_by'=>$request->user()->id,'received_at'=>now(),
+                'total_amount'=>0,'notes'=>$d['notes']??null,'created_at'=>now(),'updated_at'=>now(),
+            ]);
+            $receiptTotal=0.0;
+            foreach($lines as $input){
+                $poLine=DB::table('tagore_hostel_mess_purchase_order_lines')->where('id',(int)$input['purchase_order_item_id'])
+                    ->where('purchase_order_id',$id)->lockForUpdate()->first();
+                abort_unless($poLine,422,'A selected line does not belong to this mess purchase order.');
+                $received=round((float)$input['received_quantity'],3);
+                $remaining=round((float)$poLine->ordered_quantity-(float)$poLine->received_quantity,3);
+                abort_if($received<=0 || $received>$remaining,422,'Received quantity must be positive and cannot exceed the outstanding order quantity.');
+                $unitCost=round((float)($input['unit_cost']??$poLine->unit_cost),2);
+                $item=DB::table('tagore_hostel_mess_stock_items')->where('id',$poLine->stock_item_id)
+                    ->where('institution_id',$po->institution_id)->where('status','active')->lockForUpdate()->first();
+                abort_unless($item,422,'A mess stock item is missing or inactive in the selected institution.');
+                $oldQuantity=(float)$item->quantity;
+                $newQuantity=round($oldQuantity+$received,3);
+                $newValue=($oldQuantity*(float)$item->unit_cost)+($received*$unitCost);
+                $weightedCost=$newQuantity>0?round($newValue/$newQuantity,2):$unitCost;
+                $lineTotal=round($received*$unitCost,2);
+                $receiptTotal+=$lineTotal;
+                DB::table('tagore_hostel_mess_stock_items')->where('id',$item->id)->update([
+                    'quantity'=>$newQuantity,'unit_cost'=>$weightedCost,'updated_at'=>now(),
+                ]);
+                DB::table('tagore_hostel_mess_stock_movements')->insert([
+                    'institution_id'=>$po->institution_id,'stock_item_id'=>$item->id,'movement_type'=>'received',
+                    'quantity'=>$received,'unit_cost'=>$unitCost,'reference'=>$grnNo,
+                    'notes'=>'Mess PO '.$lockedPo->po_no.' · supplier reference '.$reference,
+                    'performed_by'=>$request->user()->id,'created_at'=>now(),'updated_at'=>now(),
+                ]);
+                DB::table('tagore_hostel_mess_goods_receipt_lines')->insert([
+                    'goods_receipt_id'=>$receiptId,'purchase_order_item_id'=>$poLine->id,'stock_item_id'=>$item->id,
+                    'received_quantity'=>$received,'unit_cost'=>$unitCost,'line_total'=>$lineTotal,
+                    'created_at'=>now(),'updated_at'=>now(),
+                ]);
+                DB::table('tagore_hostel_mess_purchase_order_lines')->where('id',$poLine->id)->update([
+                    'received_quantity'=>round((float)$poLine->received_quantity+$received,3),'updated_at'=>now(),
+                ]);
+            }
+            $outstanding=DB::table('tagore_hostel_mess_purchase_order_lines')->where('purchase_order_id',$id)
+                ->whereRaw('received_quantity < ordered_quantity')->exists();
+            DB::table('tagore_hostel_mess_purchase_orders')->where('id',$id)->update([
+                'status'=>$outstanding?'partial':'received','updated_at'=>now(),
+            ]);
+            DB::table('tagore_hostel_mess_goods_receipts')->where('id',$receiptId)->update([
+                'total_amount'=>round($receiptTotal,2),'updated_at'=>now(),
+            ]);
+            return $receiptId;
+        },3);
+        return back()->with('success','Mess goods receipt #'.$grnId.' recorded. Stock and weighted-average valuation updated.');
     }
 
     public function moveMessStock(Request $request)

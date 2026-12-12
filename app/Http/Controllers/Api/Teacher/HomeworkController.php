@@ -166,7 +166,7 @@ class HomeworkController extends Controller
         catch(Exception $e)
         {
             Log::info($e->getMessage());
-            dd($e->getMessage());
+            throw $e;
         }
     }
 
@@ -276,7 +276,7 @@ class HomeworkController extends Controller
         catch(Exception $e)
         {
             Log::info($e->getMessage());
-            dd($e->getMessage());
+            throw $e;
         }
     }
 
@@ -325,7 +325,7 @@ class HomeworkController extends Controller
         catch(Exception $e)
         {
             Log::info($e->getMessage());
-            dd($e->getMessage());
+            throw $e;
         }
     }
 }

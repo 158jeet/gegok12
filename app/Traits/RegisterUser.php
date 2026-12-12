@@ -882,7 +882,7 @@ trait RegisterUser
         {
             \DB::rollBack();
             Log::info($e->getMessage());
-            dd($e->getMessage());
+            throw $e;
         } 
     }
 
@@ -960,7 +960,7 @@ trait RegisterUser
         {
             \DB::rollBack();
             Log::info($e->getMessage());
-            dd($e->getMessage());
+            throw $e;
         } 
     }
 }

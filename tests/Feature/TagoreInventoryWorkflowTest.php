@@ -20,6 +20,28 @@ class TagoreInventoryWorkflowTest extends TestCase
         parent::tearDown();
     }
 
+    private function configureInventoryFinanceMapping(User $owner, int $institutionId): array
+    {
+        $assetAccountId=DB::table('tagore_finance_accounts')->insertGetId([
+            'institution_id'=>$institutionId,'code'=>'QA-INV-ASSET-'.bin2hex(random_bytes(3)),
+            'name'=>'QA Inventory Asset','account_type'=>'asset','normal_balance'=>'debit',
+            'opening_balance'=>0,'status'=>'active','created_at'=>now(),'updated_at'=>now(),
+        ]);
+        $adjustmentAccountId=DB::table('tagore_finance_accounts')->insertGetId([
+            'institution_id'=>$institutionId,'code'=>'QA-INV-ADJ-'.bin2hex(random_bytes(3)),
+            'name'=>'QA Inventory Adjustment','account_type'=>'expense','normal_balance'=>'debit',
+            'opening_balance'=>0,'status'=>'active','created_at'=>now(),'updated_at'=>now(),
+        ]);
+
+        $this->actingAs($owner)->post(route('tagore.inventory.finance-mapping'),[
+            'institution_id'=>$institutionId,
+            'inventory_asset_account_id'=>$assetAccountId,
+            'inventory_adjustment_account_id'=>$adjustmentAccountId,
+        ])->assertRedirect()->assertSessionHas('success');
+
+        return [$assetAccountId,$adjustmentAccountId];
+    }
+
     public function test_goods_receipts_support_partial_receipt_idempotency_and_weighted_average_valuation(): void
     {
         $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
@@ -153,6 +175,135 @@ class TagoreInventoryWorkflowTest extends TestCase
             'notes' => 'Must not over-issue',
         ])->assertSessionHasErrors('stock');
         $this->assertEquals(5.000, (float) DB::table('tagore_inventory_items')->where('id', $itemId)->value('quantity'));
+    }
+
+    public function test_stocktake_requires_independent_approval_and_posts_only_the_counted_variance(): void
+    {
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
+        $accounts = User::query()->where('email', 'accounts@tagore-demo.local')->firstOrFail();
+        $institution = DB::table('tagore_institutions')->where('school_id', $owner->school_id)
+            ->where('status', 'active')->whereNull('deleted_at')->firstOrFail();
+        [$assetAccountId,$adjustmentAccountId]=$this->configureInventoryFinanceMapping($owner,(int)$institution->id);
+        $itemIds = [];
+        foreach ([['Paper', 10, 12], ['Markers', 5, 4]] as [$name, $quantity, $unitCost]) {
+            $itemIds[] = DB::table('tagore_inventory_items')->insertGetId([
+                'institution_id' => $institution->id, 'name' => 'QA Stocktake '.$name,
+                'sku' => 'QA-ST-'.$name.'-'.bin2hex(random_bytes(3)), 'category' => 'QA',
+                'unit' => 'pcs', 'quantity' => $quantity, 'reorder_level' => 0,
+                'unit_cost' => $unitCost, 'status' => 'active',
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+        }
+
+        $allItems = DB::table('tagore_inventory_items')->where('institution_id', $institution->id)
+            ->where('status', 'active')->pluck('quantity', 'id')->all();
+        $counts = array_replace($allItems, [$itemIds[0] => 8, $itemIds[1] => 5]);
+        $this->actingAs($owner)->post(route('tagore.inventory.stocktakes.store'), [
+            'institution_id' => $institution->id, 'reference' => 'QA-STOCKTAKE-'.bin2hex(random_bytes(3)),
+            'counted_on' => today()->toDateString(), 'notes' => 'Quarterly physical count',
+            'counts' => $counts,
+        ])->assertRedirect()->assertSessionHas('success');
+        $stocktake = DB::table('tagore_inventory_stocktakes')->where('institution_id', $institution->id)
+            ->where('created_by', $owner->id)->orderByDesc('id')->firstOrFail();
+        $this->assertDatabaseHas('tagore_inventory_stocktake_lines', [
+            'stocktake_id' => $stocktake->id, 'inventory_item_id' => $itemIds[0],
+            'expected_quantity' => '10.000', 'counted_quantity' => '8.000', 'variance_quantity' => '-2.000',
+        ]);
+
+        $this->actingAs($owner)->patch(route('tagore.inventory.stocktakes.post', $stocktake->id))->assertForbidden();
+        $this->actingAs($accounts)->patch(route('tagore.inventory.stocktakes.post', $stocktake->id))
+            ->assertRedirect()->assertSessionHas('success');
+        $this->assertDatabaseHas('tagore_inventory_stocktakes', [
+            'id' => $stocktake->id, 'status' => 'posted', 'posted_by' => $accounts->id,
+        ]);
+        $postedStocktake=DB::table('tagore_inventory_stocktakes')->where('id',$stocktake->id)->firstOrFail();
+        $this->assertNotNull($postedStocktake->finance_journal_id);
+        $this->assertDatabaseHas('tagore_finance_journals',[
+            'id'=>$postedStocktake->finance_journal_id,'status'=>'posted','source_key'=>'inventory-stocktake:'.$stocktake->id,
+        ]);
+        $expectedVariance=abs((float)DB::table('tagore_inventory_stocktake_lines')->where('stocktake_id',$stocktake->id)->sum('variance_value'));
+        $journalLines=DB::table('tagore_finance_journal_lines')->where('journal_id',$postedStocktake->finance_journal_id)->get()->keyBy('account_id');
+        $this->assertEquals($expectedVariance,(float)$journalLines->get($adjustmentAccountId)->debit);
+        $this->assertEquals(0.00,(float)$journalLines->get($adjustmentAccountId)->credit);
+        $this->assertEquals(0.00,(float)$journalLines->get($assetAccountId)->debit);
+        $this->assertEquals($expectedVariance,(float)$journalLines->get($assetAccountId)->credit);
+        $this->assertEquals(8.000, (float) DB::table('tagore_inventory_items')->where('id', $itemIds[0])->value('quantity'));
+        $this->assertEquals(5.000, (float) DB::table('tagore_inventory_items')->where('id', $itemIds[1])->value('quantity'));
+        $this->assertDatabaseHas('tagore_inventory_movements', [
+            'institution_id' => $institution->id, 'inventory_item_id' => $itemIds[0],
+            'movement_type' => 'adjust', 'quantity' => '2.000',
+            'reference_type' => 'stocktake', 'reference_id' => $stocktake->id,
+            'performed_by' => $accounts->id,
+        ]);
+        $this->assertSame(1, DB::table('tagore_inventory_movements')
+            ->where('reference_type', 'stocktake')->where('reference_id', $stocktake->id)->count());
+        $this->actingAs($accounts)->patch(route('tagore.inventory.stocktakes.post', $stocktake->id))->assertStatus(422);
+        $this->assertSame(1, DB::table('tagore_inventory_movements')
+            ->where('reference_type', 'stocktake')->where('reference_id', $stocktake->id)->count());
+    }
+
+    public function test_stocktake_refuses_to_overwrite_stock_that_moved_after_the_draft_count(): void
+    {
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
+        $accounts = User::query()->where('email', 'accounts@tagore-demo.local')->firstOrFail();
+        $institution = DB::table('tagore_institutions')->where('school_id', $owner->school_id)
+            ->where('status', 'active')->whereNull('deleted_at')->firstOrFail();
+        $itemId = DB::table('tagore_inventory_items')->insertGetId([
+            'institution_id' => $institution->id, 'name' => 'QA Stale Count Item',
+            'sku' => 'QA-ST-STALE-'.bin2hex(random_bytes(3)), 'category' => 'QA',
+            'unit' => 'pcs', 'quantity' => 10, 'reorder_level' => 0,
+            'unit_cost' => 5, 'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $allItems = DB::table('tagore_inventory_items')->where('institution_id', $institution->id)
+            ->where('status', 'active')->pluck('quantity', 'id')->all();
+        $allItems[$itemId] = 9;
+        $this->actingAs($owner)->post(route('tagore.inventory.stocktakes.store'), [
+            'institution_id' => $institution->id, 'reference' => 'QA-STALE-'.bin2hex(random_bytes(3)),
+            'counted_on' => today()->toDateString(), 'counts' => $allItems,
+        ])->assertRedirect()->assertSessionHas('success');
+        $stocktake = DB::table('tagore_inventory_stocktakes')->where('institution_id', $institution->id)
+            ->where('created_by', $owner->id)->orderByDesc('id')->firstOrFail();
+
+        $this->actingAs($owner)->post(route('tagore.inventory.movement'), [
+            'institution_id' => $institution->id, 'item_id' => $itemId,
+            'type' => 'issue', 'quantity' => 1, 'notes' => 'Movement after stocktake snapshot',
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $this->actingAs($accounts)->patch(route('tagore.inventory.stocktakes.post', $stocktake->id))->assertStatus(409);
+        $this->assertDatabaseHas('tagore_inventory_stocktakes', ['id' => $stocktake->id, 'status' => 'draft']);
+        $this->assertEquals(9.000, (float) DB::table('tagore_inventory_items')->where('id', $itemId)->value('quantity'));
+        $this->assertSame(0, DB::table('tagore_inventory_movements')
+            ->where('reference_type', 'stocktake')->where('reference_id', $stocktake->id)->count());
+    }
+
+    public function test_nonzero_stocktake_variance_cannot_post_without_finance_mapping(): void
+    {
+        $owner=User::query()->where('email','owner@tagore-demo.local')->firstOrFail();
+        $accounts=User::query()->where('email','accounts@tagore-demo.local')->firstOrFail();
+        $institution=DB::table('tagore_institutions')->where('school_id',$owner->school_id)
+            ->where('status','active')->whereNull('deleted_at')->firstOrFail();
+        $itemId=DB::table('tagore_inventory_items')->insertGetId([
+            'institution_id'=>$institution->id,'name'=>'QA Unmapped Stocktake Item',
+            'sku'=>'QA-UNMAPPED-'.bin2hex(random_bytes(3)),'category'=>'QA','unit'=>'pcs',
+            'quantity'=>10,'reorder_level'=>0,'unit_cost'=>5,'status'=>'active',
+            'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        $counts=DB::table('tagore_inventory_items')->where('institution_id',$institution->id)
+            ->where('status','active')->pluck('quantity','id')->all();
+        $counts[$itemId]=8;
+
+        $this->actingAs($owner)->post(route('tagore.inventory.stocktakes.store'),[
+            'institution_id'=>$institution->id,'reference'=>'QA-UNMAPPED-'.bin2hex(random_bytes(3)),
+            'counted_on'=>today()->toDateString(),'counts'=>$counts,
+        ])->assertRedirect()->assertSessionHas('success');
+        $stocktake=DB::table('tagore_inventory_stocktakes')->where('institution_id',$institution->id)
+            ->where('created_by',$owner->id)->orderByDesc('id')->firstOrFail();
+
+        $this->actingAs($accounts)->patch(route('tagore.inventory.stocktakes.post',$stocktake->id))
+            ->assertStatus(422);
+        $this->assertDatabaseHas('tagore_inventory_stocktakes',['id'=>$stocktake->id,'status'=>'draft','finance_journal_id'=>null]);
+        $this->assertEquals(10.000,(float)DB::table('tagore_inventory_items')->where('id',$itemId)->value('quantity'));
+        $this->assertSame(0,DB::table('tagore_inventory_movements')->where('reference_type','stocktake')->where('reference_id',$stocktake->id)->count());
     }
 
     public function test_purchase_order_creator_cannot_approve_their_own_order(): void

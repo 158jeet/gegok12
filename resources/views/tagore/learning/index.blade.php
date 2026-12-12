@@ -7,7 +7,7 @@
 <header class="tg-topbar"><div class="tg-brand"><div class="tg-logo">T</div><div><strong>TagoreK12</strong><span>Learning, Hostel & Store</span></div></div><a class="tg-btn" href="{{ route('tagore.dashboard') }}">ERP Home</a></header>
 @if(session('success'))<div class="tg-alert success">{{ session('success') }}</div>@endif
 @if($errors->any())<div class="tg-alert danger">{{ $errors->first() }}</div>@endif
-<section class="tg-hero"><div><span class="tg-eyebrow">Campus Services</span><h1>Learning, Hostel & Student Store</h1><p>Course publishing, content, surveys, hostel allocation and store stock/orders.</p></div></section>
+<section class="tg-hero"><div><span class="tg-eyebrow">Campus Services</span><h1>Learning, Hostel & Student Store</h1><p>Course publishing, content, surveys, hostel allocation and store stock/orders.</p></div>@if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty())<a class="tg-btn primary" href="{{ route('tagore.syllabus.index') }}">Syllabus coverage</a>@endif</section>
 <section class="tg-card" style="padding:18px">
   <h2>Hostel & boarding</h2>
   <p>Resident allocation, capacity checks, roll call, outpass approvals, mess, laundry, incidents and maintenance now have a dedicated operating workspace.</p>

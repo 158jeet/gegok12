@@ -76,7 +76,7 @@ trait AcademicProcess
         }
         catch(Exception $e)
         {
-            dd($e->getMessage());
+            throw $e;
         }
     }
 
@@ -240,7 +240,7 @@ trait AcademicProcess
         catch(Exception $e)
         {
             DB::rollBack();
-            dd($e->getMessage());
+            throw $e;
         }
     }
 

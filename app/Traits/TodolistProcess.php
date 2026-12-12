@@ -251,7 +251,7 @@ trait TodolistProcess
         {
             \DB::rollBack();
             Log::info($e->getMessage());
-            dd($e->getMessage());
+            throw $e;
         } 
     }
     public function storeTaskAssignee($taskId, $assignedType = 'user', $userId = null, $standardLinkId = null, $groupId = null)
@@ -506,7 +506,7 @@ trait TodolistProcess
         {
             \DB::rollBack();
             Log::info($e->getMessage());
-            dd($e->getMessage());
+            throw $e;
         } 
     }
 
@@ -585,7 +585,7 @@ trait TodolistProcess
         {
             \DB::rollBack();
             Log::info($e->getMessage());
-            dd($e->getMessage());
+            throw $e;
         } 
     }
     public function updatestatus($data)

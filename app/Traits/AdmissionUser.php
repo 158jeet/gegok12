@@ -209,7 +209,7 @@ trait AdmissionUser
         {
             \DB::rollBack();
             Log::info($e->getMessage());
-            dd($e->getMessage());
+            throw $e;
         } 
     }
 
@@ -295,7 +295,7 @@ trait AdmissionUser
         {
             \DB::rollBack();
             Log::info($e->getMessage());
-            dd($e->getMessage());
+            throw $e;
         } 
     }
 
@@ -380,7 +380,7 @@ trait AdmissionUser
         {
             \DB::rollBack();
             Log::info($e->getMessage());
-            dd($e->getMessage());
+            throw $e;
         } 
     }
 }
