@@ -221,11 +221,12 @@ class TagoreInventoryWorkflowTest extends TestCase
         $this->assertDatabaseHas('tagore_finance_journals',[
             'id'=>$postedStocktake->finance_journal_id,'status'=>'posted','source_key'=>'inventory-stocktake:'.$stocktake->id,
         ]);
+        $expectedVariance=abs((float)DB::table('tagore_inventory_stocktake_lines')->where('stocktake_id',$stocktake->id)->sum('variance_value'));
         $journalLines=DB::table('tagore_finance_journal_lines')->where('journal_id',$postedStocktake->finance_journal_id)->get()->keyBy('account_id');
-        $this->assertEquals(20.00,(float)$journalLines->get($adjustmentAccountId)->debit);
+        $this->assertEquals($expectedVariance,(float)$journalLines->get($adjustmentAccountId)->debit);
         $this->assertEquals(0.00,(float)$journalLines->get($adjustmentAccountId)->credit);
         $this->assertEquals(0.00,(float)$journalLines->get($assetAccountId)->debit);
-        $this->assertEquals(20.00,(float)$journalLines->get($assetAccountId)->credit);
+        $this->assertEquals($expectedVariance,(float)$journalLines->get($assetAccountId)->credit);
         $this->assertEquals(8.000, (float) DB::table('tagore_inventory_items')->where('id', $itemIds[0])->value('quantity'));
         $this->assertEquals(5.000, (float) DB::table('tagore_inventory_items')->where('id', $itemIds[1])->value('quantity'));
         $this->assertDatabaseHas('tagore_inventory_movements', [

@@ -9,32 +9,44 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('tagore_inventory_stocktakes', function (Blueprint $table) {
-            $table->foreignId('finance_journal_id')->nullable()->constrained('tagore_finance_journals')->nullOnDelete();
+            $table->unsignedBigInteger('finance_journal_id')->nullable();
+            $table->foreign('finance_journal_id', 'tis_finance_journal_fk')
+                ->references('id')->on('tagore_finance_journals')->nullOnDelete();
         });
 
         Schema::create('tagore_inventory_finance_mappings', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('institution_id')->unique()->constrained('tagore_institutions')->cascadeOnDelete();
-            $table->foreignId('inventory_asset_account_id')->constrained('tagore_finance_accounts')->restrictOnDelete();
-            $table->foreignId('inventory_adjustment_account_id')->constrained('tagore_finance_accounts')->restrictOnDelete();
+            $table->unsignedBigInteger('institution_id');
+            $table->unsignedBigInteger('inventory_asset_account_id');
+            $table->unsignedBigInteger('inventory_adjustment_account_id');
             $table->unsignedInteger('created_by');
             $table->unsignedInteger('updated_by');
             $table->timestamps();
+            $table->unique('institution_id', 'tifm_institution_uq');
+            $table->foreign('institution_id', 'tifm_institution_fk')->references('id')->on('tagore_institutions')->cascadeOnDelete();
+            $table->foreign('inventory_asset_account_id', 'tifm_asset_account_fk')->references('id')->on('tagore_finance_accounts')->restrictOnDelete();
+            $table->foreign('inventory_adjustment_account_id', 'tifm_adjustment_account_fk')->references('id')->on('tagore_finance_accounts')->restrictOnDelete();
             $table->foreign('created_by', 'tifm_creator_fk')->references('id')->on('users')->restrictOnDelete();
             $table->foreign('updated_by', 'tifm_updater_fk')->references('id')->on('users')->restrictOnDelete();
         });
 
         Schema::create('tagore_inventory_finance_mapping_events', function (Blueprint $table) {
             $table->id();
-            $table->foreignId('mapping_id')->constrained('tagore_inventory_finance_mappings')->cascadeOnDelete();
-            $table->foreignId('institution_id')->constrained('tagore_institutions')->cascadeOnDelete();
-            $table->foreignId('old_inventory_asset_account_id')->nullable()->constrained('tagore_finance_accounts')->nullOnDelete();
-            $table->foreignId('new_inventory_asset_account_id')->constrained('tagore_finance_accounts')->restrictOnDelete();
-            $table->foreignId('old_inventory_adjustment_account_id')->nullable()->constrained('tagore_finance_accounts')->nullOnDelete();
-            $table->foreignId('new_inventory_adjustment_account_id')->constrained('tagore_finance_accounts')->restrictOnDelete();
+            $table->unsignedBigInteger('mapping_id');
+            $table->unsignedBigInteger('institution_id');
+            $table->unsignedBigInteger('old_inventory_asset_account_id')->nullable();
+            $table->unsignedBigInteger('new_inventory_asset_account_id');
+            $table->unsignedBigInteger('old_inventory_adjustment_account_id')->nullable();
+            $table->unsignedBigInteger('new_inventory_adjustment_account_id');
             $table->unsignedInteger('changed_by');
-            $table->foreign('changed_by', 'tifme_changed_by_fk')->references('id')->on('users')->restrictOnDelete();
             $table->timestamp('created_at')->useCurrent();
+            $table->foreign('mapping_id', 'tifme_mapping_fk')->references('id')->on('tagore_inventory_finance_mappings')->cascadeOnDelete();
+            $table->foreign('institution_id', 'tifme_institution_fk')->references('id')->on('tagore_institutions')->cascadeOnDelete();
+            $table->foreign('old_inventory_asset_account_id', 'tifme_old_asset_fk')->references('id')->on('tagore_finance_accounts')->nullOnDelete();
+            $table->foreign('new_inventory_asset_account_id', 'tifme_new_asset_fk')->references('id')->on('tagore_finance_accounts')->restrictOnDelete();
+            $table->foreign('old_inventory_adjustment_account_id', 'tifme_old_adjustment_fk')->references('id')->on('tagore_finance_accounts')->nullOnDelete();
+            $table->foreign('new_inventory_adjustment_account_id', 'tifme_new_adjustment_fk')->references('id')->on('tagore_finance_accounts')->restrictOnDelete();
+            $table->foreign('changed_by', 'tifme_changed_by_fk')->references('id')->on('users')->restrictOnDelete();
         });
     }
 
@@ -43,7 +55,7 @@ return new class extends Migration
         Schema::dropIfExists('tagore_inventory_finance_mapping_events');
         Schema::dropIfExists('tagore_inventory_finance_mappings');
         Schema::table('tagore_inventory_stocktakes', function (Blueprint $table) {
-            $table->dropForeign(['finance_journal_id']);
+            $table->dropForeign('tis_finance_journal_fk');
             $table->dropColumn('finance_journal_id');
         });
     }
