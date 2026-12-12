@@ -433,6 +433,7 @@ Route::post('/communication/wallet', [CommunicationController::class, 'saveWalle
     Route::post('/inventory/purchase-order', [InventoryController::class, 'purchaseOrder'])->name('tagore.inventory.po');
     Route::patch('/inventory/purchase-order/{id}/approve', [InventoryController::class, 'approvePurchaseOrder'])->whereNumber('id')->name('tagore.inventory.po.approve');
     Route::patch('/inventory/purchase-order/{id}/receive', [InventoryController::class, 'receivePurchaseOrder'])->whereNumber('id')->name('tagore.inventory.po.receive');
+    Route::post('/inventory/finance-mapping', [InventoryController::class, 'saveFinanceMapping'])->name('tagore.inventory.finance-mapping');
     Route::post('/inventory/stocktakes', [InventoryController::class, 'createStocktake'])->name('tagore.inventory.stocktakes.store');
     Route::patch('/inventory/stocktakes/{id}/post', [InventoryController::class, 'postStocktake'])->whereNumber('id')->name('tagore.inventory.stocktakes.post');
     Route::post('/inventory/expense', [InventoryController::class, 'expense'])->name('tagore.inventory.expense');

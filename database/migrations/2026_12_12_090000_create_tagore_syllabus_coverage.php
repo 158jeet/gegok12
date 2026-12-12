@@ -19,7 +19,7 @@ return new class extends Migration
             $table->string('title', 190);
             $table->unsignedSmallInteger('sequence_no')->default(1);
             $table->unsignedSmallInteger('planned_sessions')->default(1);
-            $table->unsignedBigInteger('created_by');
+            $table->unsignedInteger('created_by');
             $table->string('status', 20)->default('active');
             $table->timestamps();
 
@@ -39,21 +39,21 @@ return new class extends Migration
             $table->unsignedSmallInteger('completed_sessions')->default(0);
             $table->string('status', 20)->default('planned');
             $table->text('notes')->nullable();
-            $table->unsignedBigInteger('updated_by')->nullable();
-            $table->unsignedBigInteger('approved_by')->nullable();
+            $table->unsignedInteger('updated_by')->nullable();
+            $table->unsignedInteger('approved_by')->nullable();
             $table->timestamp('submitted_at')->nullable();
             $table->timestamp('approved_at')->nullable();
             $table->timestamps();
 
             $table->foreign('unit_id', 'tsc_unit_fk')->references('id')->on('tagore_syllabus_units')->cascadeOnDelete();
-            $table->foreign('updated_by', 'tsc_updater_fk')->references('id')->on('users');
-            $table->foreign('approved_by', 'tsc_approver_fk')->references('id')->on('users');
+            $table->foreign('updated_by', 'tsc_updater_fk')->references('id')->on('users')->nullOnDelete();
+            $table->foreign('approved_by', 'tsc_approver_fk')->references('id')->on('users')->nullOnDelete();
         });
 
         Schema::create('tagore_syllabus_coverage_events', function (Blueprint $table) {
             $table->id();
             $table->unsignedBigInteger('unit_id');
-            $table->unsignedBigInteger('actor_user_id');
+            $table->unsignedInteger('actor_user_id');
             $table->unsignedSmallInteger('previous_sessions')->default(0);
             $table->unsignedSmallInteger('new_sessions')->default(0);
             $table->string('event_type', 40);
