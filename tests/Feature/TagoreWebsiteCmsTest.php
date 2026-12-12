@@ -103,6 +103,38 @@ class TagoreWebsiteCmsTest extends TestCase
         $this->get(route('tagore.website.public',['siteKey'=>$site->site_key,'slug'=>'revision-restore']))->assertOk()->assertSee('Original block');
     }
 
+    public function test_canonical_and_open_graph_metadata_are_saved_rendered_and_rejected_when_unsafe(): void
+    {
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
+        $institution = DB::table('tagore_institutions')->where('status', 'active')->whereNull('deleted_at')->firstOrFail();
+        $this->actingAs($owner)->post(route('tagore.website.site.store'), ['institution_id' => $institution->id])->assertRedirect();
+        $site = DB::table('tagore_website_sites')->where('institution_id', $institution->id)->firstOrFail();
+
+        $canonical = 'https://www.tagore.example/admissions';
+        $image = 'https://cdn.tagore.example/admissions-cover.webp';
+        $this->actingAs($owner)->post(route('tagore.website.pages.store'), [
+            'site_id' => $site->id, 'title' => 'SEO acceptance page', 'slug' => 'seo-acceptance',
+            'locale' => 'en', 'meta_title' => 'Tagore Admissions', 'meta_description' => 'Explore admissions at Tagore.',
+            'canonical_url' => $canonical, 'og_image_url' => $image,
+        ])->assertRedirect();
+
+        $page = DB::table('tagore_cms_pages')->where('institution_id', $institution->id)->where('slug', 'seo-acceptance')->firstOrFail();
+        $this->assertSame($canonical, $page->canonical_url);
+        $this->assertSame($image, $page->og_image_url);
+        $this->actingAs($owner)->patch(route('tagore.website.pages.publish', $page->id))->assertRedirect();
+
+        $this->get(route('tagore.website.public', ['siteKey' => $site->site_key, 'slug' => 'seo-acceptance']))
+            ->assertOk()->assertSee('<link rel="canonical" href="'.$canonical.'">', false)
+            ->assertSee('<meta property="og:image" content="'.$image.'">', false)
+            ->assertSee('<meta property="og:title" content="Tagore Admissions">', false);
+
+        $this->actingAs($owner)->post(route('tagore.website.pages.store'), [
+            'site_id' => $site->id, 'title' => 'Unsafe SEO page', 'slug' => 'unsafe-seo',
+            'locale' => 'en', 'canonical_url' => 'javascript:alert(1)',
+        ])->assertSessionHasErrors('canonical_url');
+        $this->assertDatabaseMissing('tagore_cms_pages', ['institution_id' => $institution->id, 'slug' => 'unsafe-seo']);
+    }
+
     public function test_website_navigation_rejects_external_url_injection(): void
     {
         $owner = User::query()->where('email', 'owner@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
