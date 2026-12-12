@@ -30,7 +30,7 @@ class TagoreDocumentAccessTest extends TestCase
         $schoolId = DB::table('schools')->insertGetId([
             'name' => 'Document Scope Test School',
             'email' => 'document-scope-'.uniqid().'@tagore-demo.local',
-            'phone' => '9000000002',
+            'phone' => sprintf('9%09d', random_int(1, 999999999)),
             'status' => 1,
             'slug' => 'document-scope-'.uniqid(),
             'created_at' => $now,
