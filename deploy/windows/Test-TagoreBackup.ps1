@@ -2,7 +2,7 @@
 param([Parameter(Mandatory=$true)][string]$ArchivePath,[switch]$RestoreToDisposableMySql,[switch]$UpdateApplicationHealthManifest)
 $ErrorActionPreference="Stop"; $ArchivePath=(Resolve-Path -LiteralPath $ArchivePath).Path
 $checksumPath="$ArchivePath.sha256"; if(-not(Test-Path $checksumPath)){throw "Missing checksum sidecar."}
-$expected=((Get-Content -LiteralPath $checksumPath -Raw).Trim() -split '\\s+')[0]; $actual=(Get-FileHash -LiteralPath $ArchivePath -Algorithm SHA256).Hash
+$expected=((Get-Content -LiteralPath $checksumPath -Raw).Trim() -split '\s+')[0]; $actual=(Get-FileHash -LiteralPath $ArchivePath -Algorithm SHA256).Hash
 if($expected -ne $actual){throw "Archive SHA-256 mismatch."}
 $work=Join-Path ([IO.Path]::GetTempPath()) ("tagore-restore-test-"+[guid]::NewGuid().ToString("N"))
 $container="tagore-restore-test-"+[guid]::NewGuid().ToString("N").Substring(0,8)
