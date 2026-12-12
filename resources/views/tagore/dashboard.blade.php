@@ -49,6 +49,10 @@
     <a class="tg-side-link" href="{{ route('tagore.tasks.index') }}"><span class="tg-side-icon">✓</span>Work management</a>
     <a class="tg-side-link" href="{{ route('tagore.staff.leave') }}"><span class="tg-side-icon">◷</span>People & leave</a>
   @endif
+  @if($roles->intersect(['OWNER','PRINCIPAL','HR'])->isNotEmpty())
+    <a class="tg-side-link" href="{{ route('tagore.recruitment.index') }}"><span class="tg-side-icon">♙</span>Recruitment pipeline</a>
+    @if($roles->contains('HR'))<a class="tg-side-link" href="{{ route('tagore.staff.leave') }}"><span class="tg-side-icon">◷</span>People & leave</a>@endif
+  @endif
   @if($roles->contains('CASHIER'))
     <a class="tg-side-link" href="{{ route('tagore.cashier.index') }}"><span class="tg-side-icon">₹</span>Cashier desk</a>
     <a class="tg-side-link" href="{{ route('tagore.cashier.fees') }}"><span class="tg-side-icon">▤</span>Fee assignments</a>

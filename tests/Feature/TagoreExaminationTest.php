@@ -128,7 +128,15 @@ class TagoreExaminationTest extends TestCase
                 ->where('academic_year_id', $academic->academic_year_id)
                 ->where('standard_id', $class->standard_id)->where('section_id', $class->section_id)
                 ->where('status', 1)->whereNull('deleted_at')->first();
-            $this->assertNotNull($subject);
+            if (!$subject) {
+                $subjectId = DB::table('subjects')->insertGetId([
+                    'school_id' => $student->school_id, 'academic_year_id' => $academic->academic_year_id,
+                    'standard_id' => $class->standard_id, 'section_id' => $class->section_id,
+                    'name' => 'Revaluation Mathematics', 'type' => 'core', 'status' => 1,
+                    'created_at' => now(), 'updated_at' => now(),
+                ]);
+                $subject = DB::table('subjects')->where('id', $subjectId)->first();
+            }
 
             $examId = DB::table('tagore_exams')->insertGetId([
                 'institution_id' => $institution->id, 'academic_year_id' => $academic->academic_year_id,
@@ -209,7 +217,16 @@ class TagoreExaminationTest extends TestCase
             ]);
             $subject = DB::table('subjects')->where('school_id', $student->school_id)
                 ->where('academic_year_id', $academic->academic_year_id)->where('standard_id', $class->standard_id)
-                ->where('section_id', $class->section_id)->where('status', 1)->whereNull('deleted_at')->firstOrFail();
+                ->where('section_id', $class->section_id)->where('status', 1)->whereNull('deleted_at')->first();
+            if (!$subject) {
+                $subjectId = DB::table('subjects')->insertGetId([
+                    'school_id' => $student->school_id, 'academic_year_id' => $academic->academic_year_id,
+                    'standard_id' => $class->standard_id, 'section_id' => $class->section_id,
+                    'name' => 'Admit Card Science', 'type' => 'core', 'status' => 1,
+                    'created_at' => now(), 'updated_at' => now(),
+                ]);
+                $subject = DB::table('subjects')->where('id', $subjectId)->first();
+            }
             DB::table('tagore_exam_subjects')->insert([
                 'exam_id' => $examId, 'subject_id' => $subject->id, 'subject_name' => $subject->name,
                 'max_marks' => 100, 'pass_marks' => 33, 'exam_date' => today()->addDays(7)->toDateString(),
