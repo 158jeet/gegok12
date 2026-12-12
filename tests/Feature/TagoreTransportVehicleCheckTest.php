@@ -34,7 +34,7 @@ class TagoreTransportVehicleCheckTest extends TestCase
         [$owner, $institution, $vehicleId] = $this->fixture();
 
         $this->actingAs($owner)->get(route('tagore.transport.index'))
-            ->assertOk()->assertSee('Vehicle compliance & maintenance');
+            ->assertOk()->assertSeeText('Vehicle compliance & maintenance');
 
         $this->actingAs($owner)->post(route('tagore.transport.vehicle-checks.store'), [
             'institution_id' => $institution->id,
