@@ -53,6 +53,16 @@ $formLocale = $formSnapshot['locale'] ?? ($editingPage->locale ?? 'en');
 @endif
 </section>
 <section class="tg-card">
+<div class="tg-section-head"><div><h2>Website performance · last 30 days</h2><p>Privacy-preserving aggregate page views. No visitor IP addresses or personal browsing profiles are stored.</p></div><span class="tg-status">{{ number_format($websiteTotalViews) }} page views</span></div>
+@if($websiteAnalytics->isNotEmpty())
+<div class="tg-table-wrap"><table class="tg-table"><thead><tr><th>Institution</th><th>Page</th><th>Views</th><th>Last viewed</th></tr></thead><tbody>
+@foreach($websiteAnalytics as $metric)<tr><td>{{ $metric->display_name }}</td><td>{{ $metric->title }} <small>/{{ $metric->slug }}</small></td><td><strong>{{ number_format((int)$metric->views) }}</strong></td><td>{{ $metric->last_view }}</td></tr>@endforeach
+</tbody></table></div>
+@else
+<div class="tg-builder-empty">No public page views recorded in the last 30 days. Publish a page and share its public URL to begin measuring visits.</div>
+@endif
+</section>
+<section class="tg-card">
 <div class="tg-section-head"><div><h2>Institution media library</h2><p>Upload approved JPEG, PNG, WebP or AVIF images. Files are stored under the selected institution with generated names; SVG and arbitrary file uploads are rejected.</p></div></div>
 <form method="POST" action="{{ route('tagore.website.media.store') }}" enctype="multipart/form-data" class="tg-form">
     @csrf

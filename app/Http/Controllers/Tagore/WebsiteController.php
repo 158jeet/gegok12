@@ -40,7 +40,16 @@ class WebsiteController extends Controller
         $revisions = DB::table('tagore_cms_page_revisions as r')->join('tagore_cms_pages as p','p.id','=','r.page_id')
             ->leftJoin('users as u','u.id','=','r.actor_id')->whereIn('r.institution_id',$ids)->orderByDesc('r.created_at')->limit(200)
             ->get(['r.*','p.title as page_title','p.slug as page_slug','u.name as actor_name']);
-        return view('tagore.website.index', compact('roles', 'institutions', 'sites', 'pages', 'editingPage', 'media', 'revisions'));
+        $websiteAnalytics = DB::table('tagore_website_page_daily_analytics as a')
+            ->join('tagore_cms_pages as p', 'p.id', '=', 'a.page_id')
+            ->join('tagore_institutions as i', 'i.id', '=', 'a.institution_id')
+            ->whereIn('a.institution_id', $ids)->where('a.view_date', '>=', today()->subDays(29)->toDateString())
+            ->groupBy('a.institution_id', 'i.display_name', 'a.page_id', 'p.title', 'p.slug')
+            ->selectRaw('a.institution_id, i.display_name, a.page_id, p.title, p.slug, SUM(a.views) as views, MAX(a.view_date) as last_view')
+            ->orderByDesc('views')->limit(30)->get();
+        $websiteTotalViews = (int) DB::table('tagore_website_page_daily_analytics')
+            ->whereIn('institution_id', $ids)->where('view_date', '>=', today()->subDays(29)->toDateString())->sum('views');
+        return view('tagore.website.index', compact('roles', 'institutions', 'sites', 'pages', 'editingPage', 'media', 'revisions', 'websiteAnalytics', 'websiteTotalViews'));
     }
 
     public function storeSite(Request $request)
@@ -348,6 +357,19 @@ class WebsiteController extends Controller
         $page = DB::table('tagore_cms_pages')->where('institution_id', $site->institution_id)
             ->where('slug', $slug ?: 'home')->where('status', 'published')->first();
         abort_unless($page, 404);
+        $viewDate = today()->toDateString();
+        $analytics = DB::table('tagore_website_page_daily_analytics')
+            ->where('page_id', $page->id)->where('view_date', $viewDate);
+        if ($analytics->increment('views', 1, ['updated_at' => now()]) === 0) {
+            $inserted = DB::table('tagore_website_page_daily_analytics')->insertOrIgnore([
+                'institution_id' => $site->institution_id, 'page_id' => $page->id, 'view_date' => $viewDate,
+                'views' => 1, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            if ($inserted === 0) {
+                DB::table('tagore_website_page_daily_analytics')->where('page_id', $page->id)
+                    ->where('view_date', $viewDate)->increment('views', 1, ['updated_at' => now()]);
+            }
+        }
         return view('tagore.website.public', ['page' => $page, 'site' => $site, 'preview' => false]);
     }
 
