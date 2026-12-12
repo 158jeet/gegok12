@@ -18,8 +18,9 @@ class TransportTripNoticeService
             ->where('student.status', 'active')->whereNull('student.deleted_at');
         if ($studentId !== null) $assignments->where('a.student_id', $studentId);
         $parentIds = DB::table('tagore_parent_students as ps')
-            ->joinSub($assignments->select('a.student_id')->distinct(), 'assigned', fn ($join) => $join->on('assigned.student_id', '=', 'ps.student_id'))
+            ->joinSub($assignments->select('a.student_id', 'student.school_id')->distinct(), 'assigned', fn ($join) => $join->on('assigned.student_id', '=', 'ps.student_id'))
             ->join('users as parent', 'parent.id', '=', 'ps.parent_user_id')
+            ->whereColumn('parent.school_id', 'assigned.school_id')
             ->where('ps.status', 'active')->where('parent.usergroup_id', 7)
             ->where('parent.status', 'active')->whereNull('parent.deleted_at')
             ->distinct()->pluck('parent.id');
