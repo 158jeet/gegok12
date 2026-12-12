@@ -3,6 +3,7 @@
 namespace App\Http\Controllers\Tagore;
 
 use App\Http\Controllers\Controller;
+use App\Services\Tagore\TransportTripNoticeService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
@@ -65,6 +66,7 @@ class DriverPortalController extends Controller
             ]);
             abort_unless($updated === 1, 409, 'The trip status changed. Refresh your trip list.');
         });
+        app(TransportTripNoticeService::class)->notify($tripId, 'trip_started', 'Transport trip started', 'The assigned school transport trip has started.');
         return redirect()->route('tagore.driver.trips.show', $tripId)->with('success', 'Trip started. Keep student boarding and location records up to date.');
     }
 
@@ -76,6 +78,7 @@ class DriverPortalController extends Controller
             'status' => 'completed', 'ended_at' => now(), 'updated_at' => now(),
         ]);
         abort_unless($updated === 1, 409, 'The trip was already completed or its status changed. Refresh your trip list.');
+        app(TransportTripNoticeService::class)->notify($tripId, 'trip_completed', 'Transport trip completed', 'The assigned school transport trip has been completed.');
         return redirect()->route('tagore.driver.index')->with('success', 'Trip completed and closed.');
     }
 
@@ -131,6 +134,10 @@ class DriverPortalController extends Controller
                 'recorded_at' => now(), 'created_at' => now(), 'updated_at' => now(),
             ]);
         });
+        $studentName = DB::table('users')->where('id', (int) $data['student_id'])->value('name') ?: 'A student';
+        $noticeType = $data['event_type'] === 'boarded' ? 'student_boarded' : 'student_deboarded';
+        $noticeTitle = $data['event_type'] === 'boarded' ? 'Student boarded transport' : 'Student left transport';
+        app(TransportTripNoticeService::class)->notify($tripId, $noticeType, $noticeTitle, $studentName.' was marked '.$data['event_type'].' on the assigned school transport trip.', (int) $data['student_id']);
         return back()->with('success', 'Student '.$data['event_type'].' event recorded.');
     }
 

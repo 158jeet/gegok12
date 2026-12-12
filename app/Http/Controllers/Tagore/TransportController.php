@@ -89,6 +89,7 @@ class TransportController extends Controller
         abort_unless(DB::table('tagore_transport_vehicles')->where('id',$d['vehicle_id'])->where('institution_id',$d['institution_id'])->exists(),422);
         if (!empty($d['driver_id'])) abort_unless(DB::table('tagore_transport_drivers')->where('id',$d['driver_id'])->where('institution_id',$d['institution_id'])->exists(),422);
         $id=DB::table('tagore_transport_trips')->insertGetId($d+['status'=>'active','started_at'=>now(),'created_at'=>now(),'updated_at'=>now()]);
+        app(\App\Services\Tagore\TransportTripNoticeService::class)->notify($id, 'trip_started', 'Transport trip started', 'The assigned school transport trip has started.');
         return back()->with('success','Trip started (#'.$id.').');
     }
 

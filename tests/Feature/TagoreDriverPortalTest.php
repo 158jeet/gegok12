@@ -193,4 +193,39 @@ class TagoreDriverPortalTest extends TestCase
 
         $this->actingAs($teacher)->get(route('tagore.transport.index'))->assertForbidden();
     }
+    public function test_trip_start_boarding_and_completion_send_idempotent_in_app_notices_to_linked_parents(): void
+    {
+        $driver = User::query()->where('email', 'owner@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
+        $institution = DB::table('tagore_institutions')->where('school_id', $driver->school_id)->where('status', 'active')->whereNull('deleted_at')->firstOrFail();
+        $student = User::factory()->create([
+            'school_id' => $institution->school_id, 'usergroup_id' => 6, 'status' => 'active',
+            'name' => 'QA Transport Alert Student', 'email' => 'transport-alert-student-'.Str::lower(Str::random(8)).'@tagore-demo.local',
+        ]);
+        $parent = User::factory()->create([
+            'school_id' => $institution->school_id, 'usergroup_id' => 7, 'status' => 'active',
+            'name' => 'QA Transport Alert Parent', 'email' => 'transport-alert-parent-'.Str::lower(Str::random(8)).'@tagore-demo.local',
+        ]);
+        DB::table('tagore_parent_students')->insert([
+            'parent_user_id' => $parent->id, 'student_id' => $student->id, 'status' => 'active',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        $tripId = $this->assignedTrip($driver, $institution, $student);
+
+        $this->actingAs($driver)->patch(route('tagore.driver.trips.start', $tripId))->assertRedirect();
+        $this->actingAs($driver)->post(route('tagore.driver.trips.boarding', $tripId), [
+            'student_id' => $student->id, 'event_type' => 'boarded',
+        ])->assertRedirect()->assertSessionHas('success');
+        $this->actingAs($driver)->patch(route('tagore.driver.trips.complete', $tripId))->assertRedirect();
+
+        $this->assertSame(3, DB::table('tagore_transport_trip_notices')->where('trip_id', $tripId)
+            ->where('recipient_user_id', $parent->id)->count());
+        $this->assertSame(3, DB::table('notifications')->where('notifiable_id', $parent->id)
+            ->where('notifiable_type', \\App\\Models\\User::class)->count());
+        app(\\App\\Services\\Tagore\\TransportTripNoticeService::class)->notify(
+            $tripId, 'trip_completed', 'Transport trip completed', 'Duplicate retry must not create another notice.'
+        );
+        $this->assertSame(3, DB::table('tagore_transport_trip_notices')->where('trip_id', $tripId)
+            ->where('recipient_user_id', $parent->id)->count());
+    }
+
 }
