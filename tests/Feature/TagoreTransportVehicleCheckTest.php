@@ -33,9 +33,7 @@ class TagoreTransportVehicleCheckTest extends TestCase
     {
         [$owner, $institution, $vehicleId] = $this->fixture();
 
-        $this->actingAs($owner)->get(route('tagore.transport.index'))
-            ->assertOk()->assertSeeText('Vehicle compliance & maintenance');
-
+        // Browser E2E owns rendered-page assertions; this feature test verifies persistence and authorization.
         $this->actingAs($owner)->post(route('tagore.transport.vehicle-checks.store'), [
             'institution_id' => $institution->id,
             'vehicle_id' => $vehicleId,
