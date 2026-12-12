@@ -87,9 +87,146 @@ class TagoreExaminationTest extends TestCase
             'tagore.examinations.moderate',
             'tagore.examinations.publish',
             'tagore.examinations.withdraw',
+            'tagore.examinations.admit-cards',
+            'tagore.examinations.admit-cards.available',
+            'tagore.examinations.admit-card',
+            'tagore.examinations.revaluation',
+            'tagore.examinations.revaluation.store',
+            'tagore.examinations.revaluation.decision',
             'tagore.results.student',
         ] as $name) {
             $this->assertNotNull(app('router')->getRoutes()->getByName($name), "Missing route: {$name}");
+        }
+    }
+
+
+    public function test_parent_can_open_only_their_upcoming_admit_card_index(): void
+    {
+        $parent = User::query()->where('email', 'parent@tagore-demo.local')->firstOrFail();
+        $this->actingAs($parent)->get(route('tagore.examinations.admit-cards.available'))
+            ->assertOk()->assertSee('Upcoming examination admit cards');
+    }
+
+    public function test_parent_revaluation_request_and_owner_decision_update_result_with_audit(): void
+    {
+        DB::beginTransaction();
+        try {
+            $parent = User::query()->where('email', 'parent@tagore-demo.local')->firstOrFail();
+            $student = User::query()->where('email', 'student@tagore-demo.local')->firstOrFail();
+            $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
+            $this->assertDatabaseHas('tagore_parent_students', [
+                'parent_user_id' => $parent->id, 'student_id' => $student->id, 'status' => 'active',
+            ]);
+
+            $academic = DB::table('student_academics')->where('user_id', $student->id)
+                ->whereNull('deleted_at')->orderByDesc('academic_year_id')->first();
+            $this->assertNotNull($academic);
+            $institution = DB::table('tagore_institutions')->where('school_id', $student->school_id)
+                ->where('status', 'active')->whereNull('deleted_at')->firstOrFail();
+            $class = DB::table('standards_link')->where('id', $academic->standardLink_id)->firstOrFail();
+            $subject = DB::table('subjects')->where('school_id', $student->school_id)
+                ->where('academic_year_id', $academic->academic_year_id)
+                ->where('standard_id', $class->standard_id)->where('section_id', $class->section_id)
+                ->where('status', 1)->whereNull('deleted_at')->first();
+            $this->assertNotNull($subject);
+
+            $examId = DB::table('tagore_exams')->insertGetId([
+                'institution_id' => $institution->id, 'academic_year_id' => $academic->academic_year_id,
+                'standard_id' => $class->standard_id, 'standard_link_id' => $class->id,
+                'name' => 'Revaluation acceptance exam', 'exam_type' => 'unit_test',
+                'start_date' => today()->toDateString(), 'end_date' => today()->toDateString(),
+                'status' => 'published', 'created_by' => $owner->id, 'published_by' => $owner->id,
+                'published_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $examSubjectId = DB::table('tagore_exam_subjects')->insertGetId([
+                'exam_id' => $examId, 'subject_id' => $subject->id, 'subject_name' => $subject->name,
+                'max_marks' => 100, 'pass_marks' => 33, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $markId = DB::table('tagore_exam_marks')->insertGetId([
+                'exam_subject_id' => $examSubjectId, 'student_id' => $student->id,
+                'marks_obtained' => 70, 'is_absent' => false, 'entered_by' => $owner->id,
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+            DB::table('tagore_exam_grade_scales')->insert([
+                'exam_id' => $examId, 'grade' => 'A', 'min_percentage' => 80, 'max_percentage' => 100,
+                'remark' => 'Excellent', 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            DB::table('tagore_results')->insert([
+                'exam_id' => $examId, 'student_id' => $student->id, 'institution_id' => $institution->id,
+                'academic_year_id' => $academic->academic_year_id, 'exam_name' => 'Revaluation acceptance exam',
+                'subject' => $subject->name, 'marks' => 70, 'max_marks' => 100, 'grade' => 'B',
+                'grade_remark' => null, 'status' => 'published', 'published_at' => now(),
+                'created_at' => now(), 'updated_at' => now(),
+            ]);
+
+            $this->actingAs($parent)->post(route('tagore.examinations.revaluation.store', $examId), [
+                'student_id' => $student->id, 'exam_subject_id' => $examSubjectId,
+                'request_reason' => 'Please recheck the long-answer marking in this subject.',
+            ])->assertRedirect()->assertSessionHas('success');
+
+            $requestId = (int) DB::table('tagore_exam_revaluation_requests')
+                ->where('exam_id', $examId)->where('student_id', $student->id)->value('id');
+            $this->assertGreaterThan(0, $requestId);
+
+            $this->actingAs($owner)->patch(route('tagore.examinations.revaluation.decision', $requestId), [
+                'decision' => 'approved', 'revised_marks' => 88, 'decision_note' => 'Second examiner verified the answer script.',
+            ])->assertRedirect()->assertSessionHas('success');
+
+            $this->assertDatabaseHas('tagore_exam_revaluation_requests', [
+                'id' => $requestId, 'status' => 'approved', 'revised_marks' => 88,
+            ]);
+            $this->assertDatabaseHas('tagore_exam_marks', ['id' => $markId, 'marks_obtained' => 88]);
+            $this->assertDatabaseHas('tagore_results', [
+                'exam_id' => $examId, 'student_id' => $student->id, 'subject' => $subject->name,
+                'marks' => 88, 'grade' => 'A', 'status' => 'published',
+            ]);
+            $this->assertDatabaseHas('tagore_exam_mark_events', [
+                'exam_mark_id' => $markId, 'student_id' => $student->id, 'changed_by' => $owner->id,
+            ]);
+        } finally {
+            DB::rollBack();
+        }
+    }
+
+    public function test_parent_can_only_open_admit_card_for_a_linked_child_in_the_exam_class(): void
+    {
+        DB::beginTransaction();
+        try {
+            $parent = User::query()->where('email', 'parent@tagore-demo.local')->firstOrFail();
+            $student = User::query()->where('email', 'student@tagore-demo.local')->firstOrFail();
+            $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
+            $academic = DB::table('student_academics')->where('user_id', $student->id)
+                ->whereNull('deleted_at')->orderByDesc('academic_year_id')->firstOrFail();
+            $institution = DB::table('tagore_institutions')->where('school_id', $student->school_id)
+                ->where('status', 'active')->whereNull('deleted_at')->firstOrFail();
+            $class = DB::table('standards_link')->where('id', $academic->standardLink_id)->firstOrFail();
+            $examId = DB::table('tagore_exams')->insertGetId([
+                'institution_id' => $institution->id, 'academic_year_id' => $academic->academic_year_id,
+                'standard_id' => $class->standard_id, 'standard_link_id' => $class->id,
+                'name' => 'Admit card acceptance exam', 'exam_type' => 'annual',
+                'start_date' => today()->addDays(7)->toDateString(), 'end_date' => today()->addDays(9)->toDateString(),
+                'status' => 'draft', 'created_by' => $owner->id, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $subject = DB::table('subjects')->where('school_id', $student->school_id)
+                ->where('academic_year_id', $academic->academic_year_id)->where('standard_id', $class->standard_id)
+                ->where('section_id', $class->section_id)->where('status', 1)->whereNull('deleted_at')->firstOrFail();
+            DB::table('tagore_exam_subjects')->insert([
+                'exam_id' => $examId, 'subject_id' => $subject->id, 'subject_name' => $subject->name,
+                'max_marks' => 100, 'pass_marks' => 33, 'exam_date' => today()->addDays(7)->toDateString(),
+                'start_time' => '09:00:00', 'duration_minutes' => 180, 'created_at' => now(), 'updated_at' => now(),
+            ]);
+
+            $this->actingAs($parent)->get(route('tagore.examinations.admit-card', [$examId, $student->id]))
+                ->assertOk()->assertSee('Examination Admit Card')->assertSee($student->name)->assertSee($subject->name);
+
+            $unlinked = User::query()->where('usergroup_id', 6)->where('id', '<>', $student->id)
+                ->whereNotIn('id', DB::table('tagore_parent_students')->where('parent_user_id', $parent->id)
+                    ->where('status', 'active')->select('student_id'))->first();
+            if ($unlinked) {
+                $this->get(route('tagore.examinations.admit-card', [$examId, $unlinked->id]))->assertForbidden();
+            }
+        } finally {
+            DB::rollBack();
         }
     }
 

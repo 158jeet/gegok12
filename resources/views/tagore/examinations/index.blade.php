@@ -28,7 +28,8 @@
 @if(in_array($exam->status,['draft','marks_entry']) && $roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','IT_ADMIN'])->isNotEmpty())<form method="post" action="{{ route('tagore.examinations.submit',$exam->id) }}">@csrf<button class="exam-btn" type="submit">Submit for moderation</button></form>@endif
 @if($exam->status==='submitted' && $roles->intersect(['OWNER','PRINCIPAL','IT_ADMIN'])->isNotEmpty())<form method="post" action="{{ route('tagore.examinations.moderate',$exam->id) }}">@csrf<button class="exam-btn">Moderate</button></form>@endif
 @if($exam->status==='moderated' && $roles->intersect(['OWNER','PRINCIPAL','IT_ADMIN'])->isNotEmpty())<form method="post" action="{{ route('tagore.examinations.publish',$exam->id) }}">@csrf<button class="exam-btn">Publish results</button></form>@endif
-@if($exam->status==='published' && $roles->intersect(['OWNER','PRINCIPAL','IT_ADMIN'])->isNotEmpty())<form method="post" action="{{ route('tagore.examinations.withdraw',$exam->id) }}">@csrf<button class="exam-btn" style="background:#991b1b">Withdraw</button></form>@endif
+@if($exam->status!=='withdrawn' && $roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','IT_ADMIN'])->isNotEmpty())<a class="exam-btn" style="text-decoration:none" href="{{ route('tagore.examinations.admit-cards',$exam->id) }}">Admit cards</a>@endif
+@if($exam->status==='published' && $roles->intersect(['OWNER','PRINCIPAL','IT_ADMIN'])->isNotEmpty())<a class="exam-btn" style="text-decoration:none" href="{{ route('tagore.examinations.revaluation',$exam->id) }}">Revaluation requests</a><form method="post" action="{{ route('tagore.examinations.withdraw',$exam->id) }}">@csrf<button class="exam-btn" style="background:#991b1b">Withdraw</button></form>@endif
 </div></td></tr>
 <tr><td colspan="7" style="background:rgba(15,23,42,.35)">
 <strong>Subject schedule & marks</strong>
