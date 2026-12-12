@@ -216,6 +216,8 @@ class WebsiteController extends Controller
             'slug' => ['required', 'string', 'max:190', 'regex:/^[a-z0-9]+(?:-[a-z0-9]+)*$/'],
             'locale' => 'required|in:en,hi', 'body' => 'nullable|string|max:20000',
             'meta_title' => 'nullable|string|max:190', 'meta_description' => 'nullable|string|max:500',
+            'canonical_url' => ['nullable','url','max:2048','regex:/^https:\/\//i'],
+            'og_image_url' => ['nullable','url','max:2048','regex:/^https:\/\//i'],
             'blocks_json' => 'nullable|string|max:30000',
         ]);
         $site = DB::table('tagore_website_sites')->where('id', $data['site_id'])
@@ -257,6 +259,7 @@ class WebsiteController extends Controller
         $values = [
             'slug' => $data['slug'], 'title' => $data['title'], 'body' => $data['body'] ?? null,
             'meta_title' => $data['meta_title'] ?? null, 'meta_description' => $data['meta_description'] ?? null,
+            'canonical_url' => $data['canonical_url'] ?? null, 'og_image_url' => $data['og_image_url'] ?? null,
             'content_json' => json_encode($blocks, JSON_UNESCAPED_UNICODE), 'locale' => $data['locale'],
             'status' => 'draft', 'published_at' => null, 'updated_by' => $request->user()->id, 'updated_at' => now(),
         ];
@@ -267,7 +270,7 @@ class WebsiteController extends Controller
             $duplicate = DB::table('tagore_cms_pages')->where('institution_id', $site->institution_id)->where('slug', $data['slug'])->where('id', '!=', $page->id)->exists();
             abort_if($duplicate, 422, 'This URL slug already exists for the selected institution.');
             if ($page->status === 'published') {
-                $draft = collect($values)->only(['slug', 'title', 'body', 'meta_title', 'meta_description', 'content_json', 'locale'])->all();
+                $draft = collect($values)->only(['slug', 'title', 'body', 'meta_title', 'meta_description', 'canonical_url', 'og_image_url', 'content_json', 'locale'])->all();
                 DB::table('tagore_cms_pages')->where('id', $page->id)->update(['draft_snapshot_json' => json_encode($draft, JSON_UNESCAPED_UNICODE), 'updated_by' => $request->user()->id, 'updated_at' => now()]);
             } else {
                 DB::table('tagore_cms_pages')->where('id', $page->id)->update($values);
@@ -291,7 +294,7 @@ class WebsiteController extends Controller
         DB::transaction(function () use ($page, $request) {
             $locked = DB::table('tagore_cms_pages')->where('id', $page->id)->lockForUpdate()->first();
             $version = (int) DB::table('tagore_cms_page_revisions')->where('page_id', $page->id)->max('version') + 1;
-            $liveSnapshot = collect($locked)->only(['slug', 'title', 'body', 'meta_title', 'meta_description', 'content_json', 'locale'])->all();
+            $liveSnapshot = collect($locked)->only(['slug', 'title', 'body', 'meta_title', 'meta_description', 'canonical_url', 'og_image_url', 'content_json', 'locale'])->all();
             $nextSnapshot = $locked->draft_snapshot_json ? (json_decode($locked->draft_snapshot_json, true) ?: $liveSnapshot) : $liveSnapshot;
             if ($locked->status === 'published' && $locked->draft_snapshot_json) {
                 DB::table('tagore_cms_page_revisions')->insert(['page_id' => $locked->id, 'institution_id' => $locked->institution_id, 'version' => $version++, 'event' => 'superseded', 'snapshot_json' => json_encode($liveSnapshot, JSON_UNESCAPED_UNICODE), 'actor_id' => $request->user()->id, 'created_at' => now()]);
@@ -314,7 +317,7 @@ class WebsiteController extends Controller
         abort_unless($revision,404);
         $snapshot=json_decode($revision->snapshot_json,true);
         abort_unless(is_array($snapshot) && !empty($snapshot['slug']) && !empty($snapshot['title']),422,'The selected revision snapshot is invalid.');
-        $allowed=['slug','title','body','meta_title','meta_description','content_json','locale'];
+        $allowed=['slug','title','body','meta_title','meta_description','canonical_url','og_image_url','content_json','locale'];
         $snapshot=array_intersect_key($snapshot,array_flip($allowed));
         abort_if(DB::table('tagore_cms_pages')->where('institution_id',$page->institution_id)->where('slug',$snapshot['slug'])->where('id','!=',$page->id)->exists(),422,'The revision URL is now used by another page; rename the other page before restoring.');
         DB::transaction(function()use($page,$snapshot,$request){

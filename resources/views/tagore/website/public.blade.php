@@ -8,6 +8,9 @@
     <meta name="robots" content="{{ $preview ? 'noindex,nofollow' : 'index,follow' }}">
     <meta property="og:title" content="{{ $page->meta_title ?: $page->title }}">
     <meta property="og:description" content="{{ $page->meta_description }}">
+    <meta property="og:type" content="website">
+    @if(!empty($page->og_image_url))<meta property="og:image" content="{{ $page->og_image_url }}">@endif
+    @if(!empty($page->canonical_url) && !$preview)<link rel="canonical" href="{{ $page->canonical_url }}">@elseif(!$preview && $site)<link rel="canonical" href="{{ route('tagore.website.public', ['siteKey' => $site->site_key, 'slug' => $page->slug], true) }}">@endif
     @if(!$preview && $site && ($site->sitemap_enabled ?? true))
         <link rel="sitemap" type="application/xml" href="{{ route('tagore.website.sitemap', ['siteKey' => $site->site_key]) }}">
     @endif
