@@ -22,6 +22,34 @@ class TagoreLibraryFineAndRenewalTest extends TestCase
         parent::tearDown();
     }
 
+    private function configureLibraryFinanceMapping(User $owner, int $institutionId): array
+    {
+        $incomeId=DB::table('tagore_finance_accounts')->insertGetId([
+            'institution_id'=>$institutionId,'code'=>'QA-LIB-INCOME-'.bin2hex(random_bytes(3)),
+            'name'=>'QA Library Fine Income','account_type'=>'income','normal_balance'=>'credit',
+            'opening_balance'=>0,'status'=>'active','created_at'=>now(),'updated_at'=>now(),
+        ]);
+        $cashId=DB::table('tagore_finance_accounts')->insertGetId([
+            'institution_id'=>$institutionId,'code'=>'QA-LIB-CASH-'.bin2hex(random_bytes(3)),
+            'name'=>'QA Library Cash','account_type'=>'asset','normal_balance'=>'debit',
+            'opening_balance'=>0,'status'=>'active','created_at'=>now(),'updated_at'=>now(),
+        ]);
+        $noncashId=DB::table('tagore_finance_accounts')->insertGetId([
+            'institution_id'=>$institutionId,'code'=>'QA-LIB-BANK-'.bin2hex(random_bytes(3)),
+            'name'=>'QA Library Bank Clearing','account_type'=>'asset','normal_balance'=>'debit',
+            'opening_balance'=>0,'status'=>'active','created_at'=>now(),'updated_at'=>now(),
+        ]);
+
+        $this->actingAs($owner)->post(route('tagore.library.finance-mapping'),[
+            'institution_id'=>$institutionId,
+            'fine_income_account_id'=>$incomeId,
+            'cash_account_id'=>$cashId,
+            'noncash_account_id'=>$noncashId,
+        ])->assertRedirect()->assertSessionHas('success');
+
+        return [$incomeId,$cashId,$noncashId];
+    }
+
     private function issuedLoan(): array
     {
         $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
@@ -54,6 +82,7 @@ class TagoreLibraryFineAndRenewalTest extends TestCase
     public function test_overdue_return_assesses_fine_and_accepts_partial_then_final_payment(): void
     {
         [$owner, $institution, $student, $bookId, $loan] = $this->issuedLoan();
+        [$incomeAccountId,$cashAccountId,$noncashAccountId]=$this->configureLibraryFinanceMapping($owner,(int)$institution->id);
         DB::table('books_lending')->where('id', $loan->id)->update(['due_date' => today()->subDay()->toDateString()]);
         $this->actingAs($owner)->patch(route('tagore.library.return', $loan->id))
             ->assertRedirect()->assertSessionHas('success');
@@ -64,11 +93,36 @@ class TagoreLibraryFineAndRenewalTest extends TestCase
             'amount' => 2.50, 'payment_method' => 'cash', 'reference' => 'LIB-FINE-TEST-1',
         ])->assertRedirect()->assertSessionHas('success');
         $this->assertDatabaseHas('tagore_library_fines', ['id' => $fine->id, 'paid_amount' => '2.50', 'status' => 'partially_paid']);
+        $partialPayment=DB::table('tagore_library_fine_payments')->where('fine_id',$fine->id)->orderBy('id')->firstOrFail();
+        $this->assertNotNull($partialPayment->finance_journal_id);
+        $this->assertDatabaseHas('tagore_finance_journals',['id'=>$partialPayment->finance_journal_id,'source_key'=>'library-fine-payment:'.$partialPayment->id,'status'=>'posted']);
+        $partialLines=DB::table('tagore_finance_journal_lines')->where('journal_id',$partialPayment->finance_journal_id)->get()->keyBy('account_id');
+        $this->assertEquals(2.50,(float)$partialLines->get($cashAccountId)->debit);
+        $this->assertEquals(2.50,(float)$partialLines->get($incomeAccountId)->credit);
         $this->actingAs($owner)->post(route('tagore.library.fines.pay', $fine->id), [
             'amount' => 2.50, 'payment_method' => 'upi', 'reference' => 'LIB-FINE-TEST-2',
         ])->assertRedirect()->assertSessionHas('success');
         $this->assertDatabaseHas('tagore_library_fines', ['id' => $fine->id, 'paid_amount' => '5.00', 'status' => 'paid']);
         $this->assertSame(2, DB::table('tagore_library_fine_payments')->where('fine_id', $fine->id)->count());
+        $finalPayment=DB::table('tagore_library_fine_payments')->where('fine_id',$fine->id)->orderByDesc('id')->firstOrFail();
+        $finalLines=DB::table('tagore_finance_journal_lines')->where('journal_id',$finalPayment->finance_journal_id)->get()->keyBy('account_id');
+        $this->assertEquals(2.50,(float)$finalLines->get($noncashAccountId)->debit);
+        $this->assertEquals(2.50,(float)$finalLines->get($incomeAccountId)->credit);
+    }
+
+    public function test_fine_payment_is_rejected_until_finance_accounts_are_mapped(): void
+    {
+        [$owner, $institution, $student, $bookId, $loan] = $this->issuedLoan();
+        DB::table('books_lending')->where('id', $loan->id)->update(['due_date' => today()->subDay()->toDateString()]);
+        $this->actingAs($owner)->patch(route('tagore.library.return', $loan->id));
+        $fine = DB::table('tagore_library_fines')->where('lending_id', $loan->id)->firstOrFail();
+
+        $this->actingAs($owner)->post(route('tagore.library.fines.pay', $fine->id), [
+            'amount' => 1.00, 'payment_method' => 'cash', 'reference' => 'NO-MAP',
+        ])->assertStatus(422);
+
+        $this->assertSame(0, DB::table('tagore_library_fine_payments')->where('fine_id', $fine->id)->count());
+        $this->assertDatabaseHas('tagore_library_fines', ['id' => $fine->id, 'paid_amount' => '0.00', 'status' => 'unpaid']);
     }
 
     public function test_renewal_is_blocked_by_waiting_reservation_and_allowed_after_queue_clears(): void

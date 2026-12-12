@@ -68,6 +68,7 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::post('/library/reservations/{reservationId}/fulfill', [LibraryCirculationController::class, 'fulfillReservation'])->whereNumber('reservationId')->name('tagore.library.reservations.fulfill');
     Route::patch('/library/loans/{lendingId}/return', [LibraryCirculationController::class, 'returnBook'])->whereNumber('lendingId')->name('tagore.library.return');
     Route::delete('/library/reservations/{reservationId}', [LibraryCirculationController::class, 'cancelReservation'])->whereNumber('reservationId')->name('tagore.library.reservations.cancel');
+    Route::post('/library/finance-mapping', [LibraryCirculationController::class, 'saveFinanceMapping'])->name('tagore.library.finance-mapping');
     Route::post('/library/fine-policy', [LibraryCirculationController::class, 'updateFinePolicy'])->name('tagore.library.fine-policy');
     Route::patch('/library/loans/{lendingId}/renew', [LibraryCirculationController::class, 'renew'])->whereNumber('lendingId')->name('tagore.library.renew');
     Route::post('/library/fines/{fineId}/payments', [LibraryCirculationController::class, 'settleFine'])->whereNumber('fineId')->name('tagore.library.fines.pay');
@@ -285,7 +286,7 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::patch('/parity-workflows/timetable/substitutions/{substitutionId}/decision', [ParityWorkflowController::class, 'decideSubstitution'])->whereNumber('substitutionId')->name('tagore.parity-workflows.timetable.substitutions.decision');
     Route::post('/parity-workflows/library/reservations', [ParityWorkflowController::class, 'reserveBook'])->name('tagore.parity-workflows.library.reservations.store');
     Route::post('/parity-workflows/library/fines', [ParityWorkflowController::class, 'assessLibraryFine'])->name('tagore.parity-workflows.library.fines.store');
-    Route::post('/parity-workflows/library/fines/{fineId}/payments', [ParityWorkflowController::class, 'payLibraryFine'])->whereNumber('fineId')->name('tagore.parity-workflows.library.fines.pay');
+    Route::post('/parity-workflows/library/fines/{fineId}/payments', [LibraryCirculationController::class, 'settleFine'])->whereNumber('fineId')->name('tagore.parity-workflows.library.fines.pay');
     Route::get('/device-integrations', [DeviceIntegrationController::class, 'index'])->name('tagore.device-integrations.index');
     Route::post('/device-integrations', [DeviceIntegrationController::class, 'store'])->name('tagore.device-integrations.store');
     Route::post('/device-integrations/{deviceId}/rotate-secret', [DeviceIntegrationController::class, 'rotateSecret'])->whereNumber('deviceId')->name('tagore.device-integrations.rotate-secret');

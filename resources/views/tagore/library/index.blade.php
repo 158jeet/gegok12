@@ -57,6 +57,24 @@
         </td></tr>@empty<tr><td colspan="5" class="text-center text-muted py-4">No reservations.</td></tr>@endforelse</tbody>
     </table></div></section>
 
+    @if($canManageFinanceMapping)
+    <section class="card my-4"><div class="card-header"><h2 class="h5 mb-0">Library fine finance mapping</h2></div><div class="card-body">
+        <p class="small text-muted">Map fine income and cash/non-cash settlement accounts. Each fine receipt posts a balanced, source-keyed finance journal.</p>
+        @foreach($institutions as $institution)
+            @php($mapping = $financeMappings->get($institution->id))
+            @php($institutionAccounts = $financeAccounts->where('institution_id', $institution->id))
+            <form method="POST" action="{{ route('tagore.library.finance-mapping') }}" class="row g-2 border-bottom pb-3 mb-3">@csrf
+                <input type="hidden" name="institution_id" value="{{ $institution->id }}">
+                <div class="col-12"><strong>{{ $institution->display_name }}</strong></div>
+                <div class="col-md-4"><label class="form-label">Fine income account</label><select class="form-select" name="fine_income_account_id" required><option value="">Select credit-normal income</option>@foreach($institutionAccounts->where('account_type','income')->where('normal_balance','credit') as $account)<option value="{{ $account->id }}" @selected((int)($mapping->fine_income_account_id ?? 0)===(int)$account->id)>{{ $account->code }} — {{ $account->name }}</option>@endforeach</select></div>
+                <div class="col-md-3"><label class="form-label">Cash account</label><select class="form-select" name="cash_account_id" required><option value="">Select debit-normal asset</option>@foreach($institutionAccounts->where('account_type','asset')->where('normal_balance','debit') as $account)<option value="{{ $account->id }}" @selected((int)($mapping->cash_account_id ?? 0)===(int)$account->id)>{{ $account->code }} — {{ $account->name }}</option>@endforeach</select></div>
+                <div class="col-md-3"><label class="form-label">UPI / bank / card clearing account</label><select class="form-select" name="noncash_account_id" required><option value="">Select debit-normal asset</option>@foreach($institutionAccounts->where('account_type','asset')->where('normal_balance','debit') as $account)<option value="{{ $account->id }}" @selected((int)($mapping->noncash_account_id ?? 0)===(int)$account->id)>{{ $account->code }} — {{ $account->name }}</option>@endforeach</select></div>
+                <div class="col-md-2 d-flex align-items-end"><button class="btn btn-primary w-100">Save mapping</button></div>
+            </form>
+        @endforeach
+    </div></section>
+    @endif
+
     @if($roles->intersect(['OWNER','PRINCIPAL'])->isNotEmpty())
     <section class="card my-4"><div class="card-header"><h2 class="h5 mb-0">Library fine and renewal policy</h2></div><div class="card-body">
         <form method="POST" action="{{ route('tagore.library.fine-policy') }}" class="row g-2">@csrf
@@ -71,18 +89,18 @@
     </div></section>
     @endif
     <section class="card my-4"><div class="card-header"><h2 class="h5 mb-0">Overdue fine ledger</h2></div><div class="table-responsive"><table class="table table-hover align-middle mb-0">
-        <thead><tr><th>Book</th><th>Borrower</th><th>Overdue days</th><th>Assessed</th><th>Paid</th><th>Balance</th><th>Status</th><th>Actions</th></tr></thead>
+        <thead><tr><th>Book</th><th>Borrower</th><th>Overdue days</th><th>Assessed</th><th>Paid</th><th>Balance</th><th>Status</th><th>Finance journal</th><th>Actions</th></tr></thead>
         <tbody>@forelse($fines as $fine)<tr>
             <td>{{ $fine->book_title }}</td><td>{{ $fine->borrower_name }}</td><td>{{ $fine->overdue_days }}</td>
             <td>₹{{ number_format((float)$fine->amount,2) }}</td><td>₹{{ number_format((float)$fine->paid_amount,2) }}</td>
-            <td>₹{{ number_format(max(0,(float)$fine->amount-(float)$fine->paid_amount-(float)$fine->waived_amount),2) }}</td><td>{{ strtoupper(str_replace('_',' ',$fine->status)) }}</td><td>
+            <td>₹{{ number_format(max(0,(float)$fine->amount-(float)$fine->paid_amount-(float)$fine->waived_amount),2) }}</td><td>{{ strtoupper(str_replace('_',' ',$fine->status)) }}</td><td>{{ $fine->latest_finance_journal_id ? '#'.$fine->latest_finance_journal_id : '—' }}</td><td>
                 @if(in_array($fine->status,['unpaid','partially_paid'],true) && $roles->intersect(['OWNER','ACCOUNTS','PRINCIPAL','COORDINATOR','LIBRARIAN'])->isNotEmpty())
                 <form method="POST" action="{{ route('tagore.library.fines.pay',$fine->id) }}" class="d-flex flex-wrap gap-1 mb-1">@csrf<input class="form-control form-control-sm" style="max-width:100px" type="number" name="amount" min="0.01" max="{{ max(0,(float)$fine->amount-(float)$fine->paid_amount-(float)$fine->waived_amount) }}" step="0.01" placeholder="Amount" required><select class="form-select form-select-sm" style="max-width:100px" name="payment_method"><option value="cash">Cash</option><option value="upi">UPI</option><option value="bank">Bank</option><option value="card">Card</option><option value="cheque">Cheque</option></select><input class="form-control form-control-sm" style="max-width:120px" name="reference" placeholder="Receipt ref"><button class="btn btn-sm btn-primary">Receive</button></form>
                 <form method="POST" action="{{ route('tagore.library.fines.waiver',$fine->id) }}" class="d-flex gap-1">@csrf<input class="form-control form-control-sm" name="reason" placeholder="Waiver reason" required><button class="btn btn-sm btn-outline-secondary">Request waiver</button></form>
                 @elseif($fine->status==='waiver_pending' && $roles->intersect(['OWNER','PRINCIPAL'])->isNotEmpty())
                 <form method="POST" action="{{ route('tagore.library.fines.waiver-decision',$fine->id) }}" class="d-flex gap-1">@csrf @method('PATCH')<button class="btn btn-sm btn-success" name="decision" value="approve">Approve waiver</button><button class="btn btn-sm btn-outline-danger" name="decision" value="reject">Reject</button></form><small class="text-muted">{{ $fine->waiver_reason }}</small>
                 @endif
-            </td></tr>@empty<tr><td colspan="8" class="text-center text-muted py-4">No assessed overdue fines.</td></tr>@endforelse</tbody>
+            </td></tr>@empty<tr><td colspan="9" class="text-center text-muted py-4">No assessed overdue fines.</td></tr>@endforelse</tbody>
     </table></div></section>
 </div>
 @endsection

@@ -66,13 +66,19 @@ class LibraryCirculationController extends Controller
             ->join('users as u', 'u.id', '=', 'f.user_id')
             ->join('books_lending as l', 'l.id', '=', 'f.lending_id')
             ->join('books as b', 'b.id', '=', 'l.book_id')
+            ->leftJoinSub(DB::table('tagore_library_fine_payments')->selectRaw('fine_id, MAX(finance_journal_id) as latest_finance_journal_id')->groupBy('fine_id'), 'payments', function ($join) {
+                $join->on('payments.fine_id', '=', 'f.id');
+            })
             ->whereIn('f.institution_id', $institutionIds)
             ->when(!$roles->intersect(self::STAFF)->isNotEmpty(), fn ($q) => $q->whereIn('f.user_id', $borrowerIds))
             ->orderByDesc('f.assessed_at')->limit(300)
-            ->get(['f.*', 'f.user_id as borrower_id', 'f.amount as assessed_amount', 'f.assessed_on as assessed_at', 'u.name as borrower_name', 'b.title as book_title']);
+            ->get(['f.*', 'f.user_id as borrower_id', 'f.amount as assessed_amount', 'f.assessed_on as assessed_at', 'u.name as borrower_name', 'b.title as book_title', 'payments.latest_finance_journal_id']);
         $finePolicies = DB::table('tagore_library_fine_policies')->whereIn('institution_id', $institutionIds)->get()->keyBy('institution_id');
+        $financeAccounts = DB::table('tagore_finance_accounts')->whereIn('institution_id', $institutionIds)->where('status', 'active')->orderBy('institution_id')->orderBy('code')->get();
+        $financeMappings = DB::table('tagore_library_finance_mappings')->whereIn('institution_id', $institutionIds)->get()->keyBy('institution_id');
+        $canManageFinanceMapping = $roles->contains('OWNER') || $roles->contains('ACCOUNTS');
 
-        return view('tagore.library.index', compact('roles', 'institutions', 'books', 'borrowers', 'loans', 'reservations', 'fines', 'finePolicies', 'search'));
+        return view('tagore.library.index', compact('roles', 'institutions', 'books', 'borrowers', 'loans', 'reservations', 'fines', 'finePolicies', 'financeAccounts', 'financeMappings', 'canManageFinanceMapping', 'search'));
     }
 
     public function updateBarcode(Request $request, int $bookId)
@@ -338,6 +344,67 @@ class LibraryCirculationController extends Controller
         return back()->with('success', 'Loan renewed and the new due date recorded.');
     }
 
+    public function saveFinanceMapping(Request $request)
+    {
+        [$roles, $ids] = $this->scope($request);
+        abort_unless($roles->contains('OWNER') || $roles->contains('ACCOUNTS'), 403);
+        $data = $request->validate([
+            'institution_id' => ['required', 'integer'],
+            'fine_income_account_id' => ['required', 'integer'],
+            'cash_account_id' => ['required', 'integer'],
+            'noncash_account_id' => ['required', 'integer'],
+        ]);
+        $institutionId = (int) $data['institution_id'];
+        abort_unless(in_array($institutionId, $ids, true), 403);
+
+        $accounts = DB::table('tagore_finance_accounts')->where('institution_id', $institutionId)
+            ->where('status', 'active')->whereIn('id', [
+                $data['fine_income_account_id'], $data['cash_account_id'], $data['noncash_account_id'],
+            ])->get()->keyBy('id');
+        $income = $accounts->get((int) $data['fine_income_account_id']);
+        $cash = $accounts->get((int) $data['cash_account_id']);
+        $noncash = $accounts->get((int) $data['noncash_account_id']);
+        abort_unless($income && $income->account_type === 'income' && $income->normal_balance === 'credit', 422,
+            'Library fine receipts must map to an active credit-normal income account.');
+        abort_unless($cash && $cash->account_type === 'asset' && $cash->normal_balance === 'debit', 422,
+            'Cash receipts must map to an active debit-normal asset account.');
+        abort_unless($noncash && $noncash->account_type === 'asset' && $noncash->normal_balance === 'debit', 422,
+            'UPI/bank/card receipts must map to an active debit-normal asset or clearing account.');
+
+        DB::transaction(function () use ($request, $institutionId, $data) {
+            $existing = DB::table('tagore_library_finance_mappings')
+                ->where('institution_id', $institutionId)->lockForUpdate()->first();
+            $values = [
+                'fine_income_account_id' => $data['fine_income_account_id'],
+                'cash_account_id' => $data['cash_account_id'],
+                'noncash_account_id' => $data['noncash_account_id'],
+                'updated_by' => $request->user()->id,
+                'updated_at' => now(),
+            ];
+            if ($existing) {
+                DB::table('tagore_library_finance_mappings')->where('id', $existing->id)->update($values);
+                $mappingId = (int) $existing->id;
+            } else {
+                $mappingId = DB::table('tagore_library_finance_mappings')->insertGetId($values + [
+                    'institution_id' => $institutionId,
+                    'created_by' => $request->user()->id,
+                    'created_at' => now(),
+                ]);
+            }
+            DB::table('tagore_library_finance_mapping_events')->insert([
+                'mapping_id' => $mappingId,
+                'institution_id' => $institutionId,
+                'fine_income_account_id' => $data['fine_income_account_id'],
+                'cash_account_id' => $data['cash_account_id'],
+                'noncash_account_id' => $data['noncash_account_id'],
+                'changed_by' => $request->user()->id,
+                'created_at' => now(),
+            ]);
+        }, 3);
+
+        return back()->with('success', 'Library fine finance mapping saved with an audit history.');
+    }
+
     public function settleFine(Request $request, int $fineId)
     {
         [$roles, $ids] = $this->scope($request);
@@ -354,10 +421,14 @@ class LibraryCirculationController extends Controller
             $balance = round((float) $fine->amount - (float) $fine->paid_amount - (float) $fine->waived_amount, 2);
             $amount = round((float) $data['amount'], 2);
             abort_if($amount > $balance, 422, 'Payment exceeds the outstanding fine balance.');
-            DB::table('tagore_library_fine_payments')->insert([
+            $paymentId = DB::table('tagore_library_fine_payments')->insertGetId([
                 'fine_id' => $fineId, 'amount' => $amount, 'payment_method' => $data['payment_method'],
                 'reference' => $data['reference'] ?? null, 'received_by' => $request->user()->id,
                 'received_at' => now(), 'created_at' => now(), 'updated_at' => now(),
+            ]);
+            $journalId = $this->postFinePaymentJournal($fine, $paymentId, $amount, $data['payment_method'], $request);
+            DB::table('tagore_library_fine_payments')->where('id', $paymentId)->update([
+                'finance_journal_id' => $journalId, 'updated_at' => now(),
             ]);
             $paid = round((float) $fine->paid_amount + $amount, 2);
             DB::table('tagore_library_fines')->where('id', $fineId)->update([
@@ -368,6 +439,66 @@ class LibraryCirculationController extends Controller
             ]);
         }, 3);
         return back()->with('success', 'Library fine payment receipted.');
+    }
+
+    private function postFinePaymentJournal(object $fine, int $paymentId, float $amount, string $method, Request $request): int
+    {
+        $mapping = DB::table('tagore_library_finance_mappings')
+            ->where('institution_id', $fine->institution_id)->first();
+        abort_unless($mapping, 422, 'Configure the library fine income, cash and non-cash accounts before accepting a fine payment.');
+
+        $debitAccountId = $method === 'cash'
+            ? (int) $mapping->cash_account_id
+            : (int) $mapping->noncash_account_id;
+        $accounts = DB::table('tagore_finance_accounts')->where('institution_id', $fine->institution_id)
+            ->where('status', 'active')->whereIn('id', [
+                $mapping->fine_income_account_id, $debitAccountId,
+            ])->get()->keyBy('id');
+        $income = $accounts->get((int) $mapping->fine_income_account_id);
+        $debit = $accounts->get($debitAccountId);
+        abort_unless($income && $income->account_type === 'income' && $income->normal_balance === 'credit'
+            && $debit && $debit->account_type === 'asset' && $debit->normal_balance === 'debit',
+            422, 'Library finance mapping is inactive or has an invalid account type.');
+
+        $entryDate = today()->toDateString();
+        $closedPeriod = DB::table('tagore_finance_periods')->where('institution_id', $fine->institution_id)
+            ->where('status', 'closed')->whereDate('starts_on', '<=', $entryDate)
+            ->whereDate('ends_on', '>=', $entryDate)->exists();
+        abort_if($closedPeriod, 422, 'The library fine receipt date belongs to a closed accounting period.');
+
+        $sourceKey = 'library-fine-payment:'.$paymentId;
+        abort_if(DB::table('tagore_finance_journals')->where('source_key', $sourceKey)->exists(), 409,
+            'A finance journal already exists for this library fine payment.');
+
+        $journalId = DB::table('tagore_finance_journals')->insertGetId([
+            'institution_id' => $fine->institution_id,
+            'voucher_no' => 'LIBFINE-'.$fine->institution_id.'-'.$paymentId,
+            'voucher_type' => 'receipt',
+            'entry_date' => $entryDate,
+            'narration' => 'Library fine payment #'.$paymentId,
+            'status' => 'posted',
+            'source_key' => $sourceKey,
+            'created_by' => $request->user()->id,
+            'posted_by' => $request->user()->id,
+            'posted_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        DB::table('tagore_finance_journal_lines')->insert([
+            'journal_id' => $journalId, 'account_id' => $debitAccountId,
+            'line_memo' => 'Library fine receipt - '.$method,
+            'debit' => $amount, 'credit' => 0,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+        DB::table('tagore_finance_journal_lines')->insert([
+            'journal_id' => $journalId, 'account_id' => $income->id,
+            'line_memo' => 'Library fine income',
+            'debit' => 0, 'credit' => $amount,
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        return $journalId;
     }
 
     public function requestFineWaiver(Request $request, int $fineId)
@@ -497,7 +628,11 @@ class LibraryCirculationController extends Controller
 
     private function authorizeStaff($roles): void
     {
-        abort_unless($roles->intersect(self::STAFF)->isNotEmpty(), 403);
+        $allowedRoles = self::STAFF;
+        if (request()->routeIs('tagore.library.fines.pay', 'tagore.parity-workflows.library.fines.pay')) {
+            $allowedRoles[] = 'CASHIER';
+        }
+        abort_unless($roles->intersect($allowedRoles)->isNotEmpty(), 403);
     }
 
     private function scope(Request $request): array
