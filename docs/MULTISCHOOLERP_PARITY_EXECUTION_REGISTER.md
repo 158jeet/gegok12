@@ -149,3 +149,36 @@ Test each module with synthetic records across at least two institutions:
 - This remains a read-only route/interface inventory. No business mutations, approvals, payment settlements, reconciliation, role-isolation negatives or device integrations were exercised. Do not interpret the 1,495 visits as completed workflows or as exhaustive parity.
 
 **Release decision — 11 December 2026:** production main `cab4c1180b5ac3f5a1d4a616af8d5c6afb9cecb3` is deployed. Its exact-head ERP CI, full ERP acceptance, testing-release and backup-first production deployment workflows all completed successfully; the acceptance job ran backend tests, scheduler/route checks, mutating administrator workflows, desktop/mobile authenticated browser acceptance, public login checks and production Docker build/deployment-script validation. This proves the deployed baseline is healthy against those suites; it does **not** prove every benchmark workflow or every role-specific visual detail is equivalent. The consolidated asset-depreciation-to-ledger change is under validation on `work/consolidated-parity-closure-20261211`; do not treat it as deployed until its exact-head checks and deployment succeed. Hardware and external provider integrations remain excluded by owner direction.
+
+## Consolidated software closure batch — 13 December 2026
+
+**Candidate base:** deployed main `08fd14c81b64e50b405626a9ffa7138c0c9b79f9` (PR #193, website canonical / Open Graph metadata). Work is being consolidated on `work/full-parity-closure-20261212`; no changes from this batch are deployed until PR checks and the backup-first release succeed.
+
+### Implemented in the closure candidate
+
+- **Cashier exceptions:** institution-scoped refund / void requests, independent Owner or Accounts approval, requester cannot approve their own request, amount reserved across pending and approved requests, per-fee-line reversal allocations, installment and obligation balances refreshed, partial / full refund status, audit trail and rejection workflow. Only offline counter payments are eligible for manual settlement; gateway refunds remain provider-gated.
+- **Inventory finance:** received goods receipts post balanced inventory-asset / supplier-payable journals using institution mappings; stocktake variances post balanced journals; journal references are idempotent and linked to the source receipt / stocktake.
+- **Hostel mess finance:** approved mess goods receipts update weighted-average stock and post balanced inventory / supplier-payable journals; stock receipt references are idempotent.
+- **Supplier settlements:** new unified supplier-payment register for inventory and hostel-mess invoices. Amounts are capped at the received unpaid GRN balance, institution/vendor scope is enforced, payment references are idempotent, the payment account must be an active operating cash/bank asset, the payable account must be a credit-normal liability, closed finance periods are blocked, and a balanced debit-payable / credit-cash-bank journal plus audit event is posted.
+- **Website publishing:** scheduled publish timestamp, scheduled command registered in the Laravel scheduler, safe publish transition, revision history and repeat-run idempotency. Canonical and Open Graph metadata remains covered by PR #193.
+- **Campus safety:** offline incident capture queue persisted in IndexedDB, client-reference idempotency, payload-reuse conflict detection, institution-scoped sync, audit events and an offline guard screen.
+- **Owner intelligence:** group-owner command centre adds a transparent, source-backed 30-day net-collection run-rate estimate (approved refunds deducted), 30+ day fee-arrears exposure, overdue admissions follow-ups and hostel-mess reorder signals with direct drill-down links. These are deterministic operational signals, not fabricated AI output.
+
+### Focused local verification completed
+
+- Inventory workflow test file completed successfully, including supplier-payment ledger posting and overpayment rejection.
+- Hostel mess procurement test file completed successfully: 4 tests / 66 assertions, including mess supplier settlement and payable reduction.
+- Cashier refund workflow test file completed successfully.
+- Offline campus incident workflow test file completed successfully.
+- Website CMS test file completed successfully, including scheduled publication and revision idempotency.
+- The new Owner risk-signal test passed individually (1 test / 12 assertions). The full dashboard suite had one pre-existing fixture error (the test selected a student without an academic record); the fixture was corrected and the full suite is being rerun.
+- `git diff --check` passed. Exact-head CI, full browser acceptance and production deployment remain release gates.
+
+### Still not certifiable as complete
+
+- The current live demo crawl is being rerun with a locally installed Chrome executable and the 600-route-template cap. Until the artifact is complete, Platform Owner and School Admin visual coverage is still not exhaustive; route discovery is not a substitute for role-specific create/edit/approve/reject/reverse tests.
+- Generative answers from the Knowledge Assistant still require a configured model/provider and source-citation acceptance; the new dashboard forecasting is intentionally rule-based.
+- Real T304F biometric protocol/device testing, GPS provider data, online payment gateway refunds/settlement, SMS/WhatsApp credentials, native-app signing/store distribution and custom DNS/TLS ownership remain external integration gates.
+- Offsite backup destination and a witnessed restore/recovery rehearsal require the owner's selected storage destination and operational approval.
+
+**Release rule remains unchanged:** merge only after exact-head CI and acceptance are green; deploy only through the backup-first production workflow; update this register with the merged SHA, deployed SHA and final benchmark artifact.

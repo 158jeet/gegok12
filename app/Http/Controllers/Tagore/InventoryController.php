@@ -40,9 +40,12 @@ class InventoryController extends Controller
             ->get(['s.*',DB::raw('COALESCE(lines.line_count,0) as line_count'),DB::raw('COALESCE(lines.variance_value,0) as variance_value')]);
         $financeAccounts=DB::table('tagore_finance_accounts')->whereIn('institution_id',$ids)->where('status','active')->orderBy('institution_id')->orderBy('code')->get();
         $financeMappings=DB::table('tagore_inventory_finance_mappings')->whereIn('institution_id',$ids)->get()->keyBy('institution_id');
+        $supplierPayments=DB::table('tagore_supplier_payments as sp')->join('tagore_inventory_vendors as v','v.id','=','sp.vendor_id')
+            ->whereIn('sp.institution_id',$ids)->orderByDesc('sp.payment_date')->orderByDesc('sp.id')->limit(100)
+            ->get(['sp.*','v.name as vendor_name']);
         $canManageFinanceMapping=$roles->contains('OWNER') || $roles->contains('ACCOUNTS');
         $currentUserId=(int)$request->user()->id;
-        return view('tagore.inventory.index',compact('institutions','vendors','items','stocktakeItems','orders','expenses','assets','lowStockItems','valuation','poLines','goodsReceipts','stocktakes','financeAccounts','financeMappings','canManageFinanceMapping','currentUserId'));
+        return view('tagore.inventory.index',compact('institutions','vendors','items','stocktakeItems','orders','expenses','assets','lowStockItems','valuation','poLines','goodsReceipts','stocktakes','financeAccounts','financeMappings','supplierPayments','canManageFinanceMapping','currentUserId'));
     }
 
     public function vendor(Request $request)
@@ -69,8 +72,15 @@ class InventoryController extends Controller
         [$roles,$ids]=$this->context($request); $this->authorizeModule($roles);
         $d=$request->validate(['institution_id'=>'required|integer','item_id'=>'required|integer','quantity'=>'required|numeric|min:0','type'=>'required|in:in,out,issue,return,adjust','notes'=>'nullable|string|max:2000']);
         abort_unless(in_array((int)$d['institution_id'],$ids,true),403);
-        $service->moveStock((int)$d['institution_id'],(int)$d['item_id'],(float)$d['quantity'],$d['type'],(int)$request->user()->id,$d['notes']??null);
-        return back()->with('success','Stock movement recorded.');
+        $journalId=DB::transaction(function () use ($service,$d,$request) {
+            $movementId=$service->moveStock((int)$d['institution_id'],(int)$d['item_id'],(float)$d['quantity'],$d['type'],(int)$request->user()->id,$d['notes']??null);
+            $movement=DB::table('tagore_inventory_movements')->where('id',$movementId)->lockForUpdate()->first();
+            abort_unless($movement,500,'Stock movement was not persisted.');
+            $postedJournalId=$this->postStockMovementFinanceJournal($movement,(int)$request->user()->id);
+            DB::table('tagore_inventory_movements')->where('id',$movementId)->update(['finance_journal_id'=>$postedJournalId,'updated_at'=>now()]);
+            return $postedJournalId;
+        },3);
+        return back()->with('success',$journalId ? 'Stock movement recorded with a balanced finance journal #'.$journalId.'.' : 'Zero-value stock movement recorded; no finance journal was necessary.');
     }
 
     public function purchaseOrder(Request $request)
@@ -133,8 +143,115 @@ class InventoryController extends Controller
             'lines.*.received_quantity'=>['required','numeric','gt:0'],
             'lines.*.unit_cost'=>['nullable','numeric','min:0'],
         ])->validate()['lines'];
-        $grnId=$service->receivePurchaseOrder($id,(int)$po->institution_id,(int)$request->user()->id,$lines,$data['client_reference']??null,$data['notes']??null);
-        return back()->with('success','Goods receipt recorded (#'.$grnId.'). Stock and PO balances updated.');
+        $grnId=DB::transaction(function () use ($service,$id,$po,$request,$lines,$data) {
+            $receiptId=$service->receivePurchaseOrder($id,(int)$po->institution_id,(int)$request->user()->id,$lines,$data['client_reference']??null,$data['notes']??null);
+            $receipt=DB::table('tagore_inventory_goods_receipts')->where('id',$receiptId)->lockForUpdate()->first();
+            abort_unless($receipt,500,'Goods receipt was not persisted.');
+            if (!$receipt->finance_journal_id) {
+                $journalId=$this->postGoodsReceiptFinanceJournal((int)$receipt->institution_id,(int)$receipt->id,(float)$receipt->total_amount,(int)$request->user()->id,$receipt->received_at);
+                DB::table('tagore_inventory_goods_receipts')->where('id',$receiptId)->update(['finance_journal_id'=>$journalId,'updated_at'=>now()]);
+            }
+            return $receiptId;
+        },3);
+        return back()->with('success','Goods receipt recorded (#'.$grnId.'). Stock, weighted-average valuation and balanced finance journal updated.');
+    }
+
+    public function paySupplier(Request $request)
+    {
+        [$roles,$ids]=$this->context($request);
+        abort_unless($roles->contains('OWNER') || $roles->contains('ACCOUNTS'),403);
+        $data=$request->validate([
+            'institution_id'=>'required|integer',
+            'vendor_id'=>'required|integer',
+            'source_module'=>'required|in:inventory,hostel_mess',
+            'amount'=>'required|numeric|min:0.01',
+            'payment_date'=>'required|date|before_or_equal:today',
+            'payment_mode'=>'required|in:cash,upi,card,cheque,bank_transfer,other',
+            'reference'=>'required|string|max:160',
+            'client_reference'=>'required|string|max:100',
+            'payment_account_id'=>'required|integer',
+        ]);
+        $institutionId=(int)$data['institution_id'];
+        abort_unless(in_array($institutionId,$ids,true),403);
+        $paymentId=DB::transaction(function() use($request,$data,$institutionId) {
+            $existing=DB::table('tagore_supplier_payments')->where('institution_id',$institutionId)
+                ->where('client_reference',trim($data['client_reference']))->lockForUpdate()->first();
+            if($existing) {
+                abort_unless((int)$existing->vendor_id===(int)$data['vendor_id']
+                    && $existing->source_module===$data['source_module']
+                    && abs((float)$existing->amount-(float)$data['amount'])<0.009
+                    && (int)$existing->payment_account_id===(int)$data['payment_account_id']
+                    && $existing->payment_mode===$data['payment_mode']
+                    && $existing->reference===trim($data['reference'])
+                    && $existing->payment_date===\Illuminate\Support\Carbon::parse($data['payment_date'])->toDateString(),409,
+                    'This payment reference was already used with different payment details.');
+                return (int)$existing->id;
+            }
+            $vendor=DB::table('tagore_inventory_vendors')->where('id',$data['vendor_id'])
+                ->where('institution_id',$institutionId)->where('status','active')->lockForUpdate()->first();
+            abort_unless($vendor,404);
+            $mapping=DB::table('tagore_inventory_finance_mappings')->where('institution_id',$institutionId)->first();
+            abort_unless($mapping && $mapping->inventory_payable_account_id,422,
+                'Configure the institution supplier-payable account before recording supplier settlement.');
+            $accounts=DB::table('tagore_finance_accounts')->where('institution_id',$institutionId)->where('status','active')
+                ->whereIn('id',[(int)$mapping->inventory_payable_account_id,(int)$data['payment_account_id']])->get()->keyBy('id');
+            $payable=$accounts->get((int)$mapping->inventory_payable_account_id);
+            $cashBank=$accounts->get((int)$data['payment_account_id']);
+            abort_unless($payable && $payable->account_type==='liability' && $payable->normal_balance==='credit',422,
+                'Supplier payable mapping must be an active credit-normal liability account.');
+            abort_unless($cashBank && $cashBank->account_type==='asset' && $cashBank->normal_balance==='debit'
+                && ($cashBank->cash_flow_activity ?? null)==='operating'
+                && (int)$cashBank->id!==(int)$mapping->inventory_asset_account_id,422,
+                'Payment account must be an active debit-normal cash/bank asset account classified as operating cash flow, and cannot be the inventory asset account.');
+            if($data['source_module']==='inventory') {
+                $invoiceTotal=(float)DB::table('tagore_inventory_goods_receipts as gr')
+                    ->join('tagore_inventory_purchase_orders as po','po.id','=','gr.purchase_order_id')
+                    ->where('po.institution_id',$institutionId)->where('po.vendor_id',$vendor->id)->sum('gr.total_amount');
+            } else {
+                $invoiceTotal=(float)DB::table('tagore_hostel_mess_goods_receipts as gr')
+                    ->join('tagore_hostel_mess_purchase_orders as po','po.id','=','gr.purchase_order_id')
+                    ->where('po.institution_id',$institutionId)->where('po.vendor_id',$vendor->id)->sum('gr.total_amount');
+            }
+            $alreadyPaid=(float)DB::table('tagore_supplier_payments')->where('institution_id',$institutionId)
+                ->where('vendor_id',$vendor->id)->where('source_module',$data['source_module'])->sum('amount');
+            $amount=round((float)$data['amount'],2);
+            $outstanding=round($invoiceTotal-$alreadyPaid,2);
+            abort_if($invoiceTotal<=0 || $amount>$outstanding+0.009,422,
+                'Supplier payment exceeds the received, unpaid invoice balance. Outstanding: ₹'.number_format(max(0,$outstanding),2));
+            $entryDate=\Illuminate\Support\Carbon::parse($data['payment_date'])->toDateString();
+            abort_if(DB::table('tagore_finance_periods')->where('institution_id',$institutionId)->where('status','closed')
+                ->whereDate('starts_on','<=',$entryDate)->whereDate('ends_on','>=',$entryDate)->exists(),422,
+                'The payment date belongs to a closed finance period.');
+            $id=DB::table('tagore_supplier_payments')->insertGetId([
+                'institution_id'=>$institutionId,'vendor_id'=>$vendor->id,'source_module'=>$data['source_module'],
+                'amount'=>$amount,'payment_date'=>$entryDate,'payment_mode'=>$data['payment_mode'],
+                'reference'=>trim($data['reference']),'client_reference'=>trim($data['client_reference']),
+                'payment_account_id'=>$cashBank->id,'created_by'=>$request->user()->id,
+                'created_at'=>now(),'updated_at'=>now(),
+            ]);
+            $sourceKey='supplier-payment:'.$id;
+            $journalId=DB::table('tagore_finance_journals')->insertGetId([
+                'institution_id'=>$institutionId,'voucher_no'=>'SUP-'.$institutionId.'-'.$id,
+                'voucher_type'=>'payment','entry_date'=>$entryDate,
+                'narration'=>($data['source_module']==='hostel_mess'?'Hostel mess':'Inventory').' supplier payment to '.$vendor->name.' ('.$data['reference'].')',
+                'status'=>'posted','source_key'=>$sourceKey,'created_by'=>$request->user()->id,
+                'posted_by'=>$request->user()->id,'posted_at'=>now(),'created_at'=>now(),'updated_at'=>now(),
+            ]);
+            DB::table('tagore_finance_journal_lines')->insert([
+                ['journal_id'=>$journalId,'account_id'=>$payable->id,'line_memo'=>'Supplier payable settled: '.$vendor->name,'debit'=>$amount,'credit'=>0,'created_at'=>now(),'updated_at'=>now()],
+                ['journal_id'=>$journalId,'account_id'=>$cashBank->id,'line_memo'=>'Payment via '.$data['payment_mode'].' / '.$data['reference'],'debit'=>0,'credit'=>$amount,'created_at'=>now(),'updated_at'=>now()],
+            ]);
+            DB::table('tagore_supplier_payments')->where('id',$id)->update(['finance_journal_id'=>$journalId,'updated_at'=>now()]);
+            DB::table('tagore_audit_events')->insert([
+                'user_id'=>$request->user()->id,'institution_id'=>$institutionId,
+                'action'=>'SUPPLIER_PAYMENT_POSTED','entity_type'=>'tagore_supplier_payments','entity_id'=>$id,
+                'old_values_json'=>null,'new_values_json'=>json_encode(['vendor_id'=>$vendor->id,'source_module'=>$data['source_module'],'amount'=>$amount,'journal_id'=>$journalId,'reference'=>$data['reference']]),
+                'ip_address'=>$request->ip(),'user_agent'=>substr((string)$request->userAgent(),0,1000),
+                'created_at'=>now(),'updated_at'=>now(),
+            ]);
+            return $id;
+        },3);
+        return back()->with('success','Supplier payment #'.$paymentId.' posted to the finance ledger. The outstanding supplier balance has been reduced.');
     }
 
     public function saveFinanceMapping(Request $request)
@@ -145,6 +262,7 @@ class InventoryController extends Controller
             'institution_id'=>'required|integer',
             'inventory_asset_account_id'=>'required|integer',
             'inventory_adjustment_account_id'=>'required|integer|different:inventory_asset_account_id',
+            'inventory_payable_account_id'=>'nullable|integer|different:inventory_asset_account_id|different:inventory_adjustment_account_id',
         ]);
         $institutionId=(int)$data['institution_id'];
         abort_unless(in_array($institutionId,$ids,true),403);
@@ -156,12 +274,20 @@ class InventoryController extends Controller
             'Inventory value must map to an active debit-normal asset account in the selected institution.');
         abort_unless($adjustmentAccount && $adjustmentAccount->account_type==='expense' && $adjustmentAccount->normal_balance==='debit',422,
             'Inventory adjustment must map to an active debit-normal expense account in the selected institution.');
+        $payableAccount = !empty($data['inventory_payable_account_id'])
+            ? DB::table('tagore_finance_accounts')->where('id',$data['inventory_payable_account_id'])->where('institution_id',$institutionId)->where('status','active')->first()
+            : null;
+        if (!empty($data['inventory_payable_account_id'])) {
+            abort_unless($payableAccount && $payableAccount->account_type==='liability' && $payableAccount->normal_balance==='credit',422,
+                'Supplier payable must map to an active credit-normal liability account in the selected institution.');
+        }
 
         DB::transaction(function() use($request,$institutionId,$data){
             $existing=DB::table('tagore_inventory_finance_mappings')->where('institution_id',$institutionId)->lockForUpdate()->first();
             $values=[
                 'inventory_asset_account_id'=>$data['inventory_asset_account_id'],
                 'inventory_adjustment_account_id'=>$data['inventory_adjustment_account_id'],
+                'inventory_payable_account_id'=>$data['inventory_payable_account_id'] ?? null,
                 'updated_by'=>$request->user()->id,
                 'updated_at'=>now(),
             ];
@@ -170,12 +296,14 @@ class InventoryController extends Controller
                 $mappingId=(int)$existing->id;
                 $oldAssetId=(int)$existing->inventory_asset_account_id;
                 $oldAdjustmentId=(int)$existing->inventory_adjustment_account_id;
+                $oldPayableId=$existing->inventory_payable_account_id ? (int)$existing->inventory_payable_account_id : null;
             }else{
                 $mappingId=DB::table('tagore_inventory_finance_mappings')->insertGetId($values+[
                     'institution_id'=>$institutionId,'created_by'=>$request->user()->id,'created_at'=>now(),
                 ]);
                 $oldAssetId=null;
                 $oldAdjustmentId=null;
+                $oldPayableId=null;
             }
             DB::table('tagore_inventory_finance_mapping_events')->insert([
                 'mapping_id'=>$mappingId,'institution_id'=>$institutionId,
@@ -183,6 +311,8 @@ class InventoryController extends Controller
                 'new_inventory_asset_account_id'=>$data['inventory_asset_account_id'],
                 'old_inventory_adjustment_account_id'=>$oldAdjustmentId,
                 'new_inventory_adjustment_account_id'=>$data['inventory_adjustment_account_id'],
+                'old_inventory_payable_account_id'=>$oldPayableId,
+                'new_inventory_payable_account_id'=>$data['inventory_payable_account_id'] ?? null,
                 'changed_by'=>$request->user()->id,'created_at'=>now(),
             ]);
         },3);
@@ -281,6 +411,101 @@ class InventoryController extends Controller
         $message='Stocktake #'.$id.' posted. Counted balances and variance movements are now in the inventory ledger.';
         if($financeJournalId) $message.=' Balanced finance journal #'.$financeJournalId.' was posted.';
         return back()->with('success',$message);
+    }
+
+    private function postStockMovementFinanceJournal(object $movement, int $userId): ?int
+    {
+        $amount = round((float) $movement->quantity * (float) $movement->unit_cost, 2);
+        if ($amount <= 0) return null;
+        $sourceKey = 'inventory-movement:'.$movement->id;
+        $existing = DB::table('tagore_finance_journals')->where('source_key', $sourceKey)->value('id');
+        if ($existing) return (int) $existing;
+
+        $mapping = DB::table('tagore_inventory_finance_mappings')->where('institution_id', $movement->institution_id)->first();
+        abort_unless($mapping, 422, 'Configure inventory asset and adjustment accounts before posting a valued stock movement.');
+        $accounts = DB::table('tagore_finance_accounts')->where('institution_id', $movement->institution_id)
+            ->where('status', 'active')->whereIn('id', [
+                $mapping->inventory_asset_account_id, $mapping->inventory_adjustment_account_id,
+            ])->get()->keyBy('id');
+        $asset = $accounts->get((int) $mapping->inventory_asset_account_id);
+        $adjustment = $accounts->get((int) $mapping->inventory_adjustment_account_id);
+        abort_unless($asset && $asset->account_type === 'asset' && $asset->normal_balance === 'debit'
+            && $adjustment && $adjustment->account_type === 'expense' && $adjustment->normal_balance === 'debit',
+            422, 'Inventory movement finance mapping is inactive or invalid.');
+        $entryDate = today()->toDateString();
+        abort_if(DB::table('tagore_finance_periods')->where('institution_id', $movement->institution_id)
+            ->where('status', 'closed')->whereDate('starts_on', '<=', $entryDate)
+            ->whereDate('ends_on', '>=', $entryDate)->exists(), 422,
+            'The stock movement date belongs to a closed accounting period.');
+
+        $increase = $movement->value_direction === 'increase';
+        $journalId = DB::table('tagore_finance_journals')->insertGetId([
+            'institution_id' => $movement->institution_id,
+            'voucher_no' => 'IMV-'.$movement->institution_id.'-'.$movement->id,
+            'voucher_type' => 'adjustment',
+            'entry_date' => $entryDate,
+            'narration' => 'Inventory stock movement #'.$movement->id.' ('.$movement->movement_type.')',
+            'status' => 'posted',
+            'source_key' => $sourceKey,
+            'created_by' => $userId,
+            'posted_by' => $userId,
+            'posted_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        $debitAccountId = $increase ? (int) $asset->id : (int) $adjustment->id;
+        $creditAccountId = $increase ? (int) $adjustment->id : (int) $asset->id;
+        DB::table('tagore_finance_journal_lines')->insert([
+            ['journal_id' => $journalId, 'account_id' => $debitAccountId, 'line_memo' => 'Inventory movement '.$movement->movement_type, 'debit' => $amount, 'credit' => 0, 'created_at' => now(), 'updated_at' => now()],
+            ['journal_id' => $journalId, 'account_id' => $creditAccountId, 'line_memo' => 'Inventory movement '.$movement->movement_type, 'debit' => 0, 'credit' => $amount, 'created_at' => now(), 'updated_at' => now()],
+        ]);
+        return (int) $journalId;
+    }
+
+    private function postGoodsReceiptFinanceJournal(int $institutionId, int $receiptId, float $amount, int $userId, string $receivedAt): int
+    {
+        $sourceKey = 'inventory-grn:'.$receiptId;
+        $existing = DB::table('tagore_finance_journals')->where('source_key', $sourceKey)->value('id');
+        if ($existing) return (int) $existing;
+        abort_if($amount <= 0, 422, 'A zero-value goods receipt cannot create a payable journal.');
+
+        $mapping = DB::table('tagore_inventory_finance_mappings')->where('institution_id', $institutionId)->first();
+        abort_unless($mapping && $mapping->inventory_payable_account_id, 422,
+            'Configure inventory asset and supplier payable accounts before receiving goods. No stock or ledger entry was committed.');
+        $accounts = DB::table('tagore_finance_accounts')->where('institution_id', $institutionId)
+            ->where('status', 'active')->whereIn('id', [
+                $mapping->inventory_asset_account_id, $mapping->inventory_payable_account_id,
+            ])->get()->keyBy('id');
+        $asset = $accounts->get((int) $mapping->inventory_asset_account_id);
+        $payable = $accounts->get((int) $mapping->inventory_payable_account_id);
+        abort_unless($asset && $asset->account_type === 'asset' && $asset->normal_balance === 'debit'
+            && $payable && $payable->account_type === 'liability' && $payable->normal_balance === 'credit',
+            422, 'Inventory receipt finance mapping is inactive or invalid.');
+        $entryDate = substr($receivedAt, 0, 10);
+        abort_if(DB::table('tagore_finance_periods')->where('institution_id', $institutionId)
+            ->where('status', 'closed')->whereDate('starts_on', '<=', $entryDate)
+            ->whereDate('ends_on', '>=', $entryDate)->exists(), 422,
+            'The goods receipt date belongs to a closed accounting period.');
+
+        $journalId = DB::table('tagore_finance_journals')->insertGetId([
+            'institution_id' => $institutionId,
+            'voucher_no' => 'GRN-'.$institutionId.'-'.$receiptId,
+            'voucher_type' => 'purchase',
+            'entry_date' => $entryDate,
+            'narration' => 'Inventory goods receipt #'.$receiptId,
+            'status' => 'posted',
+            'source_key' => $sourceKey,
+            'created_by' => $userId,
+            'posted_by' => $userId,
+            'posted_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('tagore_finance_journal_lines')->insert([
+            ['journal_id' => $journalId, 'account_id' => $asset->id, 'line_memo' => 'Inventory received', 'debit' => round($amount, 2), 'credit' => 0, 'created_at' => now(), 'updated_at' => now()],
+            ['journal_id' => $journalId, 'account_id' => $payable->id, 'line_memo' => 'Supplier payable', 'debit' => 0, 'credit' => round($amount, 2), 'created_at' => now(), 'updated_at' => now()],
+        ]);
+        return (int) $journalId;
     }
 
     private function postStocktakeFinanceJournal(object $stocktake, $lines, Request $request): ?int

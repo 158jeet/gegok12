@@ -344,8 +344,52 @@ class DashboardController extends Controller
                 ->whereRaw('(w.monthly_budget - COALESCE(month_spend.spent, 0)) <= w.low_balance_threshold')
                 ->orderByRaw('(w.monthly_budget - COALESCE(month_spend.spent, 0)) ASC')
                 ->get(['i.display_name', 'w.monthly_budget', 'w.low_balance_threshold', DB::raw('COALESCE(month_spend.spent, 0) as month_spend')]);
+            // Transparent run-rate and risk indicators: every value is derived from persisted ERP events.
+            $approvedRefundTotals = DB::table('tagore_payment_refund_requests')->where('status', 'approved')
+                ->groupBy('payment_id')->selectRaw('payment_id, SUM(amount) as refunded_amount');
+            $netPayments = DB::table('tagore_payments as p')
+                ->leftJoinSub($approvedRefundTotals, 'refund_totals', fn ($join) => $join->on('refund_totals.payment_id', '=', 'p.id'))
+                ->whereIn('p.institution_id', $ownerInstitutionIds)
+                ->whereIn('p.status', ['success', 'partially_refunded'])
+                ->whereNotNull('p.paid_at');
+            $trailing30Collection = round((float) (clone $netPayments)
+                ->whereBetween('p.paid_at', [now()->subDays(29)->startOfDay(), now()->endOfDay()])
+                ->sum(DB::raw('p.amount - COALESCE(refund_totals.refunded_amount, 0)')), 2);
+            $monthToDateCollection = round((float) (clone $netPayments)
+                ->whereBetween('p.paid_at', [now()->startOfMonth(), now()->endOfDay()])
+                ->sum(DB::raw('p.amount - COALESCE(refund_totals.refunded_amount, 0)')), 2);
+            $dailyCollectionRunRate = round($trailing30Collection / 30, 2);
+            $daysRemainingInMonth = max(0, (int) now()->daysInMonth - (int) now()->day);
+            $collectionProjection = round($monthToDateCollection + ($dailyCollectionRunRate * $daysRemainingInMonth), 2);
+            $feeArrearsRisk = DB::table('tagore_fee_obligations')->whereIn('institution_id', $ownerInstitutionIds)
+                ->where('outstanding_amount', '>', 0)->whereNotNull('due_date')
+                ->whereDate('due_date', '<=', today()->subDays(30)->toDateString())
+                ->selectRaw('COUNT(*) as obligations, COALESCE(SUM(outstanding_amount),0) as amount')->first();
+            $overdueAdmissionFollowups = DB::table('tagore_admission_activities as a')
+                ->join('tagore_admission_leads as l', 'l.id', '=', 'a.lead_id')
+                ->whereIn('l.institution_id', $ownerInstitutionIds)
+                ->whereNotNull('a.scheduled_at')->where('a.scheduled_at', '<', now())
+                ->whereNull('a.completed_at')->count();
+            $messStockRisk = DB::table('tagore_hostel_mess_stock_items')->whereIn('institution_id', $ownerInstitutionIds)
+                ->where('status', 'active')->where('reorder_level', '>', 0)->whereColumn('quantity', '<=', 'reorder_level')
+                ->selectRaw('COUNT(*) as items, COALESCE(SUM(CASE WHEN reorder_level > quantity THEN (reorder_level - quantity) * unit_cost ELSE 0 END),0) as reorder_gap_value')
+                ->first();
+            $riskSignals = [
+                'trailing_30d_collection' => $trailing30Collection,
+                'month_to_date_collection' => $monthToDateCollection,
+                'daily_collection_run_rate' => $dailyCollectionRunRate,
+                'collection_projection' => $collectionProjection,
+                'days_remaining' => $daysRemainingInMonth,
+                'fee_arrears_obligations' => (int) ($feeArrearsRisk->obligations ?? 0),
+                'fee_arrears_amount' => round((float) ($feeArrearsRisk->amount ?? 0), 2),
+                'overdue_admission_followups' => (int) $overdueAdmissionFollowups,
+                'mess_low_stock_items' => (int) ($messStockRisk->items ?? 0),
+                'mess_reorder_gap_value' => round((float) ($messStockRisk->reorder_gap_value ?? 0), 2),
+            ];
+
             $ownerConsole = [
                 'institutions' => $portfolio,
+                'risk_signals' => $riskSignals,
                 'freshness' => $freshness,
                 'messaging_budget_alerts' => $messagingBudgetAlerts,
                 'audit_summary' => $auditSummary,

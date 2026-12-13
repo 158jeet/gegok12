@@ -130,14 +130,49 @@
       </tbody></table></div>
     </div>
   </section>
+
+  <section class="tg-section" id="refund-approvals">
+    <div class="tg-section-head"><div><h2>Refund / receipt-void approvals</h2><p>Cashiers request a partial or full reversal against an offline receipt. Owner / Accounts independently approves or rejects; sibling receipts are handled separately so each child's fee balance stays accurate.</p></div></div>
+    <div class="tg-card" style="padding:14px"><div class="tg-table-wrap"><table class="table cashier-table">
+      <thead><tr><th>Receipt / student</th><th>Requested by</th><th>Reason</th><th>Amount</th><th>Status</th><th>Decision</th></tr></thead><tbody>
+      @forelse($refundRequests as $refund)
+        <tr><td><strong>{{ $refund->receipt_no ?: '#'.$refund->payment_id }}</strong><div class="cashier-muted">{{ $refund->student_name }}</div></td>
+        <td>{{ $refund->requester_name }}<div class="cashier-muted">{{ \Carbon\Carbon::parse($refund->created_at)->format('d M Y, h:i A') }}</div></td>
+        <td>{{ $refund->reason }}</td><td><strong>₹{{ number_format((float)$refund->amount,2) }}</strong><div class="cashier-muted">Receipt ₹{{ number_format((float)$refund->payment_amount,2) }}</div></td>
+        <td>{{ strtoupper($refund->status) }}@if($refund->refund_reference)<div class="cashier-muted">{{ $refund->refund_reference }} · {{ $refund->refund_date }}</div>@endif</td>
+        <td>
+          @if($refund->status==='pending' && $roles->intersect(['OWNER','ACCOUNTS'])->isNotEmpty())
+            <form method="POST" action="{{ route('tagore.cashier.refunds.decision',$refund->id) }}" class="cashier-collect" style="min-width:300px;grid-template-columns:1fr 1fr">
+              @csrf<input type="hidden" name="decision" value="approved">
+              <input name="refund_reference" maxlength="160" placeholder="Cash voucher / refund reference" required class="wide">
+              <input name="refund_date" type="date" value="{{ now()->toDateString() }}" required>
+              <input name="decision_notes" maxlength="2000" placeholder="Approval note (optional)">
+              <button class="tg-btn primary wide" type="submit">Approve & reverse fee</button>
+            </form>
+            <form method="POST" action="{{ route('tagore.cashier.refunds.decision',$refund->id) }}" style="margin-top:6px">
+              @csrf<input type="hidden" name="decision" value="rejected">
+              <input name="decision_notes" maxlength="2000" placeholder="Reason for rejection" required>
+              <button class="tg-btn danger" type="submit">Reject request</button>
+            </form>
+          @elseif($refund->status==='pending')
+            <span class="cashier-muted">Awaiting independent Owner / Accounts approval</span>
+          @else
+            <span class="cashier-muted">{{ $refund->decision_notes ?: 'Decision recorded' }}</span>
+          @endif
+        </td></tr>
+      @empty
+        <tr><td colspan="6"><div class="tg-empty"><strong>No refund requests</strong><span>Requests from your institution scope appear here.</span></div></td></tr>
+      @endforelse
+      </tbody></table></div></div>
+  </section>
   <section class="tg-section" id="transactions">
     <div class="tg-section-head"><div><h2>Collection register</h2><p>Search and review posted payments. Receipt records are immutable; corrections must go through an authorised finance process.</p></div><a class="tg-btn" href="{{ route('tagore.cashier.export',request()->query()) }}">Export CSV ↓</a></div>
     <div class="tg-card" style="padding:14px">
-      <div class="tg-table-wrap"><table class="table cashier-table"><thead><tr><th>Receipt</th><th>Student</th><th>Paid at</th><th>Mode</th><th>Reference</th><th>Amount</th><th>Receipt copy</th></tr></thead><tbody>
+      <div class="tg-table-wrap"><table class="table cashier-table"><thead><tr><th>Receipt</th><th>Student</th><th>Paid at</th><th>Mode</th><th>Reference</th><th>Amount</th><th>Status</th><th>Receipt copy</th><th>Refund / void</th></tr></thead><tbody>
       @forelse($transactions as $payment)
-        <tr><td><strong>{{ $payment->receipt_no ?: '—' }}</strong></td><td>{{ $payment->student }}<div class="cashier-muted">{{ $payment->registration_number }}</div></td><td>{{ $payment->paid_at ? \Carbon\Carbon::parse($payment->paid_at)->format('d M Y, h:i A') : '—' }}</td><td>{{ match($payment->payment_mode){'upi'=>'UPI / QR','card'=>'Card / POS','bank_transfer'=>'Bank transfer','cheque'=>'Cheque','cash'=>'Cash',default=>'Other'} }}</td><td>{{ $payment->reference_number ?: '—' }}</td><td><strong>₹{{ number_format($payment->amount,2) }}</strong></td><td><a class="tg-btn" href="{{ route('tagore.fees.receipt',$payment->id) }}">Download ↗</a></td></tr>
+        <tr><td><strong>{{ $payment->receipt_no ?: '—' }}</strong></td><td>{{ $payment->student }}<div class="cashier-muted">{{ $payment->registration_number }}</div></td><td>{{ $payment->paid_at ? \Carbon\Carbon::parse($payment->paid_at)->format('d M Y, h:i A') : '—' }}</td><td>{{ match($payment->payment_mode){'upi'=>'UPI / QR','card'=>'Card / POS','bank_transfer'=>'Bank transfer','cheque'=>'Cheque','cash'=>'Cash',default=>'Other'} }}</td><td>{{ $payment->reference_number ?: '—' }}</td><td><strong>₹{{ number_format($payment->amount,2) }}</strong></td><td>{{ strtoupper($payment->status) }}</td><td><a class="tg-btn" href="{{ route('tagore.fees.receipt',$payment->id) }}">Download ↗</a></td><td>@if($payment->gateway==='offline' && in_array($payment->status,['success','partially_refunded'],true))<form method="POST" action="{{ route('tagore.cashier.refunds.request',$payment->id) }}" style="display:grid;gap:5px;min-width:180px">@csrf<input type="number" name="amount" min="0.01" max="{{ $payment->amount }}" step="0.01" placeholder="Refund amount" required><input name="reason" maxlength="2000" placeholder="Reason for refund / void" required><button class="tg-btn" type="submit">Request approval</button></form>@else<span class="cashier-muted">Gateway refund uses Accounts reconciliation</span>@endif</td></tr>
       @empty
-        <tr><td colspan="7"><div class="tg-empty"><strong>No payments in this date range</strong><span>Change the date range or record a collection.</span></div></td></tr>
+        <tr><td colspan="9"><div class="tg-empty"><strong>No payments in this date range</strong><span>Change the date range or record a collection.</span></div></td></tr>
       @endforelse
       </tbody></table></div>
       <div style="margin-top:14px">{{ $transactions->links() }}</div>

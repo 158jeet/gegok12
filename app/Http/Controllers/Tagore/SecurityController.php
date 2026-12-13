@@ -29,6 +29,71 @@ class SecurityController extends Controller
         return view('tagore.security.index',compact('institutions','visitors','passes','events','incidents'));
     }
 
+
+    public function offlineGuard(Request $request): View
+    {
+        [$roles,$ids]=$this->context($request,['PRINCIPAL','COORDINATOR','TEACHER']);
+        abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty(),403);
+        $institutions=DB::table('tagore_institutions')->whereIn('id',$ids)->where('status','active')
+            ->orderBy('display_name')->get(['id','display_name']);
+        return view('tagore.security.offline',compact('institutions'));
+    }
+
+    public function syncOfflineIncident(Request $request)
+    {
+        [$roles,$ids]=$this->context($request,['PRINCIPAL','COORDINATOR','TEACHER']);
+        abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty(),403);
+        $data=$request->validate([
+            'client_reference'=>['required','uuid'],
+            'institution_id'=>['required','integer'],
+            'incident_type'=>['required','in:injury,medical,security,bullying,property_damage,other'],
+            'severity'=>['required','in:low,medium,high,critical'],
+            'occurred_at'=>['required','date','before_or_equal:now'],
+            'location'=>['required','string','max:190'],
+            'description'=>['required','string','max:5000'],
+            'emergency_contact_name'=>['nullable','string','max:190'],
+            'emergency_contact_phone'=>['nullable','string','max:30'],
+        ]);
+        $institutionId=(int)$data['institution_id'];
+        abort_unless(in_array($institutionId,$ids,true),403);
+        $payloadHash=hash('sha256',json_encode(collect($data)->except('client_reference')->all(),JSON_UNESCAPED_UNICODE|JSON_THROW_ON_ERROR));
+
+        try {
+            $result=DB::transaction(function()use($request,$data,$institutionId,$payloadHash){
+                $existing=DB::table('tagore_security_incidents')->where('institution_id',$institutionId)
+                    ->where('client_reference',$data['client_reference'])->lockForUpdate()->first();
+                if($existing){
+                    abort_unless(hash_equals((string)$existing->payload_hash,$payloadHash),409,
+                        'This offline incident identifier was already used with different content.');
+                    return ['incident_id'=>(int)$existing->id,'status'=>'already_synced'];
+                }
+                $incidentId=DB::table('tagore_security_incidents')->insertGetId([
+                    'institution_id'=>$institutionId,'reported_by'=>$request->user()->id,
+                    'incident_type'=>$data['incident_type'],'severity'=>$data['severity'],
+                    'occurred_at'=>$data['occurred_at'],'location'=>$data['location'],
+                    'description'=>$data['description'],
+                    'emergency_contact_name'=>$data['emergency_contact_name']??null,
+                    'emergency_contact_phone'=>$data['emergency_contact_phone']??null,
+                    'status'=>'open','client_reference'=>$data['client_reference'],
+                    'payload_hash'=>$payloadHash,'capture_source'=>'offline_sync',
+                    'created_at'=>now(),'updated_at'=>now(),
+                ]);
+                $this->event($request,$institutionId,'SECURITY_INCIDENT_OFFLINE_SYNCED',
+                    'tagore_security_incidents',$incidentId,['client_reference'=>$data['client_reference']]);
+                return ['incident_id'=>(int)$incidentId,'status'=>'synced'];
+            },3);
+        } catch (\Illuminate\Database\QueryException $exception) {
+            $existing=DB::table('tagore_security_incidents')->where('institution_id',$institutionId)
+                ->where('client_reference',$data['client_reference'])->first();
+            if(!$existing) throw $exception;
+            abort_unless(hash_equals((string)$existing->payload_hash,$payloadHash),409,
+                'This offline incident identifier was already used with different content.');
+            $result=['incident_id'=>(int)$existing->id,'status'=>'already_synced'];
+        }
+
+        return response()->json($result,$result['status']==='synced'?201:200);
+    }
+
     public function visitor(Request $request)
     {
         [$roles,$ids]=$this->context($request); $this->authorizeModule($roles);

@@ -165,6 +165,15 @@ class TagoreParityCompletionWorkflowTest extends TestCase
     public function test_mess_stock_movements_are_scoped_and_cannot_drive_inventory_negative(): void
     {
         [$owner,$institution]=$this->ownerAndInstitution();
+        $asset=$this->createAccount((int)$institution->id,'QA-MESS-ASSET-'.bin2hex(random_bytes(3)),'asset','debit');
+        $payable=$this->createAccount((int)$institution->id,'QA-MESS-PAY-'.bin2hex(random_bytes(3)),'liability','credit');
+        $adjustment=$this->createAccount((int)$institution->id,'QA-MESS-ADJ-'.bin2hex(random_bytes(3)),'expense','debit');
+        DB::table('tagore_inventory_finance_mappings')->updateOrInsert(
+            ['institution_id'=>$institution->id],
+            ['inventory_asset_account_id'=>$asset,'inventory_payable_account_id'=>$payable,
+                'inventory_adjustment_account_id'=>$adjustment,'created_by'=>$owner->id,'updated_by'=>$owner->id,
+                'updated_at'=>now(),'created_at'=>now()]
+        );
         $this->actingAs($owner)->post(route('tagore.parity-workflows.mess.items.store'),[
             'institution_id'=>$institution->id,'name'=>'QA Rice '.bin2hex(random_bytes(3)),
             'unit'=>'kg','reorder_level'=>5,'unit_cost'=>40,

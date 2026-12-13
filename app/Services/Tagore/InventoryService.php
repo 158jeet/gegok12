@@ -8,14 +8,14 @@ use Illuminate\Validation\ValidationException;
 
 class InventoryService
 {
-    public function moveStock(int $institutionId, int $itemId, float $quantity, string $type, int $userId, ?string $notes = null): void
+    public function moveStock(int $institutionId, int $itemId, float $quantity, string $type, int $userId, ?string $notes = null): int
     {
         if (!in_array($type, ['in', 'out', 'issue', 'return', 'adjust'], true) || $quantity < 0
             || (in_array($type, ['in', 'out', 'issue', 'return'], true) && $quantity <= 0)) {
             throw ValidationException::withMessages(['stock' => 'Invalid stock movement.']);
         }
 
-        DB::transaction(function () use ($institutionId, $itemId, $quantity, $type, $userId, $notes) {
+        return DB::transaction(function () use ($institutionId, $itemId, $quantity, $type, $userId, $notes) {
             $item = DB::table('tagore_inventory_items')->where('id', $itemId)
                 ->where('institution_id', $institutionId)->lockForUpdate()->first();
             if (!$item) throw ValidationException::withMessages(['item' => 'Inventory item not found.']);
@@ -37,10 +37,11 @@ class InventoryService
             $movementNotes = $type === 'adjust'
                 ? 'Quantity adjusted from '.number_format($before, 3, '.', '').' to '.number_format($after, 3, '.', '').'. '.($notes ?? '')
                 : $notes;
-            DB::table('tagore_inventory_movements')->insert([
+            $movementId = DB::table('tagore_inventory_movements')->insertGetId([
                 'institution_id' => $institutionId,
                 'inventory_item_id' => $itemId,
                 'movement_type' => $type,
+                'value_direction' => $after > $before ? 'increase' : 'decrease',
                 'quantity' => round($movementQuantity, 3),
                 'unit_cost' => (float) $item->unit_cost,
                 'performed_by' => $userId,
@@ -48,6 +49,7 @@ class InventoryService
                 'created_at' => now(),
                 'updated_at' => now(),
             ]);
+            return (int) $movementId;
         }, 3);
     }
 

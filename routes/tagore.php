@@ -223,6 +223,8 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::get('/cashier', [CashierController::class, 'index'])->name('tagore.cashier.index');
     Route::get('/cashier/family', [CashierController::class, 'family'])->name('tagore.cashier.family');
     Route::post('/cashier/family/collect', [CashierController::class, 'familyCollect'])->name('tagore.cashier.family.collect');
+Route::post('/cashier/payments/{paymentId}/refund-requests', [CashierController::class, 'requestRefund'])->whereNumber('paymentId')->name('tagore.cashier.refunds.request');
+Route::post('/cashier/refund-requests/{refundRequestId}/decision', [CashierController::class, 'decideRefund'])->whereNumber('refundRequestId')->name('tagore.cashier.refunds.decision');
     Route::get('/cashier/export', [CashierController::class, 'export'])->name('tagore.cashier.export');
     Route::post('/cashier/shifts/open', [CashierController::class, 'openShift'])->name('tagore.cashier.shift.open');
     Route::post('/cashier/shifts/{shiftId}/close', [CashierController::class, 'closeShift'])->whereNumber('shiftId')->name('tagore.cashier.shift.close');
@@ -316,6 +318,8 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::get('/reports', [ReportController::class, 'index'])->name('tagore.reports.index');
     Route::get('/reports/usage', [UsageAnalyticsController::class, 'index'])->name('tagore.reports.usage');
     Route::get('/security', [SecurityController::class, 'index'])->name('tagore.security.index');
+    Route::get('/security/offline-guard', [SecurityController::class, 'offlineGuard'])->name('tagore.security.offline');
+    Route::post('/security/offline-sync', [SecurityController::class, 'syncOfflineIncident'])->middleware('throttle:30,1')->name('tagore.security.offline.sync');
     Route::get('/support', [SupportTicketController::class, 'index'])->name('tagore.support.index');
     Route::post('/support', [SupportTicketController::class, 'store'])->name('tagore.support.store');
     Route::patch('/support/{ticketId}', [SupportTicketController::class, 'update'])->whereNumber('ticketId')->name('tagore.support.update');
@@ -450,6 +454,7 @@ Route::post('/communication/wallet', [CommunicationController::class, 'saveWalle
     Route::patch('/driver/trips/{tripId}/complete', [DriverPortalController::class, 'complete'])->whereNumber('tripId')->name('tagore.driver.trips.complete');
     Route::post('/driver/trips/{tripId}/location', [DriverPortalController::class, 'location'])->whereNumber('tripId')->middleware('throttle:30,1')->name('tagore.driver.trips.location');
     Route::post('/driver/trips/{tripId}/boarding', [DriverPortalController::class, 'boarding'])->whereNumber('tripId')->name('tagore.driver.trips.boarding');
+    Route::post('/inventory/supplier-payment', [InventoryController::class, 'paySupplier'])->name('tagore.inventory.supplier-payment');
     Route::post('/inventory/vendor', [InventoryController::class, 'vendor'])->name('tagore.inventory.vendor');
     Route::post('/inventory/item', [InventoryController::class, 'item'])->name('tagore.inventory.item');
     Route::post('/inventory/movement', [InventoryController::class, 'movement'])->name('tagore.inventory.movement');

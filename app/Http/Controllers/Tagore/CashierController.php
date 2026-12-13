@@ -23,28 +23,40 @@ class CashierController extends Controller
         $monthStart = now()->startOfMonth();
 
         $collectorUserId = $this->cashierOnly($roles) ? (int) $request->user()->id : null;
+        $approvedRefundTotals=DB::table('tagore_payment_refund_requests')->where('status','approved')
+            ->groupBy('payment_id')->selectRaw('payment_id, SUM(amount) as refunded_amount');
         $payments = DB::table('tagore_payments as p')
+            ->leftJoinSub($approvedRefundTotals,'refund_totals',fn($join)=>$join->on('refund_totals.payment_id','=','p.id'))
             ->whereIn('p.institution_id', $institutionIds)
-            ->where('p.status', 'success');
+            ->whereIn('p.status', ['success','partially_refunded']);
         if ($collectorUserId) $this->restrictToCollector($payments, $collectorUserId);
         $today = (clone $payments)->where('p.paid_at', '>=', $todayStart)->where('p.paid_at', '<', $todayStart->copy()->addDay());
         $month = (clone $payments)->where('p.paid_at', '>=', $monthStart)->where('p.paid_at', '<=', now());
 
         $summary = [
-            'today_total' => round((float) (clone $today)->sum('p.amount'), 2),
+            'today_total' => round((float) (clone $today)->sum(DB::raw('p.amount - COALESCE(refund_totals.refunded_amount,0)')), 2),
             'today_count' => (clone $today)->count(),
-            'month_total' => round((float) (clone $month)->sum('p.amount'), 2),
+            'month_total' => round((float) (clone $month)->sum(DB::raw('p.amount - COALESCE(refund_totals.refunded_amount,0)')), 2),
             'month_count' => (clone $month)->count(),
             'outstanding' => round((float) DB::table('tagore_fee_obligations')->whereIn('institution_id', $institutionIds)->sum('outstanding_amount'), 2),
             'students_with_dues' => DB::table('tagore_fee_obligations')->whereIn('institution_id', $institutionIds)->where('outstanding_amount', '>', 0)->distinct()->count('student_id'),
         ];
 
         $modeTotals = (clone $today)->select('p.payment_mode')
-            ->selectRaw('COUNT(*) as transactions, COALESCE(SUM(p.amount),0) as amount')
+            ->selectRaw('COUNT(*) as transactions, COALESCE(SUM(p.amount - COALESCE(refund_totals.refunded_amount,0)),0) as amount')
             ->groupBy('p.payment_mode')->orderByDesc('amount')->get();
 
         $transactions = $this->filteredPayments($institutionIds, $filters, $collectorUserId)
             ->orderByDesc('p.paid_at')->orderByDesc('p.id')->paginate(25)->withQueryString();
+        $refundRequests=DB::table('tagore_payment_refund_requests as rr')
+            ->join('tagore_payments as p','p.id','=','rr.payment_id')
+            ->join('users as s','s.id','=','p.student_id')
+            ->join('users as requester','requester.id','=','rr.requested_by')
+            ->whereIn('rr.institution_id',$institutionIds)
+            ->when($this->cashierOnly($roles),fn($query)=>$query->where('rr.requested_by',$request->user()->id))
+            ->orderByRaw("CASE WHEN rr.status='pending' THEN 0 ELSE 1 END")
+            ->orderByDesc('rr.created_at')->limit(60)
+            ->get(['rr.*','p.receipt_no','p.amount as payment_amount','p.payment_mode','s.name as student_name','requester.name as requester_name']);
 
         $dueQuery = DB::table('tagore_fee_obligations as o')
             ->join('users as u', 'u.id', '=', 'o.student_id')
@@ -67,17 +79,20 @@ class CashierController extends Controller
             ->orderBy('display_name')->get(['id', 'display_name']);
         $activeShift = DB::table('tagore_cashier_shifts')->where('cashier_user_id', $request->user()->id)->where('status', 'open')->first();
         $shiftModeTotals = $activeShift
-            ? DB::table('tagore_payments')->where('cashier_shift_id', $activeShift->id)->where('status', 'success')
-                ->whereIn('payment_mode', ['upi', 'card', 'cheque', 'bank_transfer', 'other'])
-                ->select('payment_mode')->selectRaw('COUNT(*) as transactions, COALESCE(SUM(amount),0) as amount')
-                ->groupBy('payment_mode')->get()
+            ? DB::table('tagore_payments as p')->leftJoinSub(
+                DB::table('tagore_payment_refund_requests')->where('status','approved')->groupBy('payment_id')->selectRaw('payment_id,SUM(amount) as refunded_amount'),
+                'refund_totals',fn($join)=>$join->on('refund_totals.payment_id','=','p.id'))
+                ->where('p.cashier_shift_id', $activeShift->id)->whereIn('p.status', ['success','partially_refunded'])
+                ->whereIn('p.payment_mode', ['upi', 'card', 'cheque', 'bank_transfer', 'other'])
+                ->select('p.payment_mode')->selectRaw('COUNT(*) as transactions, COALESCE(SUM(p.amount - COALESCE(refund_totals.refunded_amount,0)),0) as amount')
+                ->groupBy('p.payment_mode')->get()
             : collect();
         $recentShifts = DB::table('tagore_cashier_shifts as s')
             ->join('tagore_institutions as i', 'i.id', '=', 's.institution_id')
             ->where('s.cashier_user_id', $request->user()->id)->orderByDesc('s.opened_at')->limit(10)
             ->get(['s.*', 'i.display_name as institution_name']);
 
-        return view('tagore.cashier.index', compact('roles', 'filters', 'summary', 'modeTotals', 'transactions', 'dueStudents', 'institutions', 'activeShift', 'shiftModeTotals', 'recentShifts'));
+        return view('tagore.cashier.index', compact('roles', 'filters', 'summary', 'modeTotals', 'transactions', 'refundRequests', 'dueStudents', 'institutions', 'activeShift', 'shiftModeTotals', 'recentShifts'));
     }
 
     public function family(Request $request): View
@@ -244,6 +259,179 @@ class CashierController extends Controller
             ->with('success', count($paymentIds) . ' child payment receipt(s) issued in one family checkout.');
     }
 
+
+    public function requestRefund(Request $request, int $paymentId)
+    {
+        [$roles,$institutionIds]=$this->scope($request);
+        abort_unless($roles->intersect(['OWNER','ACCOUNTS','CASHIER'])->isNotEmpty(),403);
+        if($this->cashierOnly($roles)) $this->assertCashierPermission($request,'fee.collect');
+        $data=$request->validate([
+            'amount'=>['required','numeric','min:0.01'],
+            'reason'=>['required','string','max:2000'],
+        ]);
+        $requestId=DB::transaction(function()use($request,$roles,$institutionIds,$paymentId,$data){
+            $payment=DB::table('tagore_payments')->where('id',$paymentId)->lockForUpdate()->first();
+            abort_unless($payment && in_array((int)$payment->institution_id,$institutionIds,true),404);
+            abort_unless($payment->gateway==='offline' && in_array($payment->status,['success','partially_refunded'],true),422,
+                'Only successfully posted offline counter payments can enter the manual refund approval workflow.');
+            $allocated=round((float)DB::table('tagore_payment_allocations')->where('payment_id',$paymentId)->sum('amount'),2);
+            abort_unless(abs($allocated-(float)$payment->amount)<=0.009,409,'Payment allocations do not reconcile to the receipt amount. Resolve the ledger mismatch before refunding.');
+            $reserved=(float)DB::table('tagore_payment_refund_requests')->where('payment_id',$paymentId)
+                ->whereIn('status',['pending','approved'])->sum('amount');
+            $available=round((float)$payment->amount-$reserved,2);
+            $amount=round((float)$data['amount'],2);
+            abort_if($amount<=0 || $amount>$available+0.009,422,'Refund amount exceeds the unrefunded receipt balance.');
+            $id=DB::table('tagore_payment_refund_requests')->insertGetId([
+                'payment_id'=>$paymentId,'institution_id'=>$payment->institution_id,'amount'=>$amount,
+                'reason'=>trim($data['reason']),'status'=>'pending','requested_by'=>$request->user()->id,
+                'created_at'=>now(),'updated_at'=>now(),
+            ]);
+            DB::table('tagore_audit_events')->insert([
+                'user_id'=>$request->user()->id,'institution_id'=>$payment->institution_id,
+                'action'=>'PAYMENT_REFUND_REQUESTED','entity_type'=>'tagore_payment_refund_requests','entity_id'=>$id,
+                'old_values_json'=>null,'new_values_json'=>json_encode(['payment_id'=>$paymentId,'amount'=>$amount,'reason'=>$data['reason']]),
+                'ip_address'=>$request->ip(),'user_agent'=>substr((string)$request->userAgent(),0,1000),
+                'created_at'=>now(),'updated_at'=>now(),
+            ]);
+            return $id;
+        },3);
+        return back()->with('success','Refund / void request #'.$requestId.' submitted for independent Accounts / Owner approval.');
+    }
+
+    public function decideRefund(Request $request, int $refundRequestId, FeeService $feeService)
+    {
+        [$roles,$institutionIds]=$this->scope($request);
+        abort_unless($roles->intersect(['OWNER','ACCOUNTS'])->isNotEmpty(),403);
+        $data=$request->validate([
+            'decision'=>['required','in:approved,rejected'],
+            'refund_reference'=>['required_if:decision,approved','nullable','string','max:160'],
+            'refund_date'=>['required_if:decision,approved','nullable','date','before_or_equal:today'],
+            'decision_notes'=>['nullable','string','max:2000'],
+        ]);
+        $decision=DB::transaction(function()use($request,$roles,$institutionIds,$refundRequestId,$data,$feeService){
+            $refund=DB::table('tagore_payment_refund_requests')->where('id',$refundRequestId)->lockForUpdate()->first();
+            abort_unless($refund && in_array((int)$refund->institution_id,$institutionIds,true),404);
+            abort_unless($refund->status==='pending',409,'This refund request has already been decided.');
+            abort_if((int)$refund->requested_by===(int)$request->user()->id,403,'The requester cannot approve their own refund.');
+            $payment=DB::table('tagore_payments')->where('id',$refund->payment_id)->lockForUpdate()->first();
+            abort_unless($payment && $payment->gateway==='offline'
+                && in_array($payment->status,['success','partially_refunded'],true),409,
+                'The original offline payment is no longer eligible for manual refund.');
+            if($data['decision']==='rejected'){
+                DB::table('tagore_payment_refund_requests')->where('id',$refundRequestId)->update([
+                    'status'=>'rejected','decided_by'=>$request->user()->id,
+                    'decision_notes'=>$data['decision_notes']??null,'decided_at'=>now(),'updated_at'=>now(),
+                ]);
+                DB::table('tagore_audit_events')->insert([
+                    'user_id'=>$request->user()->id,'institution_id'=>$refund->institution_id,
+                    'action'=>'PAYMENT_REFUND_REJECTED','entity_type'=>'tagore_payment_refund_requests','entity_id'=>$refundRequestId,
+                    'old_values_json'=>json_encode(['status'=>'pending']),
+                    'new_values_json'=>json_encode(['status'=>'rejected','notes'=>$data['decision_notes']??null]),
+                    'ip_address'=>$request->ip(),'user_agent'=>substr((string)$request->userAgent(),0,1000),
+                    'created_at'=>now(),'updated_at'=>now(),
+                ]);
+                return 'rejected';
+            }
+
+            $approvedBefore=(float)DB::table('tagore_payment_refund_requests')->where('payment_id',$payment->id)
+                ->where('status','approved')->sum('amount');
+            abort_if($approvedBefore+(float)$refund->amount>(float)$payment->amount+0.009,409,'Approved refunds would exceed the original receipt amount.');
+            $allocations=DB::table('tagore_payment_allocations')->where('payment_id',$payment->id)
+                ->orderBy('id')->lockForUpdate()->get();
+            $remaining=(float)$refund->amount;
+            foreach($allocations as $allocation){
+                if($remaining<=0.009) break;
+                $already=(float)DB::table('tagore_payment_refund_allocations')->where('payment_allocation_id',$allocation->id)->sum('amount');
+                $available=max(0,round((float)$allocation->amount-$already,2));
+                if($available<=0) continue;
+                $take=min($remaining,$available);
+                DB::table('tagore_payment_refund_allocations')->insert([
+                    'refund_request_id'=>$refundRequestId,'payment_allocation_id'=>$allocation->id,
+                    'fee_obligation_id'=>$allocation->fee_obligation_id,
+                    'fee_obligation_item_id'=>$allocation->fee_obligation_item_id,
+                    'fee_installment_id'=>$allocation->fee_installment_id,
+                    'amount'=>round($take,2),'created_at'=>now(),
+                ]);
+                $obligation=DB::table('tagore_fee_obligations')->where('id',$allocation->fee_obligation_id)->lockForUpdate()->first();
+                abort_unless($obligation,409,'A fee obligation linked to this receipt no longer exists.');
+                $paid=max(0,round((float)$obligation->paid_amount-$take,2));
+                $outstanding=min((float)$obligation->net_amount,max(0,round((float)$obligation->net_amount-$paid,2)));
+                DB::table('tagore_fee_obligations')->where('id',$obligation->id)->update([
+                    'paid_amount'=>$paid,'outstanding_amount'=>$outstanding,
+                    'status'=>$outstanding<=0.009?'paid':($paid>0?'partial':'pending'),'updated_at'=>now(),
+                ]);
+                if($allocation->fee_obligation_item_id){
+                    $item=DB::table('tagore_fee_obligation_items')->where('id',$allocation->fee_obligation_item_id)->lockForUpdate()->first();
+                    if($item){
+                        $itemPaid=max(0,round((float)$item->paid_amount-$take,2));
+                        $itemOutstanding=max(0,round((float)$item->net_amount-$itemPaid,2));
+                        DB::table('tagore_fee_obligation_items')->where('id',$item->id)->update([
+                            'paid_amount'=>$itemPaid,'outstanding_amount'=>$itemOutstanding,'updated_at'=>now(),
+                        ]);
+                    }
+                }
+                if($allocation->fee_installment_id) $feeService->refreshInstallmentBalance((int)$allocation->fee_installment_id);
+                $remaining=round($remaining-$take,2);
+            }
+            abort_if($remaining>0.009,409,'The remaining unrefunded allocations are insufficient for this refund.');
+
+            DB::table('tagore_financial_transactions')->insert([
+                'institution_id'=>$payment->institution_id,'student_id'=>$payment->student_id,
+                'parent_user_id'=>$payment->parent_user_id,'transaction_type'=>'REFUND',
+                'reference_type'=>'tagore_payment_refund_request','reference_id'=>$refundRequestId,
+                'debit'=>round((float)$refund->amount,2),'credit'=>0,
+                'description'=>'Approved offline fee refund: '.$data['refund_reference'],
+                'transaction_date'=>now(),'created_by'=>$request->user()->id,'created_at'=>now(),'updated_at'=>now(),
+            ]);
+            $totalRefunded=round($approvedBefore+(float)$refund->amount,2);
+            $fullyRefunded=$totalRefunded>=(float)$payment->amount-0.009;
+            DB::table('tagore_payments')->where('id',$payment->id)->update([
+                'status'=>$fullyRefunded?'refunded':'partially_refunded',
+                'notes'=>trim((string)($payment->notes??'').' Refund '.$data['refund_reference'].' approved: '.$data['decision_notes']),
+                'updated_at'=>now(),
+            ]);
+            if($payment->cashier_shift_id){
+                $originShift=DB::table('tagore_cashier_shifts')->where('id',$payment->cashier_shift_id)->lockForUpdate()->first();
+                if($originShift && $originShift->status==='closed'){
+                    $note=trim((string)($originShift->variance_note??'').' Post-close refund '.$data['refund_reference'].' for receipt '.$payment->receipt_no.' (₹'.number_format((float)$refund->amount,2).').');
+                    DB::table('tagore_cashier_shifts')->where('id',$originShift->id)->update([
+                        'review_status'=>'pending_review','variance_note'=>mb_substr($note,0,1000),'updated_at'=>now(),
+                    ]);
+                    $this->auditShift($request,(int)$originShift->institution_id,'CASHIER_REFUND_AFTER_SHIFT_CLOSE',(int)$originShift->id,[
+                        'payment_id'=>(int)$payment->id,'refund_request_id'=>$refundRequestId,'amount'=>(float)$refund->amount,
+                        'refund_reference'=>$data['refund_reference'],
+                    ]);
+                }
+            }
+            if($fullyRefunded && $payment->payment_order_id){
+                DB::table('tagore_payment_orders')->where('id',$payment->payment_order_id)->update(['status'=>'refunded','updated_at'=>now()]);
+            }
+            if($fullyRefunded && $payment->family_payment_group_id){
+                $remainingGroup=DB::table('tagore_payments')->where('family_payment_group_id',$payment->family_payment_group_id)
+                    ->where('id','<>',$payment->id)->where('status','<>','refunded')->exists();
+                if(!$remainingGroup) DB::table('tagore_family_payment_groups')->where('id',$payment->family_payment_group_id)
+                    ->update(['status'=>'refunded','updated_at'=>now()]);
+            }
+            DB::table('tagore_payment_refund_requests')->where('id',$refundRequestId)->update([
+                'status'=>'approved','decided_by'=>$request->user()->id,'decision_notes'=>$data['decision_notes']??null,
+                'refund_reference'=>$data['refund_reference'],'refund_date'=>Carbon::parse($data['refund_date'])->toDateString(),
+                'decided_at'=>now(),'updated_at'=>now(),
+            ]);
+            DB::table('tagore_audit_events')->insert([
+                'user_id'=>$request->user()->id,'institution_id'=>$refund->institution_id,
+                'action'=>'PAYMENT_REFUND_APPROVED','entity_type'=>'tagore_payment_refund_requests','entity_id'=>$refundRequestId,
+                'old_values_json'=>json_encode(['status'=>'pending']),
+                'new_values_json'=>json_encode(['status'=>'approved','amount'=>$refund->amount,'refund_reference'=>$data['refund_reference'],'payment_status'=>$fullyRefunded?'refunded':'partially_refunded']),
+                'ip_address'=>$request->ip(),'user_agent'=>substr((string)$request->userAgent(),0,1000),
+                'created_at'=>now(),'updated_at'=>now(),
+            ]);
+            return 'approved';
+        },3);
+        return back()->with('success',$decision==='approved'
+            ? 'Refund approved and posted. Fee balances and installment ledgers were reversed with an audit trail.'
+            : 'Refund request rejected and the decision was audited.');
+    }
+
     public function sendReminder(Request $request, int $studentId)
     {
         [$roles, $institutionIds] = $this->scope($request);
@@ -385,15 +573,24 @@ class CashierController extends Controller
             $denominations = array_map('intval', $data['denominations']);
             $actualCash = 0.0;
             foreach ($denominations as $value => $count) $actualCash += ((int) $value) * $count;
-            $cashCollected = (float) DB::table('tagore_payments')->where('cashier_shift_id', $shiftId)
-                ->where('status', 'success')->where('payment_mode', 'cash')->sum('amount');
+            $cashGross = (float) DB::table('tagore_payments')->where('cashier_shift_id', $shiftId)
+                ->whereIn('status', ['success','partially_refunded'])->where('payment_mode', 'cash')->sum('amount');
+            $cashRefunded = (float) DB::table('tagore_payment_refund_requests as rr')
+                ->join('tagore_payments as p','p.id','=','rr.payment_id')
+                ->where('p.cashier_shift_id',$shiftId)->where('p.payment_mode','cash')->where('rr.status','approved')->sum('rr.amount');
+            $cashCollected = max(0,round($cashGross-$cashRefunded,2));
             $expectedCash = round((float) $shift->opening_float + $cashCollected, 2);
             $actualCash = round($actualCash, 2);
             $variance = round($actualCash - $expectedCash, 2);
-            $paymentModeTotals = DB::table('tagore_payments')->where('cashier_shift_id', $shiftId)
-                ->where('status', 'success')->whereIn('payment_mode', ['upi', 'card', 'cheque', 'bank_transfer', 'other'])
+            $modeGross = DB::table('tagore_payments')->where('cashier_shift_id', $shiftId)
+                ->whereIn('status', ['success','partially_refunded'])->whereIn('payment_mode', ['upi', 'card', 'cheque', 'bank_transfer', 'other'])
                 ->select('payment_mode')->selectRaw('COALESCE(SUM(amount),0) as amount')
-                ->groupBy('payment_mode')->pluck('amount', 'payment_mode')->map(fn ($amount) => round((float) $amount, 2))->all();
+                ->groupBy('payment_mode')->pluck('amount', 'payment_mode');
+            $modeRefunds = DB::table('tagore_payment_refund_requests as rr')
+                ->join('tagore_payments as p','p.id','=','rr.payment_id')->where('p.cashier_shift_id',$shiftId)
+                ->where('rr.status','approved')->whereIn('p.payment_mode',['upi','card','cheque','bank_transfer','other'])
+                ->groupBy('p.payment_mode')->selectRaw('p.payment_mode,COALESCE(SUM(rr.amount),0) as amount')->pluck('amount','payment_mode');
+            $paymentModeTotals = $modeGross->map(fn($amount,$mode)=>round(max(0,(float)$amount-(float)($modeRefunds[$mode]??0)),2))->all();
             $paymentModeActuals = [];
             $paymentModeVariances = [];
             foreach (['upi', 'card', 'cheque', 'bank_transfer', 'other'] as $mode) {
@@ -470,7 +667,7 @@ class CashierController extends Controller
         $query = DB::table('tagore_payments as p')
             ->join('users as u', 'u.id', '=', 'p.student_id')
             ->join('tagore_institutions as i', 'i.id', '=', 'p.institution_id')
-            ->whereIn('p.institution_id', $institutionIds)->where('p.status', 'success')
+            ->whereIn('p.institution_id', $institutionIds)->whereIn('p.status', ['success','partially_refunded'])
             ->whereBetween('p.paid_at', [
                 Carbon::parse($filters['from'])->startOfDay(),
                 Carbon::parse($filters['to'])->endOfDay(),
@@ -488,7 +685,7 @@ class CashierController extends Controller
             });
         }
         return $query->select([
-            'p.id', 'p.receipt_no', 'p.amount', 'p.payment_mode', 'p.reference_number',
+            'p.id', 'p.receipt_no', 'p.amount', 'p.payment_mode', 'p.reference_number', 'p.gateway',
             'p.paid_at', 'p.status', 'u.name as student', 'u.registration_number',
             'i.display_name as institution',
         ]);
