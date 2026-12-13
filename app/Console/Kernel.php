@@ -45,6 +45,7 @@ class Kernel extends ConsoleKernel
             \App\Console\Commands\EscalateTagoreOperationalAudits::class,
             \App\Console\Commands\BootstrapTagoreOwner::class,
             \App\Console\Commands\PruneTagoreLoginEvents::class,
+            \App\Console\Commands\Tagore\PublishScheduledWebsitePages::class,
 
             \App\Console\Commands\DataSeeder\SeedAttendance::class,
 
@@ -108,6 +109,7 @@ class Kernel extends ConsoleKernel
         $schedule->command('tagore:run-automations')->everyMinute()->withoutOverlapping();
         $schedule->command('tagore:audits:generate')->dailyAt('00:05')->withoutOverlapping();
         $schedule->command('tagore:audits:escalate')->hourly()->withoutOverlapping();
+        $schedule->command('tagore:website:publish-scheduled')->everyMinute()->withoutOverlapping();
 
         if (config('kobo.api_token') && config('kobo.asset_uid')) {
             $schedule->command('kobo:sync')

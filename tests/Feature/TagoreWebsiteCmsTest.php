@@ -9,6 +9,18 @@ use Tests\TestCase;
 
 class TagoreWebsiteCmsTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        DB::beginTransaction();
+    }
+
+    protected function tearDown(): void
+    {
+        if (DB::transactionLevel() > 0) DB::rollBack();
+        parent::tearDown();
+    }
+
     public function test_published_pages_render_but_draft_pages_require_a_signed_preview(): void
     {
         $owner = User::query()->where('email', 'owner@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
@@ -169,5 +181,38 @@ class TagoreWebsiteCmsTest extends TestCase
         ])->assertStatus(422);
 
         $this->assertDatabaseMissing('tagore_cms_pages', ['institution_id' => $institution->id, 'slug' => 'unsafe-block']);
+    }
+    public function test_scheduled_page_publication_runs_idempotently_and_archives_a_revision(): void
+    {
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
+        $institution = DB::table('tagore_institutions')->where('status', 'active')->whereNull('deleted_at')->firstOrFail();
+        $this->actingAs($owner)->post(route('tagore.website.site.store'), ['institution_id' => $institution->id])->assertRedirect();
+        $site = DB::table('tagore_website_sites')->where('institution_id', $institution->id)->firstOrFail();
+        $scheduledAt = now()->addMinutes(10)->format('Y-m-d\\TH:i');
+
+        $this->actingAs($owner)->post(route('tagore.website.pages.store'), [
+            'site_id' => $site->id, 'title' => 'Scheduled acceptance page', 'slug' => 'scheduled-acceptance',
+            'locale' => 'en', 'body' => 'Scheduled public content', 'scheduled_publish_at' => $scheduledAt,
+        ])->assertRedirect();
+
+        $page = DB::table('tagore_cms_pages')->where('institution_id', $institution->id)
+            ->where('slug', 'scheduled-acceptance')->firstOrFail();
+        $this->assertNotNull($page->scheduled_publish_at);
+        $this->get(route('tagore.website.public', ['siteKey' => $site->site_key, 'slug' => $page->slug]))->assertNotFound();
+
+        $this->travel(11)->minutes();
+        $this->artisan('tagore:website:publish-scheduled')->assertExitCode(0);
+        $this->assertDatabaseHas('tagore_cms_pages', [
+            'id' => $page->id, 'status' => 'published', 'scheduled_publish_at' => null,
+        ]);
+        $this->assertDatabaseHas('tagore_cms_page_revisions', [
+            'page_id' => $page->id, 'event' => 'scheduled_publish',
+        ]);
+        $this->get(route('tagore.website.public', ['siteKey' => $site->site_key, 'slug' => $page->slug]))
+            ->assertOk()->assertSee('Scheduled public content');
+
+        $this->artisan('tagore:website:publish-scheduled')->assertExitCode(0);
+        $this->assertSame(1, DB::table('tagore_cms_page_revisions')->where('page_id', $page->id)->where('event', 'scheduled_publish')->count());
+        $this->travelBack();
     }
 }

@@ -92,7 +92,7 @@ async function inspectPage(page, role, index) {
 }
 
 async function main() {
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined });
   const results = [];
   try {
     for (const role of ROLES) {

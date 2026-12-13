@@ -406,6 +406,16 @@
         @endforelse
       </div>
     </div>
+    <div class="tg-card" style="padding:18px;margin-top:14px" aria-label="Predictive operations signals">
+      <div class="tg-section-head"><div><h3>Forward-looking operations signals</h3><p>Transparent rule-based estimates from the last 30 days and currently overdue records</p></div><span class="tg-status">Source-backed</span></div>
+      <div class="tg-grid">
+        <div class="tg-kpi"><div class="tg-kpi-label">Month-end collection run-rate</div><div class="tg-kpi-value">₹{{ number_format($ownerConsole['risk_signals']['collection_projection'], 0) }}</div><div class="tg-kpi-meta">MTD net ₹{{ number_format($ownerConsole['risk_signals']['month_to_date_collection'], 0) }} + trailing 30-day daily average ₹{{ number_format($ownerConsole['risk_signals']['daily_collection_run_rate'], 0) }} × {{ $ownerConsole['risk_signals']['days_remaining'] }} remaining days · <a href="{{ url('/tagore/accounts/fees') }}">Open ledger</a></div></div>
+        <div class="tg-kpi"><div class="tg-kpi-label">Fees overdue 30+ days</div><div class="tg-kpi-value">{{ number_format($ownerConsole['risk_signals']['fee_arrears_obligations']) }}</div><div class="tg-kpi-meta">₹{{ number_format($ownerConsole['risk_signals']['fee_arrears_amount'], 0) }} outstanding · <a href="{{ url('/tagore/accounts/fees/manage') }}">Review fees</a></div></div>
+        <div class="tg-kpi"><div class="tg-kpi-label">Overdue admission follow-ups</div><div class="tg-kpi-value">{{ number_format($ownerConsole['risk_signals']['overdue_admission_followups']) }}</div><div class="tg-kpi-meta">Scheduled activities not marked complete · <a href="{{ url('/tagore/admissions') }}">Review leads</a></div></div>
+        <div class="tg-kpi"><div class="tg-kpi-label">Mess stock at / below reorder</div><div class="tg-kpi-value">{{ number_format($ownerConsole['risk_signals']['mess_low_stock_items']) }}</div><div class="tg-kpi-meta">Estimated replenishment gap ₹{{ number_format($ownerConsole['risk_signals']['mess_reorder_gap_value'], 0) }} · <a href="{{ url('/tagore/parity-workflows') }}">Review procurement</a></div></div>
+      </div>
+      <p class="tg-list-meta">The collection figure is a run-rate estimate, not a guaranteed forecast: month-to-date net receipts plus the average daily net receipts over the trailing 30 calendar days multiplied by remaining calendar days. Refunds are deducted. Other signals are threshold counts, not AI-generated conclusions.</p>
+    </div>
     <div class="tg-two">
       <div class="tg-card" style="padding:18px">
       <div class="tg-section-head"><div><h3>Recent operational activity</h3><p>Append-only audit events from scheduled assurance workflows</p></div></div>

@@ -104,7 +104,7 @@ class FeeController extends Controller
             ->leftJoin('tagore_payment_reconciliations as r', 'r.payment_id', '=', 'p.id')
             ->whereIn('p.institution_id', $ids);
                 if ($roles->intersect(['OWNER', 'ACCOUNTS'])->isNotEmpty()) {
-            $recentQuery->whereIn('p.status', ['success', 'review_required', 'refunded']);
+            $recentQuery->whereIn('p.status', ['success', 'partially_refunded', 'review_required', 'refunded']);
         } else {
             $recentQuery->where('p.status', 'success');
         }

@@ -291,11 +291,18 @@ class FeeService
         });
     }
 
+    public function refreshInstallmentBalance(int $installmentId): void
+    {
+        $this->refreshInstallment($installmentId);
+    }
+
     private function refreshInstallment(int $installmentId): void
     {
         $installment = DB::table('tagore_fee_installments')->where('id', $installmentId)->first();
         if (!$installment) return;
-        $paid = round((float) DB::table('tagore_payment_allocations')->where('fee_installment_id', $installmentId)->sum('amount'), 2);
+        $grossPaid = (float) DB::table('tagore_payment_allocations')->where('fee_installment_id', $installmentId)->sum('amount');
+        $refunded = (float) DB::table('tagore_payment_refund_allocations')->where('fee_installment_id', $installmentId)->sum('amount');
+        $paid = max(0, round($grossPaid - $refunded, 2));
         $outstanding = max(0, round((float) $installment->amount - $paid, 2));
         DB::table('tagore_fee_installments')->where('id', $installmentId)->update(['paid_amount' => $paid, 'outstanding_amount' => $outstanding, 'status' => $outstanding <= 0.009 ? 'paid' : ($paid > 0 ? 'partial' : 'pending'), 'updated_at' => now()]);
     }

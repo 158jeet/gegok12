@@ -21,6 +21,23 @@
 @endif
 @endforeach
 <h3>Recent GRNs</h3><div class="tg-table-wrap"><table><thead><tr><th>GRN</th><th>PO</th><th>Reference</th><th>Received at</th><th>Total</th></tr></thead><tbody>@forelse($goodsReceipts as $grn)<tr><td>{{ $grn->grn_no }}</td><td>#{{ $grn->purchase_order_id }}</td><td>{{ $grn->client_reference }}</td><td>{{ $grn->received_at }}</td><td>₹{{ number_format($grn->total_amount,2) }}</td></tr>@empty<tr><td colspan="5">No goods receipts recorded.</td></tr>@endforelse</tbody></table></div></section>
+<section class="tg-card"><h2>Supplier settlements</h2><p>Settle received inventory or hostel-mess supplier invoices. Payments are capped at the vendor's received unpaid balance and post a balanced debit to supplier payable / credit to the selected cash or bank account. Each payment is idempotent by institution reference.</p>
+<form class="tg-form" method="POST" action="{{ route('tagore.inventory.supplier-payment') }}">@csrf
+<div class="tg-grid">
+<label class="tg-field"><span>Institution</span><select name="institution_id" required>@foreach($institutions as $i)<option value="{{ $i->id }}">{{ $i->display_name }}</option>@endforeach</select></label>
+<label class="tg-field"><span>Supplier</span><select name="vendor_id" required>@foreach($vendors as $v)<option value="{{ $v->id }}">{{ optional($institutions->firstWhere('id',$v->institution_id))->display_name }} — {{ $v->name }}</option>@endforeach</select></label>
+<label class="tg-field"><span>Invoice source</span><select name="source_module" required><option value="inventory">Inventory procurement</option><option value="hostel_mess">Hostel mess procurement</option></select></label>
+<label class="tg-field"><span>Amount (₹)</span><input name="amount" type="number" min="0.01" step="0.01" required></label>
+<label class="tg-field"><span>Payment date</span><input name="payment_date" type="date" value="{{ today()->toDateString() }}" max="{{ today()->toDateString() }}" required></label>
+<label class="tg-field"><span>Payment mode</span><select name="payment_mode" required><option value="bank_transfer">Bank transfer</option><option value="upi">UPI</option><option value="cheque">Cheque</option><option value="cash">Cash</option><option value="card">Card</option><option value="other">Other</option></select></label>
+<label class="tg-field"><span>Cash / bank ledger account</span><select name="payment_account_id" required><option value="">Select debit-normal asset account</option>@foreach($financeAccounts->where('account_type','asset')->where('normal_balance','debit')->where('cash_flow_activity','operating') as $account)<option value="{{ $account->id }}">{{ optional($institutions->firstWhere('id',$account->institution_id))->display_name }} — {{ $account->code }} {{ $account->name }}</option>@endforeach</select></label>
+<label class="tg-field"><span>Bank / UTR / cheque reference</span><input name="reference" maxlength="160" required></label>
+<label class="tg-field"><span>Unique payment reference</span><input name="client_reference" maxlength="100" required placeholder="e.g. BANK-UTR-20261213-001"></label>
+</div><button class="tg-btn primary">Post supplier payment</button></form>
+<h3>Recent supplier payments</h3><div class="tg-table-wrap"><table><thead><tr><th>Date</th><th>Institution</th><th>Supplier</th><th>Source</th><th>Mode / reference</th><th>Amount</th><th>Journal</th></tr></thead><tbody>
+@forelse($supplierPayments as $payment)<tr><td>{{ $payment->payment_date }}</td><td>{{ optional($institutions->firstWhere('id',$payment->institution_id))->display_name }}</td><td>{{ $payment->vendor_name }}</td><td>{{ $payment->source_module === 'hostel_mess' ? 'Hostel mess' : 'Inventory' }}</td><td>{{ strtoupper(str_replace('_',' ',$payment->payment_mode)) }} · {{ $payment->reference }}</td><td>₹{{ number_format($payment->amount,2) }}</td><td>{{ $payment->finance_journal_id ? '#'.$payment->finance_journal_id : '—' }}</td></tr>
+@empty<tr><td colspan="7">No supplier settlements recorded.</td></tr>@endforelse
+</tbody></table></div></section>
 @if($canManageFinanceMapping)
 <section class="tg-card"><h2>Inventory finance mapping</h2><p>Map stock value to an institution-owned asset account and physical-count variances to an institution-owned expense account. A non-zero stocktake variance cannot be posted without a valid mapping.</p>
 @foreach($institutions as $institution)
@@ -32,6 +49,7 @@
 <div class="tg-grid">
 <label class="tg-field"><span>Inventory asset account</span><select name="inventory_asset_account_id" required><option value="">Select debit-normal asset</option>@foreach($institutionAccounts->where('account_type','asset')->where('normal_balance','debit') as $account)<option value="{{ $account->id }}" @selected((int)($mapping->inventory_asset_account_id ?? 0)===(int)$account->id)>{{ $account->code }} — {{ $account->name }}</option>@endforeach</select></label>
 <label class="tg-field"><span>Inventory adjustment expense</span><select name="inventory_adjustment_account_id" required><option value="">Select debit-normal expense</option>@foreach($institutionAccounts->where('account_type','expense')->where('normal_balance','debit') as $account)<option value="{{ $account->id }}" @selected((int)($mapping->inventory_adjustment_account_id ?? 0)===(int)$account->id)>{{ $account->code }} — {{ $account->name }}</option>@endforeach</select></label>
+<label class="tg-field"><span>Supplier payable liability (required for GRN posting)</span><select name="inventory_payable_account_id"><option value="">Select credit-normal liability</option>@foreach($institutionAccounts->where('account_type','liability')->where('normal_balance','credit') as $account)<option value="{{ $account->id }}" @selected((int)($mapping->inventory_payable_account_id ?? 0)===(int)$account->id)>{{ $account->code }} — {{ $account->name }}</option>@endforeach</select></label>
 </div><button class="tg-btn primary">Save audited mapping</button>
 @if($mapping)<small class="tg-muted">Last updated {{ $mapping->updated_at }} by user #{{ $mapping->updated_by }}</small>@endif
 </form>

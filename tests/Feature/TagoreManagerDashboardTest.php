@@ -58,8 +58,11 @@ class TagoreManagerDashboardTest extends TestCase
     public function test_dashboard_renders_real_fee_admission_and_academic_trends_with_role_gating(): void
     {
         $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
-        $student = User::query()->where('email', 'student@tagore-demo.local')->firstOrFail();
-        $institution = DB::table('tagore_institutions')->where('school_id', $student->school_id)
+        $studentId=(int)DB::table('student_academics as sa')->join('users as u','u.id','=','sa.user_id')
+            ->where('u.school_id',$owner->school_id)->where('u.usergroup_id',6)
+            ->whereNull('u.deleted_at')->whereNull('sa.deleted_at')->value('u.id');
+        $student=User::query()->findOrFail($studentId);
+        $institution = DB::table('tagore_institutions')->where('school_id', $owner->school_id)
             ->where('status', 'active')->whereNull('deleted_at')->firstOrFail();
 
         DB::table('tagore_payments')->insert([
@@ -120,6 +123,97 @@ class TagoreManagerDashboardTest extends TestCase
         $this->actingAs($teacher)->get(route('tagore.dashboard', ['period' => 7]))
             ->assertOk()->assertDontSee('Fee collection trend')->assertDontSee('Admissions trend')
             ->assertSee('Academic publication trend');
+    }
+
+    public function test_owner_command_centre_exposes_source_backed_run_rate_and_operational_risk_signals(): void
+    {
+        $owner=User::query()->where('email','owner@tagore-demo.local')->firstOrFail();
+        $student=User::query()->where('school_id',$owner->school_id)->where('usergroup_id',6)
+            ->whereNull('deleted_at')->firstOrFail();
+        $institution=DB::table('tagore_institutions')->where('school_id',$owner->school_id)
+            ->where('status','active')->whereNull('deleted_at')->firstOrFail();
+        $ownerRoleId=(int)DB::table('tagore_roles')->where('code','OWNER')->value('id');
+        $ownerAssignment=DB::table('tagore_user_roles')->where('user_id',$owner->id)->where('role_id',$ownerRoleId)->first();
+        if($ownerAssignment) {
+            DB::table('tagore_user_roles')->where('id',$ownerAssignment->id)->update(['institution_id'=>null,'status'=>'active','updated_at'=>now()]);
+        } else {
+            DB::table('tagore_user_roles')->insert([
+                'user_id'=>$owner->id,'role_id'=>$ownerRoleId,'institution_id'=>null,
+                'status'=>'active','created_at'=>now(),'updated_at'=>now(),
+            ]);
+        }
+        $this->assertTrue(DB::table('tagore_user_roles')->where('user_id',$owner->id)->where('role_id',$ownerRoleId)
+            ->whereNull('institution_id')->where('status','active')->exists());
+
+        DB::table('tagore_payments')->insert([
+            'student_id'=>$student->id,'parent_user_id'=>null,'institution_id'=>$institution->id,
+            'amount'=>300,'currency'=>'INR','status'=>'success','paid_at'=>now(),
+            'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        $paymentId=(int)DB::table('tagore_payments')->where('student_id',$student->id)
+            ->where('institution_id',$institution->id)->orderByDesc('id')->value('id');
+        DB::table('tagore_payment_refund_requests')->insert([
+            'payment_id'=>$paymentId,'institution_id'=>$institution->id,'amount'=>50,
+            'reason'=>'Dashboard net collection forecast fixture','status'=>'approved',
+            'requested_by'=>$owner->id,'decided_by'=>$owner->id,
+            'refund_reference'=>'QA-DASH-REFUND-'.bin2hex(random_bytes(3)),
+            'refund_date'=>today()->toDateString(),'decided_at'=>now(),
+            'created_at'=>now(),'updated_at'=>now(),
+        ]);
+
+        DB::table('tagore_fee_obligations')->insert([
+            'student_id'=>$student->id,'institution_id'=>$institution->id,'due_date'=>today()->subDays(40)->toDateString(),
+            'gross_amount'=>500,'discount_amount'=>0,'concession_amount'=>0,'net_amount'=>500,
+            'paid_amount'=>0,'outstanding_amount'=>500,'status'=>'overdue',
+            'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        $leadId=DB::table('tagore_admission_leads')->insertGetId([
+            'institution_id'=>$institution->id,'lead_no'=>'DASH-RISK-'.bin2hex(random_bytes(3)),
+            'student_name'=>'Dashboard Risk Applicant','parent_name'=>'Risk Parent','mobile'=>'9000000088',
+            'status'=>'follow_up','assigned_to'=>$owner->id,'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        DB::table('tagore_admission_activities')->insert([
+            'lead_id'=>$leadId,'user_id'=>$owner->id,'type'=>'call','notes'=>'Overdue follow-up fixture',
+            'scheduled_at'=>now()->subDay(),'completed_at'=>null,'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        DB::table('tagore_hostel_mess_stock_items')->insert([
+            'institution_id'=>$institution->id,'name'=>'Dashboard risk rice '.bin2hex(random_bytes(3)),
+            'unit'=>'kg','quantity'=>2,'reorder_level'=>5,'unit_cost'=>20,'status'=>'active',
+            'created_at'=>now(),'updated_at'=>now(),
+        ]);
+
+        $activeInstitutionIds=DB::table('tagore_institutions')->where('status','active')->whereNull('deleted_at')->pluck('id');
+        $refundTotals=DB::table('tagore_payment_refund_requests')->where('status','approved')
+            ->groupBy('payment_id')->selectRaw('payment_id, SUM(amount) as refunded_amount');
+        $netPayments=DB::table('tagore_payments as p')
+            ->leftJoinSub($refundTotals,'refund_totals',fn($join)=>$join->on('refund_totals.payment_id','=','p.id'))
+            ->whereIn('p.institution_id',$activeInstitutionIds)->whereIn('p.status',['success','partially_refunded'])
+            ->whereNotNull('p.paid_at');
+        $trailing=round((float)(clone $netPayments)->whereBetween('p.paid_at',[now()->subDays(29)->startOfDay(),now()->endOfDay()])
+            ->sum(DB::raw('p.amount - COALESCE(refund_totals.refunded_amount,0)')),2);
+        $monthToDate=round((float)(clone $netPayments)->whereBetween('p.paid_at',[now()->startOfMonth(),now()->endOfDay()])
+            ->sum(DB::raw('p.amount - COALESCE(refund_totals.refunded_amount,0)')),2);
+        $daysRemaining=max(0,(int)now()->daysInMonth-(int)now()->day);
+        $expectedProjection=round($monthToDate+(round($trailing/30,2)*$daysRemaining),2);
+        $expectedArrears=round((float)DB::table('tagore_fee_obligations')->whereIn('institution_id',$activeInstitutionIds)
+            ->where('outstanding_amount','>',0)->whereNotNull('due_date')
+            ->whereDate('due_date','<=',today()->subDays(30)->toDateString())->sum('outstanding_amount'),2);
+        $expectedOverdueFollowups=DB::table('tagore_admission_activities as a')
+            ->join('tagore_admission_leads as l','l.id','=','a.lead_id')->whereIn('l.institution_id',$activeInstitutionIds)
+            ->whereNotNull('a.scheduled_at')->where('a.scheduled_at','<',now())->whereNull('a.completed_at')->count();
+        $expectedLowStock=DB::table('tagore_hostel_mess_stock_items')->whereIn('institution_id',$activeInstitutionIds)
+            ->where('status','active')->where('reorder_level','>',0)->whereColumn('quantity','<=','reorder_level')->count();
+        $this->actingAs($owner)->get(route('tagore.dashboard'))
+            ->assertOk()->assertSee('Forward-looking operations signals')
+            ->assertSee('Month-end collection run-rate')
+            ->assertSee(number_format($expectedProjection,0))
+            ->assertSee('Fees overdue 30+ days')
+            ->assertSee('₹'.number_format($expectedArrears,0))
+            ->assertSee('Overdue admission follow-ups')
+            ->assertSee(number_format($expectedOverdueFollowups))
+            ->assertSee('Mess stock at / below reorder')
+            ->assertSee(number_format($expectedLowStock))
+            ->assertSee('Refunds are deducted');
     }
 
     public function test_manager_can_open_department_performance_profile(): void

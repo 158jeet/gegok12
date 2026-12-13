@@ -870,6 +870,10 @@ class ParityWorkflowController extends Controller
             DB::table('tagore_hostel_mess_goods_receipts')->where('id',$receiptId)->update([
                 'total_amount'=>round($receiptTotal,2),'updated_at'=>now(),
             ]);
+            $journalId=$this->postMessGoodsReceiptFinanceJournal((int)$po->institution_id,(int)$receiptId,round($receiptTotal,2),(int)$request->user()->id);
+            DB::table('tagore_hostel_mess_goods_receipts')->where('id',$receiptId)->update([
+                'finance_journal_id'=>$journalId,'updated_at'=>now(),
+            ]);
             return $receiptId;
         },3);
         return back()->with('success','Mess goods receipt #'.$grnId.' recorded. Stock and weighted-average valuation updated.');
@@ -884,14 +888,21 @@ class ParityWorkflowController extends Controller
             $item=DB::table('tagore_hostel_mess_stock_items')->where('id',$d['stock_item_id'])->where('institution_id',$d['institution_id'])->lockForUpdate()->first();
             abort_unless($item && $item->status==='active',404);
             $qty=(float)$d['quantity']; $type=$d['movement_type'];
-            $next=(float)$item->quantity + ($type==='received' ? $qty : ($type==='adjustment' ? $qty : -$qty));
+            $oldQuantity=(float)$item->quantity; $oldCost=(float)$item->unit_cost;
+            $movementUnitCost=$type==='received'?(float)($d['unit_cost']??$oldCost):$oldCost;
+            $next=$oldQuantity + ($type==='received' ? $qty : ($type==='adjustment' ? $qty : -$qty));
             abort_if($next<0,422,'Mess stock cannot become negative.');
-            DB::table('tagore_hostel_mess_stock_items')->where('id',$item->id)->update(['quantity'=>$next,'unit_cost'=>$d['unit_cost']??$item->unit_cost,'updated_at'=>now()]);
-            DB::table('tagore_hostel_mess_stock_movements')->insert([
+            $nextCost=$type==='received' && $next>0 ? round((($oldQuantity*$oldCost)+($qty*$movementUnitCost))/$next,2) : $oldCost;
+            DB::table('tagore_hostel_mess_stock_items')->where('id',$item->id)->update(['quantity'=>$next,'unit_cost'=>$nextCost,'updated_at'=>now()]);
+            $movementId=DB::table('tagore_hostel_mess_stock_movements')->insertGetId([
                 'institution_id'=>$d['institution_id'],'stock_item_id'=>$item->id,'movement_type'=>$type,'quantity'=>$qty,
-                'unit_cost'=>$d['unit_cost']??$item->unit_cost,'reference'=>$d['reference']??null,'notes'=>$d['notes']??null,
+                'value_direction'=>$next>$oldQuantity?'increase':'decrease',
+                'unit_cost'=>$movementUnitCost,'reference'=>$d['reference']??null,'notes'=>$d['notes']??null,
                 'performed_by'=>$request->user()->id,'created_at'=>now(),'updated_at'=>now(),
             ]);
+            $movement=DB::table('tagore_hostel_mess_stock_movements')->where('id',$movementId)->first();
+            $journalId=$this->postMessStockMovementFinanceJournal($movement,(int)$request->user()->id);
+            if($journalId) DB::table('tagore_hostel_mess_stock_movements')->where('id',$movementId)->update(['finance_journal_id'=>$journalId,'updated_at'=>now()]);
         });
         return back()->with('success','Mess stock movement recorded with an append-only movement entry.');
     }
@@ -995,6 +1006,98 @@ class ParityWorkflowController extends Controller
             'status'=>'queued','created_at'=>now(),'updated_at'=>now(),
         ]);
         return back()->with('success','Book reservation queued.');
+    }
+
+    private function postMessStockMovementFinanceJournal(object $movement, int $userId): ?int
+    {
+        $amount=round((float)$movement->quantity*(float)$movement->unit_cost,2);
+        if($amount<=0) return null;
+        $sourceKey='hostel-mess-movement:'.$movement->id;
+        $existing=DB::table('tagore_finance_journals')->where('source_key',$sourceKey)->value('id');
+        if($existing) return (int)$existing;
+        $mapping=DB::table('tagore_inventory_finance_mappings')->where('institution_id',$movement->institution_id)->first();
+        abort_unless($mapping,422,'Configure hostel mess inventory finance accounts before posting a valued stock movement.');
+        $accountIds=[(int)$mapping->inventory_asset_account_id];
+        if($movement->movement_type==='received') {
+            abort_unless($mapping->inventory_payable_account_id,422,'Configure the supplier payable account before recording received mess stock.');
+            $accountIds[]=(int)$mapping->inventory_payable_account_id;
+        } else {
+            $accountIds[]=(int)$mapping->inventory_adjustment_account_id;
+        }
+        $accounts=DB::table('tagore_finance_accounts')->where('institution_id',$movement->institution_id)
+            ->where('status','active')->whereIn('id',$accountIds)->get()->keyBy('id');
+        $asset=$accounts->get((int)$mapping->inventory_asset_account_id);
+        $counter=$movement->movement_type==='received'
+            ? $accounts->get((int)$mapping->inventory_payable_account_id)
+            : $accounts->get((int)$mapping->inventory_adjustment_account_id);
+        abort_unless($asset && $asset->account_type==='asset' && $asset->normal_balance==='debit',422,'Mess inventory asset mapping is invalid.');
+        if($movement->movement_type==='received') {
+            abort_unless($counter && $counter->account_type==='liability' && $counter->normal_balance==='credit',422,'Mess supplier payable mapping is invalid.');
+        } else {
+            abort_unless($counter && $counter->account_type==='expense' && $counter->normal_balance==='debit',422,'Mess consumption / adjustment expense mapping is invalid.');
+        }
+        $entryDate=today()->toDateString();
+        $this->assertOpenPeriod((int)$movement->institution_id,$entryDate);
+        $increase=$movement->value_direction==='increase';
+        $debitAccountId=$increase?(int)$asset->id:(int)$counter->id;
+        $creditAccountId=$increase?(int)$counter->id:(int)$asset->id;
+        $journalId=DB::table('tagore_finance_journals')->insertGetId([
+            'institution_id'=>$movement->institution_id,
+            'voucher_no'=>'MMV-'.$movement->institution_id.'-'.$movement->id,
+            'voucher_type'=>$movement->movement_type==='received'?'purchase':'adjustment',
+            'entry_date'=>$entryDate,
+            'narration'=>'Hostel mess stock movement #'.$movement->id.' ('.$movement->movement_type.')',
+            'status'=>'posted','source_key'=>$sourceKey,'created_by'=>$userId,'posted_by'=>$userId,
+            'posted_at'=>now(),'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        DB::table('tagore_finance_journal_lines')->insert([
+            ['journal_id'=>$journalId,'account_id'=>$debitAccountId,'line_memo'=>'Mess stock '.$movement->movement_type,'debit'=>$amount,'credit'=>0,'created_at'=>now(),'updated_at'=>now()],
+            ['journal_id'=>$journalId,'account_id'=>$creditAccountId,'line_memo'=>'Mess stock '.$movement->movement_type,'debit'=>0,'credit'=>$amount,'created_at'=>now(),'updated_at'=>now()],
+        ]);
+        return (int)$journalId;
+    }
+
+    private function postMessGoodsReceiptFinanceJournal(int $institutionId, int $receiptId, float $amount, int $userId): int
+    {
+        $sourceKey = 'hostel-mess-grn:'.$receiptId;
+        $existing = DB::table('tagore_finance_journals')->where('source_key', $sourceKey)->value('id');
+        if ($existing) return (int) $existing;
+        abort_if($amount <= 0, 422, 'A zero-value mess goods receipt cannot create a payable journal.');
+
+        $mapping = DB::table('tagore_inventory_finance_mappings')->where('institution_id', $institutionId)->first();
+        abort_unless($mapping && $mapping->inventory_payable_account_id, 422,
+            'Configure inventory asset and supplier payable accounts before receiving mess supplies.');
+        $accounts = DB::table('tagore_finance_accounts')->where('institution_id', $institutionId)
+            ->where('status', 'active')->whereIn('id', [
+                $mapping->inventory_asset_account_id, $mapping->inventory_payable_account_id,
+            ])->get()->keyBy('id');
+        $asset = $accounts->get((int) $mapping->inventory_asset_account_id);
+        $payable = $accounts->get((int) $mapping->inventory_payable_account_id);
+        abort_unless($asset && $asset->account_type === 'asset' && $asset->normal_balance === 'debit'
+            && $payable && $payable->account_type === 'liability' && $payable->normal_balance === 'credit',
+            422, 'Mess procurement finance mapping is inactive or invalid.');
+        $entryDate = today()->toDateString();
+        $this->assertOpenPeriod($institutionId, $entryDate);
+
+        $journalId = DB::table('tagore_finance_journals')->insertGetId([
+            'institution_id' => $institutionId,
+            'voucher_no' => 'MGRN-'.$institutionId.'-'.$receiptId,
+            'voucher_type' => 'purchase',
+            'entry_date' => $entryDate,
+            'narration' => 'Hostel mess goods receipt #'.$receiptId,
+            'status' => 'posted',
+            'source_key' => $sourceKey,
+            'created_by' => $userId,
+            'posted_by' => $userId,
+            'posted_at' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+        DB::table('tagore_finance_journal_lines')->insert([
+            ['journal_id' => $journalId, 'account_id' => $asset->id, 'line_memo' => 'Mess inventory received', 'debit' => round($amount, 2), 'credit' => 0, 'created_at' => now(), 'updated_at' => now()],
+            ['journal_id' => $journalId, 'account_id' => $payable->id, 'line_memo' => 'Mess supplier payable', 'debit' => 0, 'credit' => round($amount, 2), 'created_at' => now(), 'updated_at' => now()],
+        ]);
+        return (int) $journalId;
     }
 
     private function assertOpenPeriod(int $institutionId,string $date): void
