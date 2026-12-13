@@ -171,7 +171,8 @@ class TagoreParityCompletionWorkflowTest extends TestCase
         DB::table('tagore_inventory_finance_mappings')->updateOrInsert(
             ['institution_id'=>$institution->id],
             ['inventory_asset_account_id'=>$asset,'inventory_payable_account_id'=>$payable,
-                'inventory_adjustment_account_id'=>$adjustment,'updated_at'=>now(),'created_at'=>now()]
+                'inventory_adjustment_account_id'=>$adjustment,'created_by'=>$owner->id,'updated_by'=>$owner->id,
+                'updated_at'=>now(),'created_at'=>now()]
         );
         $this->actingAs($owner)->post(route('tagore.parity-workflows.mess.items.store'),[
             'institution_id'=>$institution->id,'name'=>'QA Rice '.bin2hex(random_bytes(3)),
