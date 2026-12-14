@@ -17,9 +17,7 @@ body:not(.tg-app) select,body:not(.tg-app) textarea{
   font-family:Inter,"Nunito Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
 }
 #app>main{align-items:stretch;background:var(--erp-canvas)!important;min-height:calc(100vh - 56px)}
-#app>main>.sidebar:has(.admin-sidebar),
-#app>main>.sidebar:has(.accountant-sidebar),
-#app>main>.sidebar:has(.teacher-sidebar){
+#app>main>.sidebar:has(.header-wrapper-b){
   flex:0 0 var(--erp-sidebar-width);width:var(--erp-sidebar-width);
   min-width:var(--erp-sidebar-width);align-self:stretch;position:relative;
   z-index:20;background:var(--erp-surface);border-right:1px solid var(--erp-line);
@@ -28,6 +26,9 @@ body:not(.tg-app) select,body:not(.tg-app) textarea{
 #app>main>.sidebar .admin-sidebar,
 #app>main>.sidebar .accountant-sidebar,
 #app>main>.sidebar .teacher-sidebar,
+#app>main>.sidebar .student-sidebar,
+#app>main>.sidebar .reception-sidebar,
+#app>main>.sidebar .stock-sidebar,
 #app>main>.sidebar .header-wrapper-b{
   width:100%!important;min-height:100%;height:100%;background:var(--erp-surface)!important;
   color:var(--erp-ink)!important;box-shadow:none!important;
@@ -119,16 +120,12 @@ body.tg-app .tg-side-link.active,body.tg-app .tg-side-link:hover{
 body.tg-app .tg-card{border:1px solid var(--erp-line);border-radius:var(--erp-radius);box-shadow:var(--erp-shadow)}
 body.tg-app .tg-btn.primary{background:var(--erp-primary)!important;border-color:var(--erp-primary)!important}
 @media(max-width:900px){
-  #app>main>.sidebar:has(.admin-sidebar),
-  #app>main>.sidebar:has(.accountant-sidebar),
-  #app>main>.sidebar:has(.teacher-sidebar){flex-basis:210px;width:210px;min-width:210px}
+  #app>main>.sidebar:has(.header-wrapper-b){flex-basis:210px;width:210px;min-width:210px}
   #app>main>.tagore-content{padding:18px!important}
 }
 @media(max-width:760px){
   #app>main{display:block!important}
-  #app>main>.sidebar:has(.admin-sidebar),
-  #app>main>.sidebar:has(.accountant-sidebar),
-  #app>main>.sidebar:has(.teacher-sidebar){width:100%;min-width:0;min-height:0;flex:none;border-right:0}
+  #app>main>.sidebar:has(.header-wrapper-b){width:100%;min-width:0;min-height:0;flex:none;border-right:0}
   #app>main>.sidebar .admin-sidebar,
   #app>main>.sidebar .accountant-sidebar,
   #app>main>.sidebar .teacher-sidebar{width:100%!important}
@@ -137,4 +134,37 @@ body.tg-app .tg-btn.primary{background:var(--erp-primary)!important;border-color
   body.tg-app .tg-topbar{height:auto;min-height:68px;align-items:flex-start;padding:12px 0;flex-wrap:wrap}
   body.tg-app .tg-top-actions{width:100%;flex-wrap:wrap}
   body.tg-app .tg-search{min-width:0;flex:1 1 100%}
+}
+
+/* Shared navigation chrome for every legacy role workspace */
+#app>nav.navbar{
+  min-height:68px;position:sticky;top:0;z-index:40;
+  background:rgba(255,255,255,.96)!important;border-bottom:1px solid var(--erp-line);
+  box-shadow:0 2px 12px rgba(23,36,58,.035);backdrop-filter:blur(12px);
+}
+#app>nav.navbar .nav-brand>a{color:var(--erp-ink)!important}
+#app>nav.navbar .nav-brand img{object-fit:contain}
+#app>nav.navbar .profile-click{border-radius:12px}
+#app>nav.navbar .user-dtl{border:1px solid var(--erp-line);border-radius:12px;box-shadow:var(--erp-shadow);overflow:hidden}
+#app>nav.navbar .user-dtl a{display:flex;align-items:center;min-height:36px;color:#40516a!important}
+#app>nav.navbar .user-dtl a:hover{background:var(--erp-primary-soft);color:var(--erp-primary)!important}
+#app>main>.sidebar:has(.header-wrapper-b) .header-wrapper-b{padding:12px 8px}
+#app>main>.sidebar:has(.header-wrapper-b) .header-wrapper-b a{
+  display:flex;align-items:center;gap:9px;min-height:38px;margin:2px 5px;
+  padding:8px 10px;border-radius:9px;color:#526178!important;
+  font-size:12px;font-weight:600;text-decoration:none;transition:background .16s ease,color .16s ease;
+}
+#app>main>.sidebar:has(.header-wrapper-b) .header-wrapper-b a:hover,
+#app>main>.sidebar:has(.header-wrapper-b) .header-wrapper-b a.active,
+#app>main>.sidebar:has(.header-wrapper-b) .header-wrapper-b a[aria-current=page]{
+  background:var(--erp-primary-soft)!important;color:var(--erp-primary)!important;
+}
+#app>main>.sidebar:has(.header-wrapper-b) .header-wrapper-b [style*="background"]{
+  background-color:#fff!important;
+}
+@media(max-width:760px){
+  #app>nav.navbar{position:sticky;min-height:60px;padding:8px 12px}
+  #app>nav.navbar .nav-brand{min-width:0;max-width:calc(100% - 48px)}
+  #app>nav.navbar .nav-brand strong{font-size:16px}
+  #app>nav.navbar .navbar-menu{max-width:100%}
 }
