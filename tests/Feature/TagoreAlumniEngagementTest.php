@@ -68,7 +68,7 @@ class TagoreAlumniEngagementTest extends TestCase
             'status' => 'completed',
         ]);
         $this->actingAs($this->owner)->get(route('tagore.platform.index'))
-            ->assertOk()->assertSee('Alumni directory &amp; verification')->assertSee('QA Organisation');
+            ->assertOk()->assertSee('Alumni directory & verification')->assertSee('QA Organisation');
     }
 
     public function test_alumni_profile_rejects_student_from_another_institution(): void
