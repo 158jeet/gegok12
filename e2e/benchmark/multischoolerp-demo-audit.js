@@ -11,7 +11,7 @@ const ROLES = [
   { key: 'accountant', slug: 'accountant', label: 'Accountant' },
   { key: 'parent', slug: 'parent', label: 'Student / Parent' },
 ];
-const MAX_PAGES = Math.max(1, Number(process.env.DEMO_AUDIT_MAX_PAGES_PER_ROLE || 250)); // Safety cap applies to distinct route templates, not records
+const MAX_PAGES = Math.max(1, Number(process.env.DEMO_AUDIT_MAX_PAGES_PER_ROLE || 1200)); // Safety cap applies to distinct route templates, not records
 const DELAY = Math.max(0, Number(process.env.DEMO_AUDIT_DELAY_MS || 650));
 const OUT = path.resolve(__dirname, '..', 'benchmark-output');
 const SHOTS = path.join(OUT, 'screenshots');
@@ -128,7 +128,19 @@ async function main() {
             const record = await inspectPage(page, role.label, roleResult.pages.length + 1);
             record.httpStatus = res ? res.status() : null;
             record.screenshot = path.relative(OUT, path.join(SHOTS, role.key + '-' + String(roleResult.pages.length + 1).padStart(2,'0') + '-' + safeName(new URL(page.url()).pathname) + '.png'));
-            await page.screenshot({ path: path.join(OUT, record.screenshot), fullPage: true, animations: 'disabled', timeout: 15000 }).catch(e => roleResult.errors.push('Screenshot: ' + String(e).slice(0,250)));
+            await page.screenshot({ path: path.join(OUT, record.screenshot), fullPage: true, animations: 'disabled', timeout: 15000 }).catch(e => roleResult.errors.push('Desktop screenshot: ' + String(e).slice(0,250)));
+            // Capture the same screen at a narrow mobile viewport; this is still read-only.
+            await page.setViewportSize({ width: 390, height: 844 });
+            await page.waitForTimeout(100);
+            record.mobileViewport = await page.evaluate(() => ({
+              width: innerWidth, height: innerHeight,
+              documentWidth: document.documentElement.scrollWidth,
+              documentHeight: document.documentElement.scrollHeight,
+              horizontalOverflow: document.documentElement.scrollWidth > innerWidth + 2,
+            }));
+            record.mobileScreenshot = path.relative(OUT, path.join(SHOTS, role.key + '-' + String(roleResult.pages.length + 1).padStart(4,'0') + '-mobile-' + safeName(new URL(page.url()).pathname) + '.png'));
+            await page.screenshot({ path: path.join(OUT, record.mobileScreenshot), fullPage: true, animations: 'disabled', timeout: 15000 }).catch(e => roleResult.errors.push('Mobile screenshot: ' + String(e).slice(0,250)));
+            await page.setViewportSize({ width: 1440, height: 1000 });
             roleResult.pages.push(record);
             for (const link of record.links) {
               const u = safeInternalUrl(link.href);
@@ -164,7 +176,7 @@ async function main() {
     auditMode: 'read-only GET navigation; no forms submitted; no write actions clicked',
     generatedAt: new Date().toISOString(),
     roles: results.map(r => ({
-      role: r.role, entry: '/demo-login/' + r.slug, pagesInspected: r.pages.length, pagesQueuedButNotVisited: r.pagesQueuedButNotVisited || 0, routeTemplateCapReached: !!r.routeTemplateCapReached,
+      role: r.role, entry: '/demo-login/' + r.slug, pagesInspected: r.pages.length, pagesQueuedButNotVisited: r.pagesQueuedButNotVisited || 0, routeTemplateCapReached: !!r.routeTemplateCapReached, mobileOverflowPages: r.pages.filter(p => p.mobileViewport?.horizontalOverflow).length,
       pageTitles: r.pages.map(p => ({ url: p.url, title: p.title, headings: p.headings })),
       errors: r.errors, consoleErrors: r.consoleErrors.slice(0, 30),
       failedResponses: r.failedResponses.slice(0, 60),
@@ -202,7 +214,7 @@ async function main() {
       if (p.bodyText) lines.push('<details><summary>Visible page text</summary>', '', p.bodyText, '', '</details>', '');
     }
   }
-  lines.push('', '## Limitations', '', '- The crawler deduplicates record IDs into route templates, preserves only bounded pagination (pages 1–3) and tabs, and caps each role at ' + MAX_PAGES + ' distinct route templates as a runaway-crawl safety guard.', '- It does not submit forms, trigger payment/approval/delete/export actions, or inspect private server databases.', '- Screens and routes hidden behind unexpanded client-side menus may require additional interaction-specific tests.', '- Public demo availability and session behaviour can change; evidence records the observed session only.');
+  lines.push('', '## Limitations', '', '- The crawler deduplicates record IDs into route templates, preserves only bounded pagination (pages 1–3) and tabs, captures desktop and 390px mobile screenshots, and caps each role at ' + MAX_PAGES + ' distinct route templates as a runaway-crawl safety guard.', '- It does not submit forms, trigger payment/approval/delete/export actions, or inspect private server databases.', '- Screens and routes hidden behind unexpanded client-side menus may require additional interaction-specific tests.', '- Public demo availability and session behaviour can change; evidence records the observed session only.');
   fs.writeFileSync(path.join(OUT, 'audit-summary.md'), lines.join('\n'));
   console.log('Audit complete. Total pages: ' + results.reduce((n, r) => n + r.pages.length, 0));
 }
