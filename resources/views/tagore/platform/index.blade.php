@@ -46,7 +46,7 @@
 @if(session('ai_test_plan'))<section class="tg-card" aria-label="Generated AI test plan"><h3>{{ session('ai_test_plan.title','Generated test plan') }}</h3><pre style="white-space:pre-wrap;overflow-wrap:anywhere;max-width:100%;font-size:12px">{{ json_encode(session('ai_test_plan'), JSON_PRETTY_PRINT | JSON_UNESCAPED_UNICODE) }}</pre><p class="muted">Review this plan before running it in staging. It has not executed any actions.</p></section>@endif
 </section>
 <section class="tg-card" id="alumni-directory">
-<div class="tg-section-head"><div><h2>Alumni directory & verification</h2><p>Profiles are linked to an existing student identity and institution. Verify records and record contact consent before outreach.</p></div><span class="tg-status">{{ $alumni->count() }} profiles</span></div>
+<div class="tg-section-head"><div><h2>Alumni directory and verification</h2><p>Profiles are linked to an existing student identity and institution. Verify records and record contact consent before outreach.</p></div><span class="tg-status">{{ $alumni->count() }} profiles</span></div>
 <form class="tg-form" method="POST" action="{{ route('tagore.platform.alumni') }}">@csrf
 <div class="tg-grid">
 <label class="tg-field"><span>Institution</span><select name="institution_id" required>@foreach($institutions as $institution)<option value="{{ $institution->id }}">{{ $institution->display_name }}</option>@endforeach</select></label>
