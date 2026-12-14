@@ -36,28 +36,18 @@ body:not(.tg-app) select,body:not(.tg-app) textarea{
 #app>main>.sidebar .admin-sidebar *,
 #app>main>.sidebar .accountant-sidebar *,
 #app>main>.sidebar .teacher-sidebar *{color:inherit}
-#app>main>.sidebar .admin-sidebar a,
-#app>main>.sidebar .accountant-sidebar a,
-#app>main>.sidebar .teacher-sidebar a{
+#app>main>.sidebar .header-wrapper-b a{
   display:flex;align-items:center;gap:10px;min-height:38px;
   margin:2px 8px;padding:8px 11px;border-radius:9px;
   color:#526178!important;font-size:12px;font-weight:600;text-decoration:none;
   transition:background .16s ease,color .16s ease;
 }
-#app>main>.sidebar .admin-sidebar a:hover,
-#app>main>.sidebar .accountant-sidebar a:hover,
-#app>main>.sidebar .teacher-sidebar a:hover,
-#app>main>.sidebar .admin-sidebar a.active,
-#app>main>.sidebar .accountant-sidebar a.active,
-#app>main>.sidebar .teacher-sidebar a.active,
-#app>main>.sidebar .admin-sidebar a[aria-current=page],
-#app>main>.sidebar .accountant-sidebar a[aria-current=page],
-#app>main>.sidebar .teacher-sidebar a[aria-current=page]{
+#app>main>.sidebar .header-wrapper-b a:hover,
+#app>main>.sidebar .header-wrapper-b a.active,
+#app>main>.sidebar .header-wrapper-b a[aria-current=page]{
   color:var(--erp-primary)!important;background:var(--erp-primary-soft)!important;
 }
-#app>main>.sidebar .admin-sidebar [style*="background"],
-#app>main>.sidebar .accountant-sidebar [style*="background"],
-#app>main>.sidebar .teacher-sidebar [style*="background"]{
+#app>main>.sidebar .header-wrapper-b [style*="background"]{
   background-color:var(--erp-surface)!important;
 }
 #app>main>.tagore-content{
