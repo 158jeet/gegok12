@@ -1,0 +1,140 @@
+/* Tagore ERP — unified experience layer.
+ * Loaded after legacy framework styles so every authenticated role shares
+ * one navigation geometry, typography, surface language and interaction model.
+ */
+:root{
+  --erp-ink:#17243a;--erp-muted:#68788f;--erp-line:#e5eaf2;
+  --erp-canvas:#f4f7fb;--erp-surface:#fff;--erp-primary:#315fda;
+  --erp-primary-soft:#edf3ff;--erp-success:#16866b;--erp-warning:#b7791f;
+  --erp-danger:#c2414b;--erp-radius:14px;
+  --erp-shadow:0 5px 20px rgba(23,36,58,.055);
+  --erp-sidebar-width:248px;
+}
+html{background:var(--erp-canvas)}
+body:not(.tg-app){background:var(--erp-canvas)!important;color:var(--erp-ink)!important}
+body:not(.tg-app),body:not(.tg-app) button,body:not(.tg-app) input,
+body:not(.tg-app) select,body:not(.tg-app) textarea{
+  font-family:Inter,"Nunito Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+}
+#app>main{align-items:stretch;background:var(--erp-canvas)!important;min-height:calc(100vh - 56px)}
+#app>main>.sidebar:has(.admin-sidebar),
+#app>main>.sidebar:has(.accountant-sidebar),
+#app>main>.sidebar:has(.teacher-sidebar){
+  flex:0 0 var(--erp-sidebar-width);width:var(--erp-sidebar-width);
+  min-width:var(--erp-sidebar-width);align-self:stretch;position:relative;
+  z-index:20;background:var(--erp-surface);border-right:1px solid var(--erp-line);
+  box-shadow:2px 0 16px rgba(23,36,58,.035);
+}
+#app>main>.sidebar .admin-sidebar,
+#app>main>.sidebar .accountant-sidebar,
+#app>main>.sidebar .teacher-sidebar,
+#app>main>.sidebar .header-wrapper-b{
+  width:100%!important;min-height:100%;height:100%;background:var(--erp-surface)!important;
+  color:var(--erp-ink)!important;box-shadow:none!important;
+}
+#app>main>.sidebar .admin-sidebar *,
+#app>main>.sidebar .accountant-sidebar *,
+#app>main>.sidebar .teacher-sidebar *{color:inherit}
+#app>main>.sidebar .admin-sidebar a,
+#app>main>.sidebar .accountant-sidebar a,
+#app>main>.sidebar .teacher-sidebar a{
+  display:flex;align-items:center;gap:10px;min-height:38px;
+  margin:2px 8px;padding:8px 11px;border-radius:9px;
+  color:#526178!important;font-size:12px;font-weight:600;text-decoration:none;
+  transition:background .16s ease,color .16s ease;
+}
+#app>main>.sidebar .admin-sidebar a:hover,
+#app>main>.sidebar .accountant-sidebar a:hover,
+#app>main>.sidebar .teacher-sidebar a:hover,
+#app>main>.sidebar .admin-sidebar a.active,
+#app>main>.sidebar .accountant-sidebar a.active,
+#app>main>.sidebar .teacher-sidebar a.active,
+#app>main>.sidebar .admin-sidebar a[aria-current=page],
+#app>main>.sidebar .accountant-sidebar a[aria-current=page],
+#app>main>.sidebar .teacher-sidebar a[aria-current=page]{
+  color:var(--erp-primary)!important;background:var(--erp-primary-soft)!important;
+}
+#app>main>.sidebar .admin-sidebar [style*="background"],
+#app>main>.sidebar .accountant-sidebar [style*="background"],
+#app>main>.sidebar .teacher-sidebar [style*="background"]{
+  background-color:var(--erp-surface)!important;
+}
+#app>main>.tagore-content{
+  min-width:0;flex:1 1 auto;width:auto!important;max-width:none;
+  padding:24px 28px!important;background:var(--erp-canvas)!important;
+}
+#app>main>.tagore-content>.container,
+#app>main>.tagore-content>.container-fluid{width:100%;max-width:1600px;margin-inline:auto}
+#app>main>.tagore-content h1,#app>main>.tagore-content h2,
+#app>main>.tagore-content h3,#app>main>.tagore-content h4{
+  color:var(--erp-ink);letter-spacing:-.02em;font-weight:700;
+}
+#app>main>.tagore-content .card,
+#app>main>.tagore-content .panel,
+#app>main>.tagore-content .well,
+#app>main>.tagore-content .box{
+  background:var(--erp-surface);border:1px solid var(--erp-line);
+  border-radius:var(--erp-radius);box-shadow:var(--erp-shadow);
+}
+#app>main>.tagore-content .card-header,
+#app>main>.tagore-content .panel-heading{
+  background:#fff;border-bottom:1px solid var(--erp-line);color:var(--erp-ink);
+  border-radius:var(--erp-radius) var(--erp-radius) 0 0;
+}
+#app>main>.tagore-content .table-responsive{border:1px solid var(--erp-line);border-radius:12px;background:#fff}
+#app>main>.tagore-content table{background:#fff;color:var(--erp-ink);border-color:var(--erp-line)}
+#app>main>.tagore-content table thead th{
+  background:#f5f7fb;color:#64748b;border-bottom:1px solid var(--erp-line);
+  font-size:11px;font-weight:750;letter-spacing:.035em;text-transform:uppercase;
+}
+#app>main>.tagore-content table td{border-color:#edf0f5;vertical-align:middle}
+#app>main>.tagore-content table tbody tr:hover{background:#f8faff}
+#app>main>.tagore-content input:not([type=checkbox]):not([type=radio]):not([type=hidden]),
+#app>main>.tagore-content select,#app>main>.tagore-content textarea{
+  max-width:100%;min-height:40px;border:1px solid #d8e0ec;border-radius:9px;
+  background:#fff;color:var(--erp-ink);box-shadow:none;
+}
+#app>main>.tagore-content input:focus,#app>main>.tagore-content select:focus,
+#app>main>.tagore-content textarea:focus{
+  border-color:#86a6ed;outline:0;box-shadow:0 0 0 3px rgba(49,95,218,.12);
+}
+#app>main>.tagore-content .btn-primary,
+#app>main>.tagore-content button.btn-primary{
+  background:var(--erp-primary)!important;border-color:var(--erp-primary)!important;
+  color:#fff!important;border-radius:9px;font-weight:700;
+}
+#app>main>.tagore-content .breadcrumb{
+  background:#fff;border:1px solid var(--erp-line);border-radius:10px;padding:10px 14px;
+}
+#app>main>.tagore-content .alert{border-radius:11px;border:1px solid var(--erp-line)}
+#app>main>.tagore-content .pagination .page-link{border-color:var(--erp-line);color:var(--erp-primary)}
+#app>main>.tagore-content .pagination .active .page-link{background:var(--erp-primary);border-color:var(--erp-primary);color:#fff}
+#app>main>.sidebar .res_sidebar{background:var(--erp-surface)!important}
+body.tg-app{background:var(--erp-canvas)!important;color:var(--erp-ink)!important}
+body.tg-app .tg-sidebar{background:#fff;border:1px solid var(--erp-line);box-shadow:var(--erp-shadow)}
+body.tg-app .tg-side-link{color:#526178}
+body.tg-app .tg-side-link.active,body.tg-app .tg-side-link:hover{
+  color:var(--erp-primary);background:var(--erp-primary-soft)
+}
+body.tg-app .tg-card{border:1px solid var(--erp-line);border-radius:var(--erp-radius);box-shadow:var(--erp-shadow)}
+body.tg-app .tg-btn.primary{background:var(--erp-primary)!important;border-color:var(--erp-primary)!important}
+@media(max-width:900px){
+  #app>main>.sidebar:has(.admin-sidebar),
+  #app>main>.sidebar:has(.accountant-sidebar),
+  #app>main>.sidebar:has(.teacher-sidebar){flex-basis:210px;width:210px;min-width:210px}
+  #app>main>.tagore-content{padding:18px!important}
+}
+@media(max-width:760px){
+  #app>main{display:block!important}
+  #app>main>.sidebar:has(.admin-sidebar),
+  #app>main>.sidebar:has(.accountant-sidebar),
+  #app>main>.sidebar:has(.teacher-sidebar){width:100%;min-width:0;min-height:0;flex:none;border-right:0}
+  #app>main>.sidebar .admin-sidebar,
+  #app>main>.sidebar .accountant-sidebar,
+  #app>main>.sidebar .teacher-sidebar{width:100%!important}
+  #app>main>.tagore-content{padding:14px 12px!important;width:100%!important}
+  body.tg-app .tg-shell{padding-left:14px;padding-right:14px}
+  body.tg-app .tg-topbar{height:auto;min-height:68px;align-items:flex-start;padding:12px 0;flex-wrap:wrap}
+  body.tg-app .tg-top-actions{width:100%;flex-wrap:wrap}
+  body.tg-app .tg-search{min-width:0;flex:1 1 100%}
+}
