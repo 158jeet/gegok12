@@ -13,7 +13,7 @@ class PlatformController extends Controller
     public function index(Request $request): View
     {
         [$roles,$ids]=$this->context($request);
-        abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','COORDINATOR','ACCOUNTS','TEACHER'])->isNotEmpty(),403);
+        abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','COORDINATOR'])->isNotEmpty(),403);
         $institutions=DB::table('tagore_institutions')->whereIn('id',$ids)->where('status','active')->whereNull('deleted_at')->orderBy('display_name')->get(['id','display_name','school_id']);
         $alumni=DB::table('tagore_alumni_profiles as a')
             ->join('users as u','u.id','=','a.student_id')
@@ -40,7 +40,7 @@ class PlatformController extends Controller
         $students=DB::table('users as u')
             ->join('student_academics as sa','sa.user_id','=','u.id')
             ->join('tagore_institutions as i','i.school_id','=','sa.school_id')
-            ->whereIn('i.id',$ids)->where('u.usergroup_id',6)->where('u.status','active')->whereNull('u.deleted_at')
+            ->whereIn('i.id',$ids)->where('u.usergroup_id',6)->where('u.status','active')->whereNull('u.deleted_at')->whereNull('sa.deleted_at')
             ->distinct()->orderBy('u.name')->limit(1000)->get(['u.id','u.name','i.id as institution_id','i.display_name as institution_name']);
         $plans=DB::table('tagore_fee_finance_plans')->whereIn('institution_id',$ids)->where('status','active')->get();
         $pages=DB::table('tagore_cms_pages')->whereIn('institution_id',$ids)->orderByDesc('id')->limit(100)->get();
@@ -69,7 +69,7 @@ class PlatformController extends Controller
         $student=DB::table('users')->where('id',$d['student_id'])->where('usergroup_id',6)
             ->where('school_id',$institution->school_id)->where('status','active')->whereNull('deleted_at')->first();
         abort_unless($student,422,'Select an active student account from the same institution. Cross-institution alumni linking is not allowed.');
-        abort_unless(DB::table('student_academics')->where('user_id',$student->id)->where('school_id',$institution->school_id)->exists(),422,'The student has no academic record in this institution.');
+        abort_unless(DB::table('student_academics')->where('user_id',$student->id)->where('school_id',$institution->school_id)->whereNull('deleted_at')->exists(),422,'The student has no academic record in this institution.');
         if(!empty($d['passout_year'])) abort_if((int)$d['passout_year']>now()->year,422,'Pass-out year cannot be in the future.');
 
         DB::transaction(function() use($d,$request,$institution,$student){
