@@ -158,3 +158,55 @@ body.tg-app .tg-btn.primary{background:var(--erp-primary)!important;border-color
   #app>nav.navbar .nav-brand strong{font-size:16px}
   #app>nav.navbar .navbar-menu{max-width:100%}
 }
+
+/* Legacy module and dashboard cards: present information as readable work surfaces */
+#app>main>.sidebar [class*="-sidebar"],
+#app>main>.sidebar .header-wrapper-b,
+#app>main>.sidebar #res_sidebar{
+  background:#fff!important;color:var(--erp-ink)!important;
+}
+#app>main>.tagore-content .bg-white.custom-shadow,
+#app>main>.tagore-content .bg-white.border,
+#app>main>.tagore-content .custom-shadow{
+  background:#fff!important;border:1px solid var(--erp-line)!important;
+  border-radius:13px!important;box-shadow:var(--erp-shadow)!important;
+}
+#app>main>.tagore-content .admin-h1{
+  color:var(--erp-ink)!important;font-size:25px!important;font-weight:750!important;
+  line-height:1.25;letter-spacing:-.035em;margin:5px 0 18px!important;
+}
+#app>main>.tagore-content .bg-white.custom-shadow h1,
+#app>main>.tagore-content .bg-white.custom-shadow h2,
+#app>main>.tagore-content .bg-white.custom-shadow h3{
+  color:var(--erp-ink)!important;letter-spacing:-.02em;
+}
+#app>main>.tagore-content .notice-box-list{border-color:#edf0f5!important}
+#app>main>.tagore-content .notice-box-list p{line-height:1.45}
+#app>main>.tagore-content .text-gray-500,
+#app>main>.tagore-content .text-gray-600,
+#app>main>.tagore-content .text-gray-700{color:#64748b!important}
+#app>main>.tagore-content .bg-light-green,
+#app>main>.tagore-content .bg-light-blue,
+#app>main>.tagore-content .bg-purple-500,
+#app>main>.tagore-content .bg-teal-500,
+#app>main>.tagore-content .bg-orange-500{
+  filter:saturate(.82);
+}
+#app>main>.tagore-content .table,
+#app>main>.tagore-content .table-striped{border-radius:12px;overflow:hidden}
+#app>main>.tagore-content .form-control,
+#app>main>.tagore-content .custom-select{
+  border-color:#d8e0ec;border-radius:9px;min-height:40px;box-shadow:none;
+}
+#app>main>.tagore-content .form-control:focus,
+#app>main>.tagore-content .custom-select:focus{
+  border-color:#86a6ed;box-shadow:0 0 0 3px rgba(49,95,218,.12);
+}
+#app>main>.tagore-content .btn:not(.btn-link){
+  border-radius:9px;font-weight:650;transition:background .15s ease,box-shadow .15s ease;
+}
+#app>main>.tagore-content .btn-primary{background:var(--erp-primary);border-color:var(--erp-primary)}
+@media(min-width:761px){
+  #app>main>.sidebar:has(.header-wrapper-b){position:sticky;top:68px;height:calc(100vh - 68px);overflow-y:auto}
+  #app>main>.sidebar:has(.header-wrapper-b) .header-wrapper-b{min-height:100%;height:auto}
+}
