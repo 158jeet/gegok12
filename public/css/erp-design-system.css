@@ -14,7 +14,7 @@ html{background:var(--erp-canvas)}
 body:not(.tg-app){background:var(--erp-canvas)!important;color:var(--erp-ink)!important}
 body:not(.tg-app),body:not(.tg-app) button,body:not(.tg-app) input,
 body:not(.tg-app) select,body:not(.tg-app) textarea{
-  font-family:Inter,"Nunito Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
+  font-family:"Nunito Sans",ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif;
 }
 #app>main{align-items:stretch;background:var(--erp-canvas)!important;min-height:calc(100vh - 56px)}
 #app>main>.sidebar:has(.header-wrapper-b){
@@ -209,4 +209,59 @@ body.tg-app .tg-btn.primary{background:var(--erp-primary)!important;border-color
 @media(min-width:761px){
   #app>main>.sidebar:has(.header-wrapper-b){position:sticky;top:68px;height:calc(100vh - 68px);overflow-y:auto}
   #app>main>.sidebar:has(.header-wrapper-b) .header-wrapper-b{min-height:100%;height:auto}
+}
+
+/* KPI-first dashboards: concise metric hierarchy, consistent card rhythm */
+#app>main>.tagore-content .admin-h1{
+  font-family:"Nunito Sans",ui-sans-serif,system-ui,sans-serif;
+  font-size:26px!important;line-height:1.2;font-weight:800!important;
+  color:var(--erp-ink)!important;letter-spacing:-.04em;
+  margin:6px 0 18px!important;
+}
+#app>main>.tagore-content .custom-shadow{
+  border:1px solid var(--erp-line)!important;border-radius:13px!important;
+  background:#fff!important;box-shadow:var(--erp-shadow)!important;
+  transition:transform .16s ease,box-shadow .16s ease,border-color .16s ease;
+}
+#app>main>.tagore-content a>.custom-shadow:hover{
+  transform:translateY(-2px);border-color:#cbd8f0!important;
+  box-shadow:0 9px 24px rgba(23,36,58,.09)!important;
+}
+#app>main>.tagore-content .custom-shadow .text-2xl,
+#app>main>.tagore-content .custom-shadow .text-3xl{
+  color:var(--erp-ink)!important;font-weight:800!important;
+  font-variant-numeric:tabular-nums;letter-spacing:-.035em;
+}
+#app>main>.tagore-content .custom-shadow .item-title{
+  color:var(--erp-muted)!important;font-size:12px!important;
+  line-height:1.35;font-weight:650!important;
+}
+#app>main>.tagore-content .custom-shadow .rounded-full{
+  flex:0 0 auto;
+}
+#app>main>.tagore-content .notice-box{
+  max-height:460px;overflow:auto;scrollbar-width:thin;
+}
+#app>main>.tagore-content .notice-box-list{
+  padding:13px 0;border-color:#edf0f5!important;
+}
+#app>main>.tagore-content .notice-box-list:last-child{border-bottom:0}
+#app>main>.tagore-content .subject-box{min-width:145px}
+#app>main>.tagore-content .subject-box>div{
+  border-radius:12px;min-height:170px;box-shadow:inset 0 0 0 1px rgba(255,255,255,.24);
+}
+#app>main>.tagore-content .subject-box p{overflow-wrap:anywhere}
+#app>main>.tagore-content .bg-white.custom-shadow .border-b{
+  border-color:var(--erp-line)!important;
+}
+#app>main>.tagore-content .text-gray-800{color:var(--erp-ink)!important}
+#app>main>.tagore-content .text-gray-500{color:var(--erp-muted)!important}
+#app>main>.tagore-content .btn{min-height:36px}
+#app>main>.tagore-content .badge,
+#app>main>.tagore-content [class*="badge"]{font-weight:700}
+@media(max-width:760px){
+  #app>main>.tagore-content .admin-h1{font-size:22px!important;margin-bottom:12px!important}
+  #app>main>.tagore-content .subject-box{min-width:132px}
+  #app>main>.tagore-content .custom-shadow .text-2xl,
+  #app>main>.tagore-content .custom-shadow .text-3xl{font-size:24px!important}
 }
