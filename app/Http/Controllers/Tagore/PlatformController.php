@@ -13,26 +13,188 @@ class PlatformController extends Controller
     public function index(Request $request): View
     {
         [$roles,$ids]=$this->context($request);
-        abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','COORDINATOR','ACCOUNTS','TEACHER'])->isNotEmpty(),403);
-        $institutions=DB::table('tagore_institutions')->whereIn('id',$ids)->where('status','active')->orderBy('display_name')->get(['id','display_name']);
-        $alumni=DB::table('tagore_alumni_profiles')->whereIn('institution_id',$ids)->orderByDesc('id')->limit(100)->get();
-        $events=DB::table('tagore_alumni_events')->whereIn('institution_id',$ids)->orderByDesc('starts_at')->limit(50)->get();
+        abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','COORDINATOR'])->isNotEmpty(),403);
+        $institutions=DB::table('tagore_institutions')->whereIn('id',$ids)->where('status','active')->whereNull('deleted_at')->orderBy('display_name')->get(['id','display_name','school_id']);
+        $alumni=DB::table('tagore_alumni_profiles as a')
+            ->join('users as u','u.id','=','a.student_id')
+            ->join('tagore_institutions as i','i.id','=','a.institution_id')
+            ->whereIn('a.institution_id',$ids)->where('u.usergroup_id',6)->whereNull('u.deleted_at')
+            ->orderByDesc('a.id')->limit(200)
+            ->get(['a.*','u.name as student_name','i.display_name as institution_name']);
+        $events=DB::table('tagore_alumni_events as e')
+            ->join('tagore_institutions as i','i.id','=','e.institution_id')
+            ->whereIn('e.institution_id',$ids)->orderByDesc('e.starts_at')->limit(100)
+            ->select(['e.*','i.display_name as institution_name'])
+            ->selectSub(function($query){$query->from('tagore_alumni_event_registrations as r')->selectRaw('COUNT(*)')->whereColumn('r.event_id','e.id');},'registrations_count')->get();
+        $interactions=DB::table('tagore_alumni_interactions as x')
+            ->join('tagore_alumni_profiles as a','a.id','=','x.alumni_profile_id')
+            ->join('users as u','u.id','=','a.student_id')
+            ->whereIn('x.institution_id',$ids)->orderByDesc('x.id')->limit(100)
+            ->get(['x.*','u.name as student_name']);
+        $eventRegistrations=DB::table('tagore_alumni_event_registrations as r')
+            ->join('tagore_alumni_events as e','e.id','=','r.event_id')
+            ->join('tagore_alumni_profiles as a','a.id','=','r.alumni_profile_id')
+            ->join('users as u','u.id','=','a.student_id')
+            ->whereIn('r.institution_id',$ids)->orderByDesc('r.id')->limit(200)
+            ->get(['r.*','e.title as event_title','u.name as student_name']);
+        $students=DB::table('users as u')
+            ->join('student_academics as sa','sa.user_id','=','u.id')
+            ->join('tagore_institutions as i','i.school_id','=','sa.school_id')
+            ->whereIn('i.id',$ids)->where('u.usergroup_id',6)->where('u.status','active')->whereNull('u.deleted_at')->whereNull('sa.deleted_at')
+            ->distinct()->orderBy('u.name')->limit(1000)->get(['u.id','u.name','i.id as institution_id','i.display_name as institution_name']);
         $plans=DB::table('tagore_fee_finance_plans')->whereIn('institution_id',$ids)->where('status','active')->get();
         $pages=DB::table('tagore_cms_pages')->whereIn('institution_id',$ids)->orderByDesc('id')->limit(100)->get();
         $posts=DB::table('tagore_social_posts')->whereIn('institution_id',$ids)->orderByDesc('id')->limit(100)->get();
         $rules=DB::table('tagore_automation_rules')->whereIn('institution_id',$ids)->orderBy('name')->get();
         $integrations=DB::table('tagore_integration_configs')->whereIn('institution_id',$ids)->orderBy('name')->get();
         $creatives=DB::table('tagore_creative_templates')->whereIn('institution_id',$ids)->orderBy('name')->get();
-        return view('tagore.platform.index',compact('institutions','alumni','events','plans','pages','posts','rules','integrations','creatives','roles'));
+        return view('tagore.platform.index',compact('institutions','alumni','events','interactions','eventRegistrations','students','plans','pages','posts','rules','integrations','creatives','roles'));
     }
 
     public function alumni(Request $request)
     {
         [$roles,$ids]=$this->context($request); $this->guard($roles,['OWNER','PRINCIPAL','COORDINATOR']);
-        $d=$request->validate(['institution_id'=>'required|integer','student_id'=>'required|integer','passout_year'=>'nullable|integer','course'=>'nullable|string|max:100','phone'=>'nullable|string|max:30','email'=>'nullable|email|max:190','current_org'=>'nullable|string|max:190','designation'=>'nullable|string|max:190','notes'=>'nullable|string|max:4000']);
-        abort_unless(in_array((int)$d['institution_id'],$ids,true),403);
-        DB::table('tagore_alumni_profiles')->updateOrInsert(['institution_id'=>$d['institution_id'],'student_id'=>$d['student_id']],$d+['created_at'=>now(),'updated_at'=>now()]);
-        return back()->with('success','Alumni profile saved.');
+        $d=$request->validate([
+            'institution_id'=>'required|integer','student_id'=>'required|integer',
+            'passout_year'=>'nullable|integer|min:1900|max:'.(now()->year+1),
+            'course'=>'nullable|string|max:100','phone'=>'nullable|string|max:30',
+            'email'=>'nullable|email|max:190','current_org'=>'nullable|string|max:190',
+            'designation'=>'nullable|string|max:190','industry'=>'nullable|string|max:120',
+            'city'=>'nullable|string|max:120','country'=>'nullable|string|max:120',
+            'linkedin_url'=>'nullable|url|max:500','notes'=>'nullable|string|max:4000',
+        ]);
+        $institution=DB::table('tagore_institutions')->where('id',$d['institution_id'])->whereIn('id',$ids)
+            ->where('status','active')->whereNull('deleted_at')->first();
+        abort_unless($institution,403);
+        $student=DB::table('users')->where('id',$d['student_id'])->where('usergroup_id',6)
+            ->where('school_id',$institution->school_id)->where('status','active')->whereNull('deleted_at')->first();
+        abort_unless($student,422,'Select an active student account from the same institution. Cross-institution alumni linking is not allowed.');
+        abort_unless(DB::table('student_academics')->where('user_id',$student->id)->where('school_id',$institution->school_id)->whereNull('deleted_at')->exists(),422,'The student has no academic record in this institution.');
+        if(!empty($d['passout_year'])) abort_if((int)$d['passout_year']>now()->year,422,'Pass-out year cannot be in the future.');
+
+        DB::transaction(function() use($d,$request,$institution,$student){
+            $existing=DB::table('tagore_alumni_profiles')->where('institution_id',$institution->id)
+                ->where('student_id',$student->id)->lockForUpdate()->first();
+            $values=[
+                'passout_year'=>$d['passout_year']??null,'course'=>$d['course']??null,
+                'phone'=>$d['phone']??null,'email'=>$d['email']??null,
+                'current_org'=>$d['current_org']??null,'designation'=>$d['designation']??null,
+                'industry'=>$d['industry']??null,'city'=>$d['city']??null,'country'=>$d['country']??null,
+                'linkedin_url'=>$d['linkedin_url']??null,'notes'=>$d['notes']??null,'updated_at'=>now(),
+            ];
+            if($existing){
+                DB::table('tagore_alumni_profiles')->where('id',$existing->id)->update($values);
+                $profileId=$existing->id; $action='profile_updated';
+            }else{
+                $profileId=DB::table('tagore_alumni_profiles')->insertGetId($values+[
+                    'institution_id'=>$institution->id,'student_id'=>$student->id,
+                    'consent_status'=>'unknown','verification_status'=>'pending',
+                    'created_at'=>now(),
+                ]);
+                $action='profile_created';
+            }
+            DB::table('tagore_alumni_interactions')->insert([
+                'institution_id'=>$institution->id,'alumni_profile_id'=>$profileId,
+                'interaction_type'=>'profile','subject'=>$action==='profile_created'?'Alumni profile created':'Alumni profile updated',
+                'details'=>'Profile change recorded by an authorized institution administrator.',
+                'status'=>'completed','created_by'=>$request->user()->id,
+                'completed_by'=>$request->user()->id,'completed_at'=>now(),'created_at'=>now(),'updated_at'=>now(),
+            ]);
+        });
+        return back()->with('success','Alumni profile saved and activity logged. Contact consent remains unchanged until explicitly recorded.');
+    }
+
+    public function verifyAlumni(Request $request,int $profileId)
+    {
+        [$roles,$ids]=$this->context($request); $this->guard($roles,['OWNER','PRINCIPAL']);
+        $profile=DB::table('tagore_alumni_profiles')->where('id',$profileId)->whereIn('institution_id',$ids)->first();
+        abort_unless($profile,404);
+        DB::table('tagore_alumni_profiles')->where('id',$profileId)->update([
+            'verification_status'=>'verified','verified_by'=>$request->user()->id,'verified_at'=>now(),'updated_at'=>now(),
+        ]);
+        DB::table('tagore_alumni_interactions')->insert([
+            'institution_id'=>$profile->institution_id,'alumni_profile_id'=>$profileId,
+            'interaction_type'=>'verification','subject'=>'Alumni identity verified',
+            'details'=>'Verification approved by an authorized institution administrator.',
+            'status'=>'completed','created_by'=>$request->user()->id,'completed_by'=>$request->user()->id,
+            'completed_at'=>now(),'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        return back()->with('success','Alumni profile verified.');
+    }
+
+    public function updateAlumniConsent(Request $request,int $profileId)
+    {
+        [$roles,$ids]=$this->context($request); $this->guard($roles,['OWNER','PRINCIPAL','COORDINATOR']);
+        $d=$request->validate(['consent_status'=>'required|in:opted_in,opted_out']);
+        $profile=DB::table('tagore_alumni_profiles')->where('id',$profileId)->whereIn('institution_id',$ids)->first();
+        abort_unless($profile,404);
+        DB::table('tagore_alumni_profiles')->where('id',$profileId)->update(['consent_status'=>$d['consent_status'],'updated_at'=>now()]);
+        DB::table('tagore_alumni_interactions')->insert([
+            'institution_id'=>$profile->institution_id,'alumni_profile_id'=>$profileId,
+            'interaction_type'=>'consent','subject'=>'Alumni contact consent updated',
+            'details'=>'Consent set to '.$d['consent_status'].'.','status'=>'completed',
+            'created_by'=>$request->user()->id,'completed_by'=>$request->user()->id,'completed_at'=>now(),
+            'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        return back()->with('success','Alumni contact consent updated. Opted-out contacts must be excluded from outreach.');
+    }
+
+    public function alumniInteraction(Request $request,int $profileId)
+    {
+        [$roles,$ids]=$this->context($request); $this->guard($roles,['OWNER','PRINCIPAL','COORDINATOR']);
+        $d=$request->validate([
+            'interaction_type'=>'required|in:call,email,meeting,mentoring,career,event,donation',
+            'subject'=>'required|string|max:190','details'=>'nullable|string|max:4000',
+            'follow_up_at'=>'nullable|date|after_or_equal:today',
+        ]);
+        $profile=DB::table('tagore_alumni_profiles')->where('id',$profileId)->whereIn('institution_id',$ids)->first();
+        abort_unless($profile,404);
+        DB::table('tagore_alumni_interactions')->insert($d+[
+            'institution_id'=>$profile->institution_id,'alumni_profile_id'=>$profileId,
+            'status'=>'open','created_by'=>$request->user()->id,'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        return back()->with('success','Alumni interaction saved to the follow-up register.');
+    }
+
+    public function completeAlumniInteraction(Request $request,int $interactionId)
+    {
+        [$roles,$ids]=$this->context($request); $this->guard($roles,['OWNER','PRINCIPAL','COORDINATOR']);
+        $interaction=DB::table('tagore_alumni_interactions')->where('id',$interactionId)->whereIn('institution_id',$ids)->first();
+        abort_unless($interaction,404);
+        abort_unless($interaction->status==='open',422,'Only open alumni follow-ups can be completed.');
+        DB::table('tagore_alumni_interactions')->where('id',$interactionId)->where('status','open')->update([
+            'status'=>'completed','completed_by'=>$request->user()->id,'completed_at'=>now(),'updated_at'=>now(),
+        ]);
+        return back()->with('success','Alumni follow-up marked completed.');
+    }
+
+    public function registerAlumniEvent(Request $request,int $eventId)
+    {
+        [$roles,$ids]=$this->context($request); $this->guard($roles,['OWNER','PRINCIPAL','COORDINATOR']);
+        $d=$request->validate(['alumni_profile_id'=>'required|integer']);
+        $event=DB::table('tagore_alumni_events')->where('id',$eventId)->whereIn('institution_id',$ids)->first();
+        abort_unless($event,404);
+        $profile=DB::table('tagore_alumni_profiles')->where('id',$d['alumni_profile_id'])
+            ->where('institution_id',$event->institution_id)->first();
+        abort_unless($profile,422,'Alumni and event must belong to the same institution.');
+        $inserted=DB::table('tagore_alumni_event_registrations')->insertOrIgnore([
+            'institution_id'=>$event->institution_id,'event_id'=>$eventId,'alumni_profile_id'=>$profile->id,
+            'attendance_status'=>'registered','created_by'=>$request->user()->id,
+            'registered_at'=>now(),'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        return back()->with('success',$inserted?'Alumni registered for the event.':'This alumni is already registered for the event.');
+    }
+
+    public function markAlumniAttendance(Request $request,int $registrationId)
+    {
+        [$roles,$ids]=$this->context($request); $this->guard($roles,['OWNER','PRINCIPAL','COORDINATOR']);
+        $registration=DB::table('tagore_alumni_event_registrations')->where('id',$registrationId)->whereIn('institution_id',$ids)->first();
+        abort_unless($registration,404);
+        abort_unless($registration->attendance_status==='registered',422,'Only registered alumni can be marked attended.');
+        DB::table('tagore_alumni_event_registrations')->where('id',$registrationId)->where('attendance_status','registered')->update([
+            'attendance_status'=>'attended','attended_at'=>now(),'updated_at'=>now(),
+        ]);
+        return back()->with('success','Alumni event attendance recorded.');
     }
 
     public function event(Request $request)
@@ -254,15 +416,27 @@ class PlatformController extends Controller
 
     private function roles(Request $request)
     {
-        return DB::table('tagore_user_roles as ur')->join('tagore_roles as r','r.id','=','ur.role_id')->where('ur.user_id',$request->user()->id)->where('ur.status','active')->pluck('r.code')->unique()->values();
+        return DB::table('tagore_user_roles as ur')->join('tagore_roles as r','r.id','=','ur.role_id')
+            ->where('ur.user_id',$request->user()->id)->where('ur.status','active')->where('r.status','active')
+            ->where(fn($q)=>$q->whereNull('ur.start_date')->orWhereDate('ur.start_date','<=',today()))
+            ->where(fn($q)=>$q->whereNull('ur.end_date')->orWhereDate('ur.end_date','>=',today()))
+            ->pluck('r.code')->unique()->values();
     }
 
     private function guard($roles,array $allowed): void { abort_unless($roles->contains('OWNER') || $roles->intersect($allowed)->isNotEmpty(),403); }
     private function context(Request $request): array
     {
         $userId=(int)$request->user()->id;
-        $roles=DB::table('tagore_user_roles as ur')->join('tagore_roles as r','r.id','=','ur.role_id')->where('ur.user_id',$userId)->where('ur.status','active')->pluck('r.code')->unique()->values();
-        $ids=$roles->contains('OWNER') ? DB::table('tagore_institutions')->where('status','active')->pluck('id')->map(fn($id)=>(int)$id)->all() : DB::table('tagore_user_roles')->where('user_id',$userId)->where('status','active')->whereNotNull('institution_id')->pluck('institution_id')->map(fn($id)=>(int)$id)->unique()->values()->all();
+        $roles=$this->roles($request);
+        $ids=$roles->contains('OWNER')
+            ? DB::table('tagore_institutions')->where('status','active')->whereNull('deleted_at')->pluck('id')->map(fn($id)=>(int)$id)->all()
+            : DB::table('tagore_user_roles as ur')->join('tagore_roles as r','r.id','=','ur.role_id')
+                ->join('tagore_institutions as i','i.id','=','ur.institution_id')
+                ->where('ur.user_id',$userId)->where('ur.status','active')->where('r.status','active')
+                ->where('i.status','active')->whereNull('i.deleted_at')->whereNotNull('ur.institution_id')
+                ->where(fn($q)=>$q->whereNull('ur.start_date')->orWhereDate('ur.start_date','<=',today()))
+                ->where(fn($q)=>$q->whereNull('ur.end_date')->orWhereDate('ur.end_date','>=',today()))
+                ->pluck('ur.institution_id')->map(fn($id)=>(int)$id)->unique()->values()->all();
         return [$roles,$ids];
     }
 }

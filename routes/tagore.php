@@ -400,6 +400,12 @@ Route::post('/cashier/refund-requests/{refundRequestId}/decision', [CashierContr
     Route::get('/documents/{id}/download', [DocumentController::class, 'download'])->whereNumber('id')->name('tagore.documents.download');
     Route::get('/documents/{id}/versions', [DocumentController::class, 'versions'])->whereNumber('id')->name('tagore.documents.versions');
     Route::post('/platform/alumni', [PlatformController::class, 'alumni'])->name('tagore.platform.alumni');
+    Route::patch('/platform/alumni/{profileId}/verify', [PlatformController::class, 'verifyAlumni'])->whereNumber('profileId')->name('tagore.platform.alumni.verify');
+    Route::patch('/platform/alumni/{profileId}/consent', [PlatformController::class, 'updateAlumniConsent'])->whereNumber('profileId')->name('tagore.platform.alumni.consent');
+    Route::post('/platform/alumni/{profileId}/interactions', [PlatformController::class, 'alumniInteraction'])->whereNumber('profileId')->name('tagore.platform.alumni.interactions.store');
+    Route::patch('/platform/alumni/interactions/{interactionId}/complete', [PlatformController::class, 'completeAlumniInteraction'])->whereNumber('interactionId')->name('tagore.platform.alumni.interactions.complete');
+    Route::post('/platform/events/{eventId}/registrations', [PlatformController::class, 'registerAlumniEvent'])->whereNumber('eventId')->name('tagore.platform.events.registrations.store');
+    Route::patch('/platform/events/registrations/{registrationId}/attendance', [PlatformController::class, 'markAlumniAttendance'])->whereNumber('registrationId')->name('tagore.platform.events.registrations.attendance');
     Route::post('/platform/event', [PlatformController::class, 'event'])->name('tagore.platform.event');
     Route::post('/platform/finance', [PlatformController::class, 'financePlan'])->name('tagore.platform.finance');
     Route::post('/platform/finance/apply', [PlatformController::class, 'applyFinance'])->name('tagore.platform.finance.apply');
