@@ -98,6 +98,9 @@ async function main() {
     for (const role of ROLES) {
       const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, ignoreHTTPSErrors: false });
       const page = await context.newPage();
+      // Some demo pages open native alerts while loading. Dismiss them safely; a page can
+      // detach between dialog creation and dismissal during route navigation.
+      page.on('dialog', dialog => { void dialog.dismiss().catch(() => {}); });
       page.setDefaultNavigationTimeout(25000);
       const consoleErrors = [];
       const failedResponses = [];
@@ -127,8 +130,8 @@ async function main() {
             await page.waitForTimeout(150);
             const record = await inspectPage(page, role.label, roleResult.pages.length + 1);
             record.httpStatus = res ? res.status() : null;
-            record.screenshot = path.relative(OUT, path.join(SHOTS, role.key + '-' + String(roleResult.pages.length + 1).padStart(2,'0') + '-' + safeName(new URL(page.url()).pathname) + '.png'));
-            await page.screenshot({ path: path.join(OUT, record.screenshot), fullPage: true, animations: 'disabled', timeout: 15000 }).catch(e => roleResult.errors.push('Desktop screenshot: ' + String(e).slice(0,250)));
+            record.screenshot = path.relative(OUT, path.join(SHOTS, role.key + '-' + String(roleResult.pages.length + 1).padStart(2,'0') + '-' + safeName(new URL(page.url()).pathname) + '.jpg'));
+            await page.screenshot({ path: path.join(OUT, record.screenshot), fullPage: true, type: 'jpeg', quality: 55, animations: 'disabled', timeout: 15000 }).catch(e => roleResult.errors.push('Desktop screenshot: ' + String(e).slice(0,250)));
             // Capture the same screen at a narrow mobile viewport; this is still read-only.
             await page.setViewportSize({ width: 390, height: 844 });
             await page.waitForTimeout(100);
@@ -139,7 +142,7 @@ async function main() {
               horizontalOverflow: document.documentElement.scrollWidth > innerWidth + 2,
             }));
             record.mobileScreenshot = path.relative(OUT, path.join(SHOTS, role.key + '-' + String(roleResult.pages.length + 1).padStart(4,'0') + '-mobile-' + safeName(new URL(page.url()).pathname) + '.png'));
-            await page.screenshot({ path: path.join(OUT, record.mobileScreenshot), fullPage: true, animations: 'disabled', timeout: 15000 }).catch(e => roleResult.errors.push('Mobile screenshot: ' + String(e).slice(0,250)));
+            await page.screenshot({ path: path.join(OUT, record.mobileScreenshot), fullPage: true, type: 'jpeg', quality: 55, animations: 'disabled', timeout: 15000 }).catch(e => roleResult.errors.push('Mobile screenshot: ' + String(e).slice(0,250)));
             await page.setViewportSize({ width: 1440, height: 1000 });
             roleResult.pages.push(record);
             for (const link of record.links) {
