@@ -31,6 +31,12 @@ class PlatformController extends Controller
             ->join('users as u','u.id','=','a.student_id')
             ->whereIn('x.institution_id',$ids)->orderByDesc('x.id')->limit(100)
             ->get(['x.*','u.name as student_name']);
+        $eventRegistrations=DB::table('tagore_alumni_event_registrations as r')
+            ->join('tagore_alumni_events as e','e.id','=','r.event_id')
+            ->join('tagore_alumni_profiles as a','a.id','=','r.alumni_profile_id')
+            ->join('users as u','u.id','=','a.student_id')
+            ->whereIn('r.institution_id',$ids)->orderByDesc('r.id')->limit(200)
+            ->get(['r.*','e.title as event_title','u.name as student_name']);
         $students=DB::table('users as u')
             ->join('student_academics as sa','sa.user_id','=','u.id')
             ->join('tagore_institutions as i','i.school_id','=','sa.school_id')
@@ -42,7 +48,7 @@ class PlatformController extends Controller
         $rules=DB::table('tagore_automation_rules')->whereIn('institution_id',$ids)->orderBy('name')->get();
         $integrations=DB::table('tagore_integration_configs')->whereIn('institution_id',$ids)->orderBy('name')->get();
         $creatives=DB::table('tagore_creative_templates')->whereIn('institution_id',$ids)->orderBy('name')->get();
-        return view('tagore.platform.index',compact('institutions','alumni','events','interactions','students','plans','pages','posts','rules','integrations','creatives','roles'));
+        return view('tagore.platform.index',compact('institutions','alumni','events','interactions','eventRegistrations','students','plans','pages','posts','rules','integrations','creatives','roles'));
     }
 
     public function alumni(Request $request)
