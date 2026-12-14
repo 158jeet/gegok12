@@ -12,6 +12,7 @@
 
         <!-- <link href="{{ asset('css/app.css') }}" rel="stylesheet"> -->
         <link href="{{ asset('css/custom.css') }}" rel="stylesheet">
+        <link href="{{ asset('css/erp-design-system.css') }}?v=20261214-1" rel="stylesheet">
         @if(request()->is('olympiad/*'))
         <link rel="stylesheet" href="{{ asset('css/olympiad-registration.css') . '?v=20261026-2' }}">
         @endif
