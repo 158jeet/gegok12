@@ -24,8 +24,9 @@
     @media(max-width:900px){.tg-analytics-grid,.tg-budget-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(max-width:700px){.tg-communication{padding:0 14px 40px}.tg-form,.tg-cost-form{grid-template-columns:1fr!important}.tg-analytics-grid,.tg-budget-grid{grid-template-columns:1fr}}
   </style>
-</head>
-<body class="tg-app">
+<link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261215-2' }}"></head>
+<body class="tg-app tg-standalone-module">
+<div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div>
 <div class="tg-communication">
   <header class="tg-topbar">
     <a class="tg-brand" href="{{ route('tagore.dashboard') }}" style="text-decoration:none"><img class="tg-logo" src="{{ asset('uploads/tgi-logo.webp') }}" alt="Tagore Group of Institutions"><div><strong>Tagore ERP</strong><span>Communication Centre</span></div></a>
