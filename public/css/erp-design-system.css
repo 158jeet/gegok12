@@ -395,3 +395,25 @@ body.tg-standalone-module .tg-standalone-sidebar .tg-shell-sidebar{
   body.tg-standalone-module .tg-standalone-sidebar .tg-side-label{display:none}
   body.tg-standalone-module .tg-standalone-sidebar .tg-side-link{flex:0 0 auto;min-height:36px}
 }
+
+body.tg-standalone-module .tg-sidebar{
+  background:#fff;border:1px solid var(--erp-line);padding:12px 10px;
+  box-shadow:var(--erp-shadow);color:var(--erp-ink);
+}
+body.tg-standalone-module .tg-side-label{
+  font-size:10px;font-weight:800;color:#98a2b3;text-transform:uppercase;
+  letter-spacing:.09em;padding:11px 10px 6px;
+}
+body.tg-standalone-module .tg-side-link{
+  display:flex;align-items:center;gap:9px;min-height:40px;margin:2px 0;
+  padding:7px 10px;border-radius:9px;color:#526178;font-size:12px;font-weight:650;
+  text-decoration:none;
+}
+body.tg-standalone-module .tg-side-link.active,
+body.tg-standalone-module .tg-side-link:hover{
+  color:var(--erp-primary);background:var(--erp-primary-soft);
+}
+body.tg-standalone-module .tg-side-icon{
+  width:27px;height:27px;border-radius:8px;background:#f2f4f7;
+  display:grid;place-items:center;font-size:12px;
+}
