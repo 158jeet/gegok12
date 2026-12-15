@@ -18,8 +18,9 @@
 .perf-link{display:inline-block;margin-top:18px;color:#93c5fd;text-decoration:none}
 @media(max-width:600px){.perf-shell{padding:18px 12px}.perf-value{font-size:22px}}
 </style>
-</head>
-<body class="tg-app">
+<link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261215-2' }}"></head>
+<body class="tg-app tg-standalone-module">
+<div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div>
 <main class="perf-shell">
 <div class="perf-top">
 <div><a class="perf-link" style="margin:0 0 12px" href="{{ route('tagore.dashboard') }}">← Back to dashboard</a>
