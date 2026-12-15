@@ -70,10 +70,18 @@
     </head>
     <body class="font-primary antialiased min-h-screen overflow-x-hidden {{ (request()->is('tagore/*') || request()->is('admin/attendance*') || request()->is('teacher/attendance*') || request()->is('admin/feedback*')) ? 'tagore-ui' : '' }} {{ request()->is('tagore/*') ? 'tagore-workspace' : '' }} {{ request()->is('tagore/dashboard') ? 'tagore-dashboard' : ((request()->is('tagore/*') || request()->is('admin/attendance*') || request()->is('teacher/attendance*') || request()->is('admin/feedback*')) ? 'tagore-inner' : '') }}">
         <div id="app">
-            @yield('base-navigation')
+            @if(request()->is('tagore/*'))
+                @include('tagore.partials.workspace-navigation')
+            @else
+                @yield('base-navigation')
+            @endif
             <main class="flex w-full h-full min-h-screen">
                 <div class="sidebar min-h-full">
-                    @yield('base-sidebar')
+                    @if(request()->is('tagore/*'))
+                        @include('tagore.partials.workspace-sidebar')
+                    @else
+                        @yield('base-sidebar')
+                    @endif
                 </div>
                 <div class="bg-gray-200 grow w-full px-4 tagore-content">
                     @yield('base-content')
