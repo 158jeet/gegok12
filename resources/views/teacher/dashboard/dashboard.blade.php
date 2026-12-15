@@ -1,6 +1,25 @@
 @extends('layouts.teacher.layout')
 
 @section('content')
+    @php
+        $teacherSubjects = $dashboard['subject'] ?? [];
+        $teacherClasses = collect($teacherSubjects)->pluck('class')->filter()->unique()->count();
+        $teacherTimetable = $dashboard['timetable'] ?? [];
+        $teacherPeriodsToday = collect($teacherTimetable)->sum(fn ($periods) => is_countable($periods) ? count($periods) : 0);
+        $teacherExams = collect($dashboard['upcomingExam'] ?? [])->sum(fn ($exams) => is_countable($exams) ? count($exams) : 0);
+        $teacherTasks = $dashboard['taskCounts'] ?? [];
+        $teacherOpenTasks = array_sum($teacherTasks);
+        $teacherOverdueTasks = $teacherTasks['Overdue'] ?? 0;
+        $teacherTodayTasks = $teacherTasks['Today'] ?? 0;
+    @endphp
+    <div class="erp-role-kpi-grid" aria-label="Teacher workload overview">
+        <div class="erp-role-kpi"><span>Subjects assigned</span><strong>{{ count($teacherSubjects) }}</strong><small>Your current academic-year subjects</small></div>
+        <div class="erp-role-kpi"><span>Classes assigned</span><strong>{{ $teacherClasses }}</strong><small>Distinct class sections</small></div>
+        <div class="erp-role-kpi"><span>Periods today</span><strong>{{ $teacherPeriodsToday }}</strong><small>From the published timetable</small></div>
+        <div class="erp-role-kpi"><span>Upcoming exams</span><strong>{{ $teacherExams }}</strong><small>Across your assigned classes</small></div>
+        <a class="erp-role-kpi erp-role-kpi-link" href="{{ url('/teacher/dashboard/tasklist/0') }}"><span>Overdue tasks</span><strong>{{ $teacherOverdueTasks }}</strong><small>Open tasks requiring attention</small></a>
+        <a class="erp-role-kpi erp-role-kpi-link" href="{{ url('/teacher/dashboard/tasklist/1') }}"><span>Tasks due today</span><strong>{{ $teacherTodayTasks }}</strong><small>{{ $teacherOpenTasks }} open tasks in total</small></a>
+    </div>
     <div class="w-full lg:mx-2 md:mx-2">
         <h1 class="admin-h1 my-3">Dashboard</h1>
         <!-- start -->
