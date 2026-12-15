@@ -8,7 +8,7 @@
 .inbox-list{display:grid;gap:10px}.inbox-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:15px;border:1px solid var(--tg-line);border-radius:14px;background:var(--tg-card)}.inbox-item.unread{border-left:4px solid var(--tg-accent,#315efb)}.inbox-meta{font-size:12px;color:var(--tg-muted);margin-top:6px}.inbox-message{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:7px}.inbox-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.inbox-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#315efb;margin-right:6px}
 @media(max-width:600px){.inbox-item{grid-template-columns:1fr}.inbox-actions{justify-content:flex-start}}
 </style>
-<link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261215-2' }}"></head>
+<link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261215-3' }}"></head>
 <body class="tg-app tg-standalone-module">
 <div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div><div class="tg-shell">
 <header class="tg-topbar">
