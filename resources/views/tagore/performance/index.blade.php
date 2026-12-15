@@ -20,6 +20,7 @@
 </style>
 <link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261215-2' }}"></head>
 <body class="tg-app tg-standalone-module">
+@include('tagore.partials.workspace-navigation')
 <div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div>
 <main class="perf-shell">
 <div class="perf-top">
