@@ -25,86 +25,86 @@
 <aside class="tg-sidebar">
   <div class="tg-side-label">Workspace</div>
   <a class="tg-side-link active" href="{{ route('tagore.dashboard') }}"><span class="tg-side-icon">⌂</span>Overview</a>
-  <a class="tg-side-link" href="{{ route('tagore.communication.preferences') }}"><span class="tg-side-icon">◉</span>Communication preferences</a>
-  @if($tgDriverRecord)<a class="tg-side-link" href="{{ route('tagore.driver.index') }}"><span class="tg-side-icon">🚌</span>Driver portal</a>@endif
-  <a class="tg-side-link" href="{{ route('tagore.audits.my') }}"><span class="tg-side-icon">✓</span>My audits</a>
+  <a class="tg-side-link {{ request()->routeIs('tagore.communication.preferences') ? 'active' : '' }}" href="{{ route('tagore.communication.preferences') }}"><span class="tg-side-icon">◉</span>Communication preferences</a>
+  @if($tgDriverRecord)<a class="tg-side-link {{ request()->routeIs('tagore.driver.index') ? 'active' : '' }}" href="{{ route('tagore.driver.index') }}"><span class="tg-side-icon">🚌</span>Driver portal</a>@endif
+  <a class="tg-side-link {{ request()->routeIs('tagore.audits.my') ? 'active' : '' }}" href="{{ route('tagore.audits.my') }}"><span class="tg-side-icon">✓</span>My audits</a>
   @if($tgRoles->intersect(['OWNER','PRINCIPAL','COORDINATOR'])->isNotEmpty())
-    <a class="tg-side-link" href="{{ route('tagore.audits.index') }}"><span class="tg-side-icon">◉</span>Audit & alerts</a>
+    <a class="tg-side-link {{ request()->routeIs('tagore.audits.index') ? 'active' : '' }}" href="{{ route('tagore.audits.index') }}"><span class="tg-side-icon">◉</span>Audit & alerts</a>
   @endif
   @if($tgRoles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty())
-    <a class="tg-side-link" href="{{ route('tagore.examinations.index') }}"><span class="tg-side-icon">▤</span>Examinations</a>
-    <a class="tg-side-link" href="{{ route('tagore.homework.index') }}"><span class="tg-side-icon">▤</span>Homework &amp; assignments</a>
-    <a class="tg-side-link" href="{{ route('tagore.payroll.my-payslips') }}"><span class="tg-side-icon">₹</span>My payslips</a>
+    <a class="tg-side-link {{ request()->routeIs('tagore.examinations.index') ? 'active' : '' }}" href="{{ route('tagore.examinations.index') }}"><span class="tg-side-icon">▤</span>Examinations</a>
+    <a class="tg-side-link {{ request()->routeIs('tagore.homework.index') ? 'active' : '' }}" href="{{ route('tagore.homework.index') }}"><span class="tg-side-icon">▤</span>Homework &amp; assignments</a>
+    <a class="tg-side-link {{ request()->routeIs('tagore.payroll.my-payslips') ? 'active' : '' }}" href="{{ route('tagore.payroll.my-payslips') }}"><span class="tg-side-icon">₹</span>My payslips</a>
     @if($tgRoles->contains('OWNER') || $tgRoles->contains('ACCOUNTS') || $tgRoles->intersect(['PRINCIPAL','HR'])->isNotEmpty())
-      <a class="tg-side-link" href="{{ route('tagore.biometric.index') }}"><span class="tg-side-icon">◉</span>Biometric devices</a>
+      <a class="tg-side-link {{ request()->routeIs('tagore.biometric.index') ? 'active' : '' }}" href="{{ route('tagore.biometric.index') }}"><span class="tg-side-icon">◉</span>Biometric devices</a>
     @endif
   @endif
   @if($tgRoles->intersect(['OWNER','PRINCIPAL','COORDINATOR'])->isNotEmpty())
-    <a class="tg-side-link" href="{{ route('tagore.students.lifecycle.index') }}"><span class="tg-side-icon">⇧</span>Student lifecycle &amp; promotion</a>
-    <a class="tg-side-link" href="{{ route('tagore.attendance.corrections.index') }}"><span class="tg-side-icon">✓</span>Attendance corrections</a>
-    <a class="tg-side-link" href="{{ route('tagore.attendance.late-arrivals.index') }}"><span class="tg-side-icon">◷</span>Late-arrival register</a>
-    <a class="tg-side-link" href="{{ route('tagore.tasks.index') }}"><span class="tg-side-icon">✓</span>Work management</a>
-    <a class="tg-side-link" href="{{ route('tagore.staff.leave') }}"><span class="tg-side-icon">◷</span>People & leave</a>
+    <a class="tg-side-link {{ request()->routeIs('tagore.students.lifecycle.index') ? 'active' : '' }}" href="{{ route('tagore.students.lifecycle.index') }}"><span class="tg-side-icon">⇧</span>Student lifecycle &amp; promotion</a>
+    <a class="tg-side-link {{ request()->routeIs('tagore.attendance.corrections.index') ? 'active' : '' }}" href="{{ route('tagore.attendance.corrections.index') }}"><span class="tg-side-icon">✓</span>Attendance corrections</a>
+    <a class="tg-side-link {{ request()->routeIs('tagore.attendance.late-arrivals.index') ? 'active' : '' }}" href="{{ route('tagore.attendance.late-arrivals.index') }}"><span class="tg-side-icon">◷</span>Late-arrival register</a>
+    <a class="tg-side-link {{ request()->routeIs('tagore.tasks.index') ? 'active' : '' }}" href="{{ route('tagore.tasks.index') }}"><span class="tg-side-icon">✓</span>Work management</a>
+    <a class="tg-side-link {{ request()->routeIs('tagore.staff.leave') ? 'active' : '' }}" href="{{ route('tagore.staff.leave') }}"><span class="tg-side-icon">◷</span>People & leave</a>
   @endif
   @if($tgRoles->intersect(['OWNER','PRINCIPAL','HR'])->isNotEmpty())
-    <a class="tg-side-link" href="{{ route('tagore.recruitment.index') }}"><span class="tg-side-icon">♙</span>Recruitment pipeline</a>
-    @if($tgRoles->contains('HR'))<a class="tg-side-link" href="{{ route('tagore.staff.leave') }}"><span class="tg-side-icon">◷</span>People & leave</a>@endif
+    <a class="tg-side-link {{ request()->routeIs('tagore.recruitment.index') ? 'active' : '' }}" href="{{ route('tagore.recruitment.index') }}"><span class="tg-side-icon">♙</span>Recruitment pipeline</a>
+    @if($tgRoles->contains('HR'))<a class="tg-side-link {{ request()->routeIs('tagore.staff.leave') ? 'active' : '' }}" href="{{ route('tagore.staff.leave') }}"><span class="tg-side-icon">◷</span>People & leave</a>@endif
   @endif
   @if($tgRoles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty())
-    <a class="tg-side-link" href="{{ route('tagore.report-cards.index') }}"><span class="tg-side-icon">▤</span>NEP-HPC report cards</a>
+    <a class="tg-side-link {{ request()->routeIs('tagore.report-cards.index') ? 'active' : '' }}" href="{{ route('tagore.report-cards.index') }}"><span class="tg-side-icon">▤</span>NEP-HPC report cards</a>
   @endif
   @if($tgRoles->contains('CASHIER'))
-    <a class="tg-side-link" href="{{ route('tagore.cashier.index') }}"><span class="tg-side-icon">₹</span>Cashier desk</a>
-    <a class="tg-side-link" href="{{ route('tagore.cashier.fees') }}"><span class="tg-side-icon">▤</span>Fee assignments</a>
+    <a class="tg-side-link {{ request()->routeIs('tagore.cashier.index') ? 'active' : '' }}" href="{{ route('tagore.cashier.index') }}"><span class="tg-side-icon">₹</span>Cashier desk</a>
+    <a class="tg-side-link {{ request()->routeIs('tagore.cashier.fees') ? 'active' : '' }}" href="{{ route('tagore.cashier.fees') }}"><span class="tg-side-icon">▤</span>Fee assignments</a>
   @endif
   @if($tgRoles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CASHIER','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty())
-    <a class="tg-side-link" href="{{ route('tagore.admissions.index') }}"><span class="tg-side-icon">↗</span>Admissions</a>
+    <a class="tg-side-link {{ request()->routeIs('tagore.admissions.index') ? 'active' : '' }}" href="{{ route('tagore.admissions.index') }}"><span class="tg-side-icon">↗</span>Admissions</a>
   @endif
   @if($tgRoles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty())
-    <a class="tg-side-link" href="{{ route('tagore.crm.index') }}"><span class="tg-side-icon">▦</span>CRM & growth</a>
+    <a class="tg-side-link {{ request()->routeIs('tagore.crm.index') ? 'active' : '' }}" href="{{ route('tagore.crm.index') }}"><span class="tg-side-icon">▦</span>CRM & growth</a>
   @endif
   @if($tgRoles->intersect(['OWNER','PRINCIPAL','ACCOUNTS'])->isNotEmpty())
-    <a class="tg-side-link" href="{{ route('tagore.fees.manage') }}"><span class="tg-side-icon">₹</span>Fee management</a>
+    <a class="tg-side-link {{ request()->routeIs('tagore.fees.manage') ? 'active' : '' }}" href="{{ route('tagore.fees.manage') }}"><span class="tg-side-icon">₹</span>Fee management</a>
   @endif
   @if($tgRoles->contains('FEE_EDITOR'))
-    <a class="tg-side-link" href="{{ route('tagore.fees.editor') }}"><span class="tg-side-icon">₹</span>Fee editor</a>
+    <a class="tg-side-link {{ request()->routeIs('tagore.fees.editor') ? 'active' : '' }}" href="{{ route('tagore.fees.editor') }}"><span class="tg-side-icon">₹</span>Fee editor</a>
   @endif
   @if($tgRoles->intersect(['OWNER','PRINCIPAL','COORDINATOR','ACCOUNTS','CASHIER'])->isNotEmpty())
-    <a class="tg-side-link" href="{{ route('tagore.fees.accounts') }}"><span class="tg-side-icon">▤</span>Accounts</a>
+    <a class="tg-side-link {{ request()->routeIs('tagore.fees.accounts') ? 'active' : '' }}" href="{{ route('tagore.fees.accounts') }}"><span class="tg-side-icon">▤</span>Accounts</a>
   @endif
   @if($tgRoles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER','ACCOUNTS'])->isNotEmpty())
-    <a class="tg-side-link" href="{{ route('tagore.staff.self') }}"><span class="tg-side-icon">●</span>My workspace</a>
+    <a class="tg-side-link {{ request()->routeIs('tagore.staff.self') ? 'active' : '' }}" href="{{ route('tagore.staff.self') }}"><span class="tg-side-icon">●</span>My workspace</a>
   @endif
   @if($tgIsOwner)
     <div class="tg-side-label">Administration</div>
-    <a class="tg-side-link" href="{{ route('tagore.admin') }}"><span class="tg-side-icon">⚙</span>Administration</a>
-    <a class="tg-side-link" href="{{ route('tagore.academic.structure') }}"><span class="tg-side-icon">▦</span>Academic setup</a>
+    <a class="tg-side-link {{ request()->routeIs('tagore.admin') ? 'active' : '' }}" href="{{ route('tagore.admin') }}"><span class="tg-side-icon">⚙</span>Administration</a>
+    <a class="tg-side-link {{ request()->routeIs('tagore.academic.structure') ? 'active' : '' }}" href="{{ route('tagore.academic.structure') }}"><span class="tg-side-icon">▦</span>Academic setup</a>
   @endif
   @if($tgRoles->contains('OWNER') || $tgRoles->intersect(['PRINCIPAL','COORDINATOR','ACCOUNTS','HR','TRANSPORT','TRANSPORT_INCHARGE','HOSTEL','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE','TEACHER'])->isNotEmpty())
   <div class="tg-side-label">Platform</div>
   @if($tgRoles->contains('OWNER') || $tgRoles->intersect(['PRINCIPAL','COORDINATOR'])->isNotEmpty())
-    <a class="tg-side-link" href="{{ route('tagore.communication.index') }}"><span class="tg-side-icon">✉</span>Communication</a>
+    <a class="tg-side-link {{ request()->routeIs('tagore.communication.index') ? 'active' : '' }}" href="{{ route('tagore.communication.index') }}"><span class="tg-side-icon">✉</span>Communication</a>
   @endif
   @if($tgRoles->contains('OWNER') || $tgRoles->intersect(['PRINCIPAL','COORDINATOR','ACCOUNTS'])->isNotEmpty())
-    <a class="tg-side-link" href="{{ route('tagore.reports.index') }}"><span class="tg-side-icon">▥</span>Reports</a>
+    <a class="tg-side-link {{ request()->routeIs('tagore.reports.index') ? 'active' : '' }}" href="{{ route('tagore.reports.index') }}"><span class="tg-side-icon">▥</span>Reports</a>
   @endif
   @if($tgRoles->intersect(['OWNER','ACCOUNTS'])->isNotEmpty())
-    <a class="tg-side-link" href="{{ route('tagore.reports.usage') }}"><span class="tg-side-icon">◷</span>Usage analytics</a>
+    <a class="tg-side-link {{ request()->routeIs('tagore.reports.usage') ? 'active' : '' }}" href="{{ route('tagore.reports.usage') }}"><span class="tg-side-icon">◷</span>Usage analytics</a>
   @endif
   @if($tgRoles->intersect(['OWNER','PRINCIPAL','COORDINATOR','ACCOUNTS','HR','TEACHER','CASHIER','TRANSPORT','TRANSPORT_INCHARGE','HOSTEL','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE'])->isNotEmpty())
-    <a class="tg-side-link" href="{{ route('tagore.support.index') }}"><span class="tg-side-icon">?</span>Support desk</a>
+    <a class="tg-side-link {{ request()->routeIs('tagore.support.index') ? 'active' : '' }}" href="{{ route('tagore.support.index') }}"><span class="tg-side-icon">?</span>Support desk</a>
   @endif
   @if($tgRoles->intersect(['OWNER','PRINCIPAL','COORDINATOR','ACCOUNTS','HR','TRANSPORT','TRANSPORT_INCHARGE','HOSTEL','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE','TEACHER'])->isNotEmpty())
-    <a class="tg-side-link" href="{{ route('tagore.operations.index') }}"><span class="tg-side-icon">⋮</span>All operations</a>
+    <a class="tg-side-link {{ request()->routeIs('tagore.operations.index') ? 'active' : '' }}" href="{{ route('tagore.operations.index') }}"><span class="tg-side-icon">⋮</span>All operations</a>
   @endif
   @if($tgRoles->intersect(['OWNER','ACCOUNTS','PRINCIPAL','COORDINATOR','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE','TEACHER','LIBRARIAN'])->isNotEmpty())
-    <a class="tg-side-link" href="{{ route('tagore.parity-workflows.index') }}"><span class="tg-side-icon">▤</span>Finance & workflows</a>
+    <a class="tg-side-link {{ request()->routeIs('tagore.parity-workflows.index') ? 'active' : '' }}" href="{{ route('tagore.parity-workflows.index') }}"><span class="tg-side-icon">▤</span>Finance & workflows</a>
   @endif
   @if($tgRoles->intersect(['OWNER','ACCOUNTS','HR'])->isNotEmpty())
-    <a class="tg-side-link" href="{{ route('tagore.device-integrations.index') }}"><span class="tg-side-icon">⌁</span>Device integrations</a>
+    <a class="tg-side-link {{ request()->routeIs('tagore.device-integrations.index') ? 'active' : '' }}" href="{{ route('tagore.device-integrations.index') }}"><span class="tg-side-icon">⌁</span>Device integrations</a>
   @endif
   @endif
   @if($tgRoles->intersect(['OWNER','ACCOUNTS','PRINCIPAL','COORDINATOR','TEACHER','LIBRARIAN','STUDENT','PARENT'])->isNotEmpty())
-    <a class="tg-side-link" href="{{ route('tagore.library.index') }}"><span class="tg-side-icon">▣</span>Library</a>
+    <a class="tg-side-link {{ request()->routeIs('tagore.library.index') ? 'active' : '' }}" href="{{ route('tagore.library.index') }}"><span class="tg-side-icon">▣</span>Library</a>
   @endif
 </aside>
