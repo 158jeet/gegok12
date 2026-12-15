@@ -8,6 +8,7 @@ body{font-family:DejaVu Sans,sans-serif;font-size:12px;color:#17212b}h1{margin-b
 </style>
 <link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261215-2' }}"></head>
 <body class="tg-app tg-standalone-module">
+@include('tagore.partials.workspace-navigation')
 <div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div>
 <h1>Tagore Group — Salary Payslip</h1>
 <p><strong>Institution:</strong> {{ $item->institution_name ?? 'Tagore Group' }}<br>
