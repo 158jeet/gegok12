@@ -283,3 +283,37 @@ body.tg-app .tg-btn.primary{background:var(--erp-primary)!important;border-color
 #app>main>.sidebar:has(.header-wrapper-b) .header-wrapper-b a{
   width:auto;max-width:100%;box-sizing:border-box;
 }
+
+/* Role dashboard summaries: real controller-backed KPIs, not placeholder figures. */
+#app>main>.tagore-content .erp-role-kpi-grid{
+  display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;
+  margin:4px 0 20px;
+}
+#app>main>.tagore-content .erp-role-kpi{
+  display:flex;min-width:0;min-height:104px;flex-direction:column;justify-content:center;
+  gap:5px;padding:15px 17px;background:#fff;border:1px solid var(--erp-line);
+  border-radius:13px;box-shadow:var(--erp-shadow);text-decoration:none;
+}
+#app>main>.tagore-content .erp-role-kpi>span{
+  color:var(--erp-muted);font-size:11px;font-weight:750;letter-spacing:.045em;
+  text-transform:uppercase;
+}
+#app>main>.tagore-content .erp-role-kpi>strong{
+  color:var(--erp-ink);font-size:27px;line-height:1.1;font-weight:850;
+  letter-spacing:-.04em;font-variant-numeric:tabular-nums;
+}
+#app>main>.tagore-content .erp-role-kpi>small{
+  color:var(--erp-muted);font-size:11px;line-height:1.35;
+}
+#app>main>.tagore-content a.erp-role-kpi-link{transition:border-color .15s ease,transform .15s ease}
+#app>main>.tagore-content a.erp-role-kpi-link:hover{
+  border-color:#b8c9ed;transform:translateY(-2px);background:#fbfcff;
+}
+@media(max-width:1050px){
+  #app>main>.tagore-content .erp-role-kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:480px){
+  #app>main>.tagore-content .erp-role-kpi-grid{gap:8px}
+  #app>main>.tagore-content .erp-role-kpi{min-height:94px;padding:12px}
+  #app>main>.tagore-content .erp-role-kpi>strong{font-size:23px}
+}
