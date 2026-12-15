@@ -18,7 +18,7 @@
 .perf-link{display:inline-block;margin-top:18px;color:#93c5fd;text-decoration:none}
 @media(max-width:600px){.perf-shell{padding:18px 12px}.perf-value{font-size:22px}}
 </style>
-<link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261215-2' }}"></head>
+<link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261215-3' }}"></head>
 <body class="tg-app tg-standalone-module">
 @include('tagore.partials.workspace-navigation')
 <div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div>
