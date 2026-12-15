@@ -9,7 +9,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Dashboard · Tagore ERP</title><link rel="icon" type="image/webp" href="{{ asset('uploads/tgi-logo.webp') }}"><link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261204-ui-refresh1' }}">
-<link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261214-1' }}">
+<link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261215-1' }}">
 </head>
 <body class="tg-app">
 <div class="tg-shell">
