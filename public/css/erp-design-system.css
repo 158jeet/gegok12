@@ -265,3 +265,21 @@ body.tg-app .tg-btn.primary{background:var(--erp-primary)!important;border-color
   #app>main>.tagore-content .custom-shadow .text-2xl,
   #app>main>.tagore-content .custom-shadow .text-3xl{font-size:24px!important}
 }
+
+/* Correct the actual role-shell wrapper: each sidebar partial is nested inside
+   .sidebar, so normalize its outer width and surface as well as its menu. */
+#app>main>.sidebar:has(.header-wrapper-b)>div{
+  width:100%!important;min-width:0!important;max-width:none!important;
+  background:#fff!important;color:var(--erp-ink)!important;
+  border:0!important;box-shadow:none!important;
+}
+#app>main>.sidebar:has(.header-wrapper-b)>div>.header-wrapper-b{
+  width:100%!important;min-width:0!important;max-width:none!important;
+  background:#fff!important;color:var(--erp-ink)!important;
+}
+#app>main>.sidebar:has(.header-wrapper-b)>#res_sidebar{
+  width:100%!important;min-width:0!important;background:#fff!important;
+}
+#app>main>.sidebar:has(.header-wrapper-b) .header-wrapper-b a{
+  width:auto;max-width:100%;box-sizing:border-box;
+}
