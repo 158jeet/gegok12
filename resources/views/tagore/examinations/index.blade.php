@@ -8,6 +8,7 @@
 @media(max-width:600px){.exam-shell{padding:18px 12px}.exam-card{padding:14px}}
 </style><link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261215-2' }}"></head>
 <body class="tg-app tg-standalone-module">
+@include('tagore.partials.workspace-navigation')
 <div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div><main class="exam-shell">
 <div class="exam-head"><div><a href="{{ route('tagore.dashboard') }}" class="exam-muted">← Back to dashboard</a><h1 style="font-size:28px;font-weight:800;margin:12px 0 4px">Examinations & results</h1><p class="exam-muted">Create exams, configure subject schedules, enter marks, moderate and publish verified results.</p></div></div>
 @if(session('success'))<div class="exam-alert">{{ session('success') }}</div>@endif
