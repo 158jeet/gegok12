@@ -368,3 +368,30 @@ body.tg-app .tg-btn.primary{background:var(--erp-primary)!important;border-color
   #app>main>.sidebar .tg-shell-sidebar .tg-side-link{flex:0 0 auto;min-height:36px}
   #app>main>.tagore-content{padding:14px 12px!important}
 }
+
+/* Standalone Tagore tools keep their module-specific UI, but no longer lose
+   the institution workspace navigation on the way into an inner page. */
+body.tg-standalone-module{padding-left:248px!important}
+body.tg-standalone-module .tg-standalone-sidebar{
+  position:fixed;left:0;top:0;bottom:0;z-index:80;width:248px;
+  overflow-y:auto;background:#fff;border-right:1px solid var(--erp-line);
+  box-shadow:2px 0 16px rgba(23,36,58,.035);
+}
+body.tg-standalone-module .tg-standalone-sidebar .tg-shell-sidebar{
+  position:static;width:100%;height:100vh;min-height:100vh;
+  border:0;border-radius:0;box-shadow:none;padding:12px 10px;
+}
+@media(max-width:760px){
+  body.tg-standalone-module{padding-left:0!important}
+  body.tg-standalone-module .tg-standalone-sidebar{
+    position:relative;left:auto;top:auto;bottom:auto;width:100%;
+    height:auto;max-height:none;overflow:visible;border-right:0;
+    border-bottom:1px solid var(--erp-line);box-shadow:none;
+  }
+  body.tg-standalone-module .tg-standalone-sidebar .tg-shell-sidebar{
+    display:flex;width:100%;height:auto;min-height:0;gap:4px;
+    overflow-x:auto;overflow-y:hidden;white-space:nowrap;padding:8px 10px;
+  }
+  body.tg-standalone-module .tg-standalone-sidebar .tg-side-label{display:none}
+  body.tg-standalone-module .tg-standalone-sidebar .tg-side-link{flex:0 0 auto;min-height:36px}
+}
