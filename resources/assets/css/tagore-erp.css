@@ -912,3 +912,6 @@ body:not(.tagore-ui):not(.tg-app) .shell,body:not(.tagore-ui):not(.tg-app) .wrap
  body.tg-app details.tg-module-directory>summary{align-items:flex-start;flex-direction:column}
  body.tg-app .tg-directory-count{white-space:normal}
 }
+
+/* Keep wide family fee tables inside the viewport on desktop and mobile. */
+.family-table-wrap{max-width:100%;overflow-x:auto;}
