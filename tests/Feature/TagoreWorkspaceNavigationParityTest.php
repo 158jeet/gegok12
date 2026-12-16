@@ -7,13 +7,12 @@ use Tests\TestCase;
 
 class TagoreWorkspaceNavigationParityTest extends TestCase
 {
-    public function test_owner_workspace_navigation_exposes_all_primary_operational_modules(): void
+    public function test_owner_workspace_navigation_exposes_and_opens_all_primary_operational_modules(): void
     {
         $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
 
         $response = $this->actingAs($owner)->get(route('tagore.dashboard'))->assertOk();
-
-        foreach ([
+        $routes = [
             'tagore.learning.index',
             'tagore.cbt.manage',
             'tagore.olympiad.index',
@@ -26,8 +25,12 @@ class TagoreWorkspaceNavigationParityTest extends TestCase
             'tagore.website.index',
             'tagore.fieldwork.studio',
             'tagore.inbox.index',
-        ] as $routeName) {
-            $response->assertSee(route($routeName), false);
+        ];
+
+        foreach ($routes as $routeName) {
+            $url = route($routeName);
+            $response->assertSee($url, false);
+            $this->actingAs($owner)->get($url)->assertOk();
         }
     }
 }
