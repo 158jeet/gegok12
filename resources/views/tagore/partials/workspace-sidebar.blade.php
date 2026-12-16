@@ -108,7 +108,7 @@
   @endif
   @if($tgRoles->contains('STUDENT'))
     <a class="tg-side-link {{ request()->routeIs('tagore.cbt.*') ? 'active' : '' }}" href="{{ route('tagore.cbt.index') }}"><span class="tg-side-icon">▤</span>Online exam centre</a>
-    <a class="tg-side-link {{ request()->routeIs('tagore.olympiad.*') ? 'active' : '' }}" href="{{ route('tagore.olympiad.index') }}"><span class="tg-side-icon">★</span>Olympiad events</a>
+
   @endif
   @if($tgRoles->contains('STUDENT'))
     <a class="tg-side-link {{ request()->routeIs('tagore.olympiad.*') ? 'active' : '' }}" href="{{ route('tagore.olympiad.index') }}"><span class="tg-side-icon">★</span>Olympiad events</a>
