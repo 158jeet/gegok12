@@ -21,6 +21,11 @@ async function inspectPage(page, role, index, findings) {
   const geometry = await page.evaluate(() => ({
     viewportWidth: innerWidth,
     documentWidth: document.documentElement.scrollWidth,
+    overflowElements: [...document.querySelectorAll('body *')].map(el => {
+      const r = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      return {tag:el.tagName.toLowerCase(),id:el.id||'',className:typeof el.className==='string'?el.className.slice(0,120):'',left:Math.round(r.left*100)/100,right:Math.round(r.right*100)/100,width:Math.round(r.width*100)/100,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth,overflowX:style.overflowX,display:style.display,position:style.position};
+    }).filter(el => el.right > innerWidth + 1 || el.scrollWidth > el.clientWidth + 2).slice(0,30),
     title: document.title,
     visibleControls: [...document.querySelectorAll('button, input, select, textarea, [role="button"], a[href]')]
       .filter(el => {
@@ -41,7 +46,7 @@ async function inspectPage(page, role, index, findings) {
       }))
   }));
   if (geometry.documentWidth > geometry.viewportWidth + 2) {
-    findings.push({ role, pathname, type: 'horizontal-overflow', viewport: geometry.viewportWidth, document: geometry.documentWidth });
+    findings.push({ role, pathname, type: 'horizontal-overflow', viewport: geometry.viewportWidth, document: geometry.documentWidth, elements: geometry.overflowElements });
   }
   await page.screenshot({ path: baseDir + '/' + name + '.png', fullPage: true, animations: 'disabled' });
   return { role, pathname, title: geometry.title, controls: geometry.visibleControls };
