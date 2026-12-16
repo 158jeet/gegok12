@@ -27,7 +27,7 @@ class TagoreStudentLifecycleActionsTest extends TestCase
         $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
         $sourceInstitution = DB::table('tagore_institutions')->where('school_id', $owner->school_id)
             ->where('status', 'active')->whereNull('deleted_at')->firstOrFail();
-        $targetSchool = School::factory()->create();
+        $targetSchool = School::factory()->create(['name' => 'Lifecycle Target ' . Str::uuid()]);
         $targetInstitutionId = DB::table('tagore_institutions')->insertGetId([
             'tagore_group_id' => $sourceInstitution->tagore_group_id,
             'school_id' => $targetSchool->id,

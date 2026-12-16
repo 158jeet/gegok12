@@ -59,7 +59,9 @@ body.tg-app .shell a{font-weight:650}
   body.tg-app .shell>table th,
   body.tg-app .shell>table td{max-width:70vw}
 }
-</style><link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261204-ui-refresh1' }}"></head><body class="tg-app"><div class="shell">
+</style><link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261204-ui-refresh1' }}"><link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261215-3' }}"></head><body class="tg-app tg-standalone-module">
+@include('tagore.partials.workspace-navigation')
+<div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div><div class="shell">
 <header class="task-hero">
   <div>
     <a class="task-back" href="{{ route('tagore.dashboard') }}">Back to dashboard</a>

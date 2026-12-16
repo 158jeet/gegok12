@@ -28,7 +28,13 @@ class DashboardController extends Controller
         $school_id  = Auth::user()->school_id;
 
         $dashboard = $this->teacherDashboard( $school_id, $teacher_id );
-        
+        $dashboard['taskCounts'] = Task::where([['school_id', $school_id], ['task_status', 0]])
+            ->ByType('to_me', $teacher_id)
+            ->get()
+            ->groupBy('Flag')
+            ->map->count()
+            ->all();
+
         return view( '/teacher/dashboard/dashboard',['dashboard' => $dashboard]);
     }
 

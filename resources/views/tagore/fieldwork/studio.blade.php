@@ -3,8 +3,9 @@
 <link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261204-ui-refresh1' }}">
 <style>
 body{margin:0;background:#f3f6fb;color:#172033;font:15px system-ui}.shell{max-width:1100px;margin:auto;padding:24px 16px}.panel{background:white;border:1px solid #e2e8f0;border-radius:14px;padding:18px;margin:14px 0}.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.field{display:flex;flex-direction:column;gap:5px;margin:8px 0}label{font-size:13px;font-weight:650}input,select,textarea,button{font:inherit;border:1px solid #cbd5e1;border-radius:8px;padding:10px}textarea{min-height:130px}button{background:#173b69;color:white;border:0;cursor:pointer}.muted{color:#64748b;font-size:13px}.item{padding:10px;border:1px solid #e2e8f0;border-radius:9px;margin:8px 0}.stack{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.hidden{display:none}.error{color:#b42318}@media(max-width:700px){.grid{grid-template-columns:1fr}}
-</style></head>
-<body class="tg-app"><main class="shell">
+</style><link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261215-3' }}"></head>
+<body class="tg-app tg-standalone-module">
+<div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div><main class="shell">
 <header class="panel"><strong>Tagore ERP · Admissions Fieldwork Studio</strong><p class="muted">Build reusable forms, publish immutable versions, assign campaigns and submit field enquiries.</p><a href="{{ route('tagore.dashboard') }}">← Dashboard</a></header>
 <div id="notice" class="panel hidden" role="status"></div>
 @if($canManage)
