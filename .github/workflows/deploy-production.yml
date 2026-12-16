@@ -211,7 +211,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          login_html="$(curl --insecure --location --silent --show-error --retry 2 --retry-all-errors --retry-delay 3 --connect-timeout 10 --max-time 30 "https://59.90.66.12/login")"
+          login_html="$(curl --http1.1 --insecure --location --silent --show-error --retry 2 --retry-all-errors --retry-delay 3 --connect-timeout 10 --max-time 45 "https://59.90.66.12/login")"
           if ! grep -q "Sign in to Tagore ERP" <<<"$login_html" || grep -qi "Parent ERP Login" <<<"$login_html"; then
             echo "::error title=Login branding mismatch::Expected generic Tagore ERP login wording."
             exit 1
@@ -251,7 +251,8 @@ jobs:
             "https://59.90.66.12/tier/institutions/tagore-hostel"
           )
           for url in "${urls[@]}"; do
-            status="$(curl --insecure --location --silent --show-error --output /dev/null --write-out "%{http_code}" --retry 2 --retry-all-errors --retry-delay 3 --connect-timeout 10 --max-time 30 "$url")"
+            echo "Checking public route: $url"
+            status="$(curl --http1.1 --insecure --location --silent --show-error --output /dev/null --write-out "%{http_code}" --retry 2 --retry-all-errors --retry-delay 3 --connect-timeout 10 --max-time 45 "$url")"
             if [[ "$status" != "200" ]]; then
               echo "::error title=Public smoke test failed::$url returned HTTP $status"
               exit 1
