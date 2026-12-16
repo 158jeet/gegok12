@@ -488,3 +488,14 @@ body.tg-standalone-module .tg-ad-grid{min-width:0;max-width:100%}
 @media(max-width:760px){
   body.tg-standalone-module>.tg-admissions{margin-left:0}
 }
+
+
+/* Standalone module content must sit beside the fixed workspace rail.
+   The sidebar is fixed and does not participate in normal document flow. */
+@media(min-width:761px){
+  body.tg-standalone-module>.tg-shell{
+    margin-left:248px;
+    width:calc(100% - 248px);
+    min-width:0;
+  }
+}
