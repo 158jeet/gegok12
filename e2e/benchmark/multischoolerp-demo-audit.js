@@ -11,6 +11,8 @@ const ROLES = [
   { key: 'accountant', slug: 'accountant', label: 'Accountant' },
   { key: 'parent', slug: 'parent', label: 'Student / Parent' },
 ];
+const ROLE_FILTER = process.env.DEMO_AUDIT_ROLE_KEYS ? new Set(process.env.DEMO_AUDIT_ROLE_KEYS.split(',').map(value => value.trim()).filter(Boolean)) : null;
+const ACTIVE_ROLES = ROLE_FILTER ? ROLES.filter(role => ROLE_FILTER.has(role.key)) : ROLES;
 const MAX_PAGES = Math.max(1, Number(process.env.DEMO_AUDIT_MAX_PAGES_PER_ROLE || 1200)); // Safety cap applies to distinct route templates, not records
 const DELAY = Math.max(0, Number(process.env.DEMO_AUDIT_DELAY_MS || 650));
 const OUT = path.resolve(__dirname, '..', 'benchmark-output');
@@ -18,7 +20,24 @@ const SHOTS = path.join(OUT, 'screenshots');
 fs.mkdirSync(SHOTS, { recursive: true });
 
 const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function gotoWithRetry(page, url, options = {}) {
+  const timeout = options.timeout || 45000;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try { return await page.goto(url, { ...options, timeout }); }
+    catch (error) {
+      const message = String(error);
+      if (/Download is starting|net::ERR_ABORTED/i.test(message) || attempt === 2 || !/Timeout|ERR_TIMED_OUT|ERR_CONNECTION|ERR_NETWORK_CHANGED/i.test(message)) throw error;
+      await page.waitForTimeout(1500 * (attempt + 1));
+    }
+  }
+  throw new Error('Navigation retry exhausted for ' + url);
+}
 const safeName = value => value.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 65) || 'page';
+
+function isDownloadUrl(href) {
+  try { const u = new URL(href, BASE); return u.origin === BASE.origin && /(?:\/(?:template|sample-zip|pdf|excel|csv|workbook|evaluated-pdf)|\/invoice\/\d+)(?:\/|$)/i.test(u.pathname); } catch { return false; }
+}
 
 function canonicalPageKey(input) {
   const u = input instanceof URL ? new URL(input.href) : new URL(input, BASE);
@@ -38,7 +57,7 @@ function canonicalPageKey(input) {
 function safeInternalUrl(href) {
   try {
     const u = new URL(href, BASE);
-    if (u.origin !== BASE.origin || !['http:', 'https:'].includes(u.protocol)) return null;
+    if (u.origin !== BASE.origin || !['http:', 'https:'].includes(u.protocol) || isDownloadUrl(u.href) || /(?:^|\/)\.(?:env|git|svn|hg)(?:\/|$)/i.test(u.pathname)) return null;
     if (/\.(?:png|jpe?g|gif|svg|webp|pdf|zip|xlsx?|docx?|mp4|mp3|css|js|woff2?)(?:$|\?)/i.test(u.pathname)) return null;
     if (/(?:logout|signout|delete|destroy|remove|force-delete|download|export|print|payment|checkout|razorpay|stripe)/i.test(u.pathname)) return null;
     if (u.pathname === '/' || u.pathname.startsWith('/demo-login/')) return null;
@@ -86,7 +105,7 @@ async function inspectPage(page, role, index) {
       horizontalOverflow: document.documentElement.scrollWidth > innerWidth + 2,
       headings, nav: nav.slice(0, 15), links, buttons, fields, tables, cards,
       bodyText: text(document.body).slice(0, 16000),
-      forms: [...document.forms].map(form => ({ action: form.action, method: (form.method || 'get').toUpperCase(), fields: [...form.elements].map(el => ({ name: el.name || null, type: el.type || el.tagName.toLowerCase(), required: !!el.required })).slice(0, 80) })),
+      forms: [...document.forms].map(form => ({ action: form.action, method: (form.getAttribute('method') || 'get').toUpperCase(), fields: [...form.elements].map(el => ({ name: el.name || null, type: el.type || el.tagName.toLowerCase(), required: !!el.required })).slice(0, 80) })),
     };
   }, { role, index });
 }
@@ -95,7 +114,7 @@ async function main() {
   const browser = await chromium.launch({ headless: true, executablePath: process.env.PLAYWRIGHT_EXECUTABLE_PATH || undefined });
   const results = [];
   try {
-    for (const role of ROLES) {
+    for (const role of ACTIVE_ROLES) {
       const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, ignoreHTTPSErrors: false });
       const page = await context.newPage();
       // Some demo pages open native alerts while loading. Dismiss them safely; a page can
@@ -103,16 +122,18 @@ async function main() {
       page.on('dialog', dialog => { void dialog.dismiss().catch(() => {}); });
       page.setDefaultNavigationTimeout(25000);
       const consoleErrors = [];
+      const resourceErrors = [];
       const failedResponses = [];
-      page.on('console', msg => { if (msg.type() === 'error') consoleErrors.push(msg.text().slice(0, 500)); });
+      page.on('console', msg => { if (msg.type() === 'error') { const message = msg.text().slice(0, 500); if (/Failed to load resource/i.test(message)) resourceErrors.push(message); else consoleErrors.push(message); } });
       page.on('pageerror', err => consoleErrors.push(String(err).slice(0, 500)));
       page.on('response', res => { if (res.status() >= 400) failedResponses.push({ status: res.status(), url: res.url() }); });
       const queue = [];
       const visited = new Set();
-      const roleResult = { role: role.label, slug: role.slug, pages: [], errors: [], consoleErrors, failedResponses };
+      const roleResult = { role: role.label, slug: role.slug, pages: [], errors: [], warnings: [], downloads: [], consoleErrors, resourceErrors, failedResponses };
+      const retriedAfterSessionExpiry = new Set();
       try {
         const entry = new URL('/demo-login/' + role.slug, BASE).href;
-        const response = await page.goto(entry, { waitUntil: 'domcontentloaded' });
+        const response = await gotoWithRetry(page, entry, { waitUntil: 'domcontentloaded', timeout: 45000 });
         await page.waitForTimeout(1300);
         if (response && response.status() >= 400) throw new Error('Quick demo entry returned HTTP ' + response.status());
         queue.push(page.url());
@@ -123,13 +144,19 @@ async function main() {
           if (visited.has(key)) continue;
           visited.add(key);
           try {
-            const res = await page.goto(target, { waitUntil: 'domcontentloaded', timeout: 25000 });
+            const res = await gotoWithRetry(page, target, { waitUntil: 'domcontentloaded', timeout: 25000 });
             await page.waitForTimeout(DELAY);
             // Expand only explicit navigation disclosure controls; never click arbitrary page actions.
             await page.locator('nav button[aria-expanded="false"], aside button[aria-expanded="false"], [role="navigation"] button[aria-expanded="false"], nav [role="button"][aria-expanded="false"], aside [role="button"][aria-expanded="false"]').evaluateAll(els => els.forEach(el => el.click())).catch(() => {});
             await page.waitForTimeout(150);
             const record = await inspectPage(page, role.label, roleResult.pages.length + 1);
+            if (record.url.includes('/login') && !record.url.includes('/demo-login/') && !target.includes('/login')) {
+              if (!retriedAfterSessionExpiry.has(key)) { retriedAfterSessionExpiry.add(key); visited.delete(key); await gotoWithRetry(page, entry, { waitUntil: 'domcontentloaded', timeout: 45000 }); await page.waitForTimeout(1300); queue.unshift(target); }
+              else roleResult.warnings.push('Role session expired again while revisiting ' + key + '; route was not classified as an application failure.');
+              continue;
+            }
             record.httpStatus = res ? res.status() : null;
+            record.downloadLinks = record.links.filter(link => isDownloadUrl(link.href)).map(link => ({ text: link.text, href: link.href }));
             record.screenshot = path.relative(OUT, path.join(SHOTS, role.key + '-' + String(roleResult.pages.length + 1).padStart(2,'0') + '-' + safeName(new URL(page.url()).pathname) + '.jpg'));
             await page.screenshot({ path: path.join(OUT, record.screenshot), fullPage: true, type: 'jpeg', quality: 55, animations: 'disabled', timeout: 15000 }).catch(e => roleResult.errors.push('Desktop screenshot: ' + String(e).slice(0,250)));
             // Capture the same screen at a narrow mobile viewport; this is still read-only.
@@ -141,7 +168,7 @@ async function main() {
               documentHeight: document.documentElement.scrollHeight,
               horizontalOverflow: document.documentElement.scrollWidth > innerWidth + 2,
             }));
-            record.mobileScreenshot = path.relative(OUT, path.join(SHOTS, role.key + '-' + String(roleResult.pages.length + 1).padStart(4,'0') + '-mobile-' + safeName(new URL(page.url()).pathname) + '.png'));
+            record.mobileScreenshot = path.relative(OUT, path.join(SHOTS, role.key + '-' + String(roleResult.pages.length + 1).padStart(4,'0') + '-mobile-' + safeName(new URL(page.url()).pathname) + '.jpg'));
             await page.screenshot({ path: path.join(OUT, record.mobileScreenshot), fullPage: true, type: 'jpeg', quality: 55, animations: 'disabled', timeout: 15000 }).catch(e => roleResult.errors.push('Mobile screenshot: ' + String(e).slice(0,250)));
             await page.setViewportSize({ width: 1440, height: 1000 });
             roleResult.pages.push(record);
@@ -151,11 +178,10 @@ async function main() {
               const linkKey = canonicalPageKey(u);
               if (!visited.has(linkKey) && !queue.some(q => { const x = new URL(q); return canonicalPageKey(x) === linkKey; })) queue.push(u.href);
             }
-            if (record.url.includes('/login') && !record.url.includes('/demo-login/')) {
-              roleResult.errors.push('Session returned to login while crawling ' + key);
-            }
           } catch (error) {
-            roleResult.errors.push(target + ': ' + String(error).slice(0, 500));
+            if (/Download is starting/i.test(String(error))) roleResult.downloads.push(target);
+            else if (/net::ERR_ABORTED/i.test(String(error))) roleResult.warnings.push('Navigation was interrupted by the browser while visiting ' + target);
+            else roleResult.errors.push(target + ': ' + String(error).slice(0, 500));
           }
           await sleep(DELAY);
         }
@@ -185,9 +211,9 @@ async function main() {
     auditMode: 'read-only GET navigation; no forms submitted; no write actions clicked',
     generatedAt: new Date().toISOString(),
     roles: results.map(r => ({
-      role: r.role, entry: '/demo-login/' + r.slug, pagesInspected: r.pages.length, uniqueRouteTemplates: r.visitedCount || 0, canonicalRouteTemplates: r.canonicalRouteTemplates || [], httpStatusCounts: r.httpStatusCounts || {}, pagesQueuedButNotVisited: r.pagesQueuedButNotVisited || 0, routeTemplateCapReached: !!r.routeTemplateCapReached, mobileOverflowPages: r.pages.filter(p => p.mobileViewport?.horizontalOverflow).length,
+      role: r.role, entry: '/demo-login/' + r.slug, pagesInspected: r.pages.length, downloadLinksSkipped: r.downloads.length + r.pages.reduce((n, page) => n + (page.downloadLinks?.length || 0), 0), uniqueRouteTemplates: r.visitedCount || 0, canonicalRouteTemplates: r.canonicalRouteTemplates || [], httpStatusCounts: r.httpStatusCounts || {}, pagesQueuedButNotVisited: r.pagesQueuedButNotVisited || 0, routeTemplateCapReached: !!r.routeTemplateCapReached, mobileOverflowPages: r.pages.filter(p => p.mobileViewport?.horizontalOverflow).length,
       pageTitles: r.pages.map(p => ({ url: p.url, title: p.title, headings: p.headings })),
-      errors: r.errors, consoleErrors: r.consoleErrors.slice(0, 30),
+      errors: r.errors, warnings: r.warnings, downloads: r.downloads, consoleErrors: r.consoleErrors.slice(0, 30), resourceErrors: r.resourceErrors.slice(0, 60),
       failedResponses: r.failedResponses.slice(0, 60),
       forms: r.pages.flatMap(p => p.forms.map(f => ({ page: p.url, ...f }))),
       notificationsIndicators: r.pages.flatMap(p => p.links.concat(p.buttons).filter(x => /notification|notice|message|alert|reminder|inbox|announcement|communication/i.test((x.text || '') + ' ' + (x.href || '') + ' ' + (x.aria || ''))).map(x => ({ page: p.url, ...x }))),
@@ -207,16 +233,19 @@ async function main() {
     '',
     '## Role coverage',
     '',
-    '| Role | Visits | Unique templates | Queued | HTTP failures | Forms | Tables | Mobile overflow | Console errors | Audit errors |',
-    '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
+    '| Role | Visits | Unique templates | Queued | HTTP failures | Forms | Tables | Mobile overflow | JavaScript errors | Resource errors | Downloads skipped | Audit errors |',
+    '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
   ];
   for (const r of results) {
     const pages = r.pages;
-    lines.push('| ' + r.role + ' | ' + pages.length + ' | ' + (r.visitedCount || 0) + ' | ' + (r.pagesQueuedButNotVisited || 0) + ' | ' + pages.filter(p => p.httpStatus >= 400).length + ' | ' + pages.reduce((n,p)=>n+p.forms.length,0) + ' | ' + pages.reduce((n,p)=>n+p.tables.length,0) + ' | ' + pages.filter(p=>p.mobileViewport?.horizontalOverflow).length + ' | ' + r.consoleErrors.length + ' | ' + r.errors.length + ' |');
+    lines.push('| ' + r.role + ' | ' + pages.length + ' | ' + (r.visitedCount || 0) + ' | ' + (r.pagesQueuedButNotVisited || 0) + ' | ' + pages.filter(p => p.httpStatus >= 400).length + ' | ' + pages.reduce((n,p)=>n+p.forms.length,0) + ' | ' + pages.reduce((n,p)=>n+p.tables.length,0) + ' | ' + pages.filter(p=>p.mobileViewport?.horizontalOverflow).length + ' | ' + r.consoleErrors.length + ' | ' + r.resourceErrors.length + ' | ' + (r.downloads.length + pages.reduce((n, page) => n + (page.downloadLinks?.length || 0), 0)) + ' | ' + r.errors.length + ' |');
   }
   for (const r of results) {
     lines.push('', '## ' + r.role, '');
     if (r.errors.length) lines.push('**Crawl errors:** ' + r.errors.join('; '), '');
+    if (r.warnings.length) lines.push('**Crawl warnings:** ' + r.warnings.join('; '), '');
+    const skippedDownloads = [...new Set(r.downloads.concat(r.pages.flatMap(page => (page.downloadLinks || []).map(link => link.href))))];
+    if (skippedDownloads.length) lines.push('**Download endpoints skipped:** ' + skippedDownloads.join('; '), '');
     for (const p of r.pages) {
       lines.push('### ' + (p.title || p.url), '', '- URL: ' + p.url, '- HTTP: ' + p.httpStatus, '- Screenshot: ' + p.screenshot, '- Headings: ' + p.headings.map(h=>h.text).join(' / '), '- Forms: ' + p.forms.length + '; fields: ' + p.fields.length + '; tables: ' + p.tables.length, '- Horizontal overflow: ' + p.horizontalOverflow, '- Navigation links: ' + p.links.length, '- Actions/buttons: ' + p.buttons.map(b=>b.text).filter(Boolean).slice(0,25).join(' | '), '');
       if (p.fields.length) lines.push('**Fields:** ' + p.fields.map(f => [f.label || f.name || f.id || f.type, f.required ? '(required)' : ''].filter(Boolean).join(' ')).join('; '), '');

@@ -1,6 +1,6 @@
 @extends('layouts.app')
 @section('base-content')
-<link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261209-financial-statements-mobile1' }}">
+<link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261214-visual-system1' }}">
 <style>
 .tg-app,.tg-shell{min-width:0;max-width:100%;overflow-x:clip}
 .tg-grid,.tg-grid>*,.tg-card,.tg-table-wrap{min-width:0;max-width:100%}

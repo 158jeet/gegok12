@@ -1,6 +1,6 @@
 @extends('layouts.app')
 @section('base-content')
-<link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261204-ui-refresh1' }}">
+<link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261214-visual-system1' }}">
 <style>
 .tg-hostel-tools{display:flex;gap:10px;align-items:end;flex-wrap:wrap;margin-bottom:16px}
 .tg-hostel-tools label{display:flex;flex-direction:column;gap:5px;min-width:220px;color:var(--tg-muted);font-size:12px;font-weight:700}
