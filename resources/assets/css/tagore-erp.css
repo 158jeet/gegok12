@@ -914,4 +914,4 @@ body:not(.tagore-ui):not(.tg-app) .shell,body:not(.tagore-ui):not(.tg-app) .wrap
 }
 
 /* Keep wide family fee tables inside the viewport on desktop and mobile. */
-.family-table-wrap{max-width:100%;overflow-x:auto;}
+.family-table-wrap{width:100%;min-width:0;max-width:100%;overflow-x:auto;box-sizing:border-box;}
