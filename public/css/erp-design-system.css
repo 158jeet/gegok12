@@ -451,3 +451,24 @@ body.tg-standalone-module:has(>header.tg-shell-topbar) .tg-standalone-sidebar .t
     height:auto;min-height:0;
   }
 }
+
+
+/* Admissions CRM sits beside a fixed workspace rail. Its legacy 100% width
+   included the viewport rather than the remaining content column, producing
+   a 248px desktop document overflow for every authenticated role. */
+body.tg-standalone-module>.tg-admissions{
+  width:calc(100vw - var(--erp-sidebar-width));
+  max-width:calc(100vw - var(--erp-sidebar-width));
+  min-width:0;margin:0;box-sizing:border-box;
+}
+body.tg-standalone-module>.tg-admissions>.tg-ad-shell{
+  width:100%;max-width:1440px;min-width:0;margin:0 auto;
+}
+body.tg-standalone-module .tg-ad-filters,
+body.tg-standalone-module .tg-ad-two,
+body.tg-standalone-module .tg-ad-grid{min-width:0;max-width:100%}
+@media(max-width:760px){
+  body.tg-standalone-module>.tg-admissions{
+    width:100%;max-width:100%;margin:0;
+  }
+}
