@@ -126,10 +126,10 @@ jobs:
         with:
           node-version: '22'
       - name: Build application assets for Blade rendering
-        run: npm install --no-audit --no-fund && npm run production
+        run: npm install --no-audit --no-fund --fetch-retries=5 --fetch-timeout=120000 && npm run production
       - name: Install browser E2E dependencies
         working-directory: e2e
-        run: npm install --no-audit --no-fund
+        run: npm install --no-audit --no-fund --fetch-retries=5 --fetch-timeout=120000
       - name: Install Chromium
         working-directory: e2e
         run: npx playwright install --with-deps chromium
@@ -353,7 +353,7 @@ jobs:
         with:
           node-version: '22'
       - name: Install npm dependencies
-        run: npm install --no-audit --no-fund
+        run: npm install --no-audit --no-fund --fetch-retries=5 --fetch-timeout=120000
       - name: Build frontend
         run: npm run build
 
