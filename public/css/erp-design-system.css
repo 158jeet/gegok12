@@ -472,3 +472,19 @@ body.tg-standalone-module .tg-ad-grid{min-width:0;max-width:100%}
     width:100%;max-width:100%;margin:0;
   }
 }
+
+
+/* Keep the fixed rail out of the document box model. Body padding expanded
+   scrollWidth even after the CRM child was constrained; offset the workspace
+   itself instead so the viewport remains exactly viewport-wide. */
+@media(min-width:761px){
+  body.tg-standalone-module{padding-left:0!important}
+  body.tg-standalone-module>.tg-admissions{
+    margin-left:var(--erp-sidebar-width);
+    width:calc(100vw - var(--erp-sidebar-width));
+    max-width:calc(100vw - var(--erp-sidebar-width));
+  }
+}
+@media(max-width:760px){
+  body.tg-standalone-module>.tg-admissions{margin-left:0}
+}
