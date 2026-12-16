@@ -131,7 +131,7 @@ class TagoreFeeDiscountRequestTest extends TestCase
 
         $unassigned = User::factory()->create([
             'name' => 'Unassigned fee student',
-            'email' => 'unassigned-discount-' . bin2hex(random_bytes(4)) . '@example.invalid',
+            'email' => 'unassigned-discount-'.bin2hex(random_bytes(4)).'@example.invalid',
             'school_id' => $institution->school_id,
             'usergroup_id' => 6,
         ]);
@@ -197,7 +197,7 @@ class TagoreFeeDiscountRequestTest extends TestCase
 
         $teacher = User::factory()->create([
             'name' => 'Discount Request Teacher',
-            'email' => 'discount-teacher-' . bin2hex(random_bytes(4)) . '@example.invalid',
+            'email' => 'discount-teacher-'.bin2hex(random_bytes(4)).'@example.invalid',
             'school_id' => $institution->school_id,
             'usergroup_id' => 5,
         ]);
@@ -213,7 +213,7 @@ class TagoreFeeDiscountRequestTest extends TestCase
 
         $student = User::factory()->create([
             'name' => 'Discount Request Student',
-            'email' => 'discount-student-' . bin2hex(random_bytes(4)) . '@example.invalid',
+            'email' => 'discount-student-'.bin2hex(random_bytes(4)).'@example.invalid',
             'school_id' => $institution->school_id,
             'usergroup_id' => 6,
         ]);
@@ -240,7 +240,7 @@ class TagoreFeeDiscountRequestTest extends TestCase
             'academic_year_id' => $academicYear->id,
             'user_id' => $student->id,
             'standardLink_id' => $standardLinkId,
-            'roll_number' => 'QA-' . $student->id,
+            'roll_number' => 'QA-'.$student->id,
             'created_at' => now(),
             'updated_at' => now(),
         ]);

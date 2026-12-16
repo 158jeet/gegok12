@@ -177,13 +177,15 @@ class FeeDiscountRequestController extends Controller
                 'status' => 'pending',
             ]);
             foreach ($this->managerIds((int) $obligation->institution_id) as $managerId) {
-                if ($managerId !== $userId) $this->notifyUser($managerId, 'Fee discount approval requested', $student->name . ' has a teacher fee-discount request of ₹' . number_format($amount, 2) . '.', '/tagore/fees/discount-requests');
+                if ($managerId !== $userId) {
+                    $this->notifyUser($managerId, 'Fee discount approval requested', $student->name.' has a teacher fee-discount request of ₹'.number_format($amount, 2).'.', '/tagore/fees/discount-requests');
+                }
             }
 
             return $id;
         });
 
-        return back()->with('success', 'Fee discount request #' . $requestId . ' submitted for approval.');
+        return back()->with('success', 'Fee discount request #'.$requestId.' submitted for approval.');
     }
 
     public function decide(Request $request, int $requestId, AuditService $audit)
@@ -233,7 +235,7 @@ class FeeDiscountRequestController extends Controller
             ]);
 
             $this->recordEvent($requestId, $userId, $data['decision'], $oldStatus, $data['decision'], $approvedAmount, $note ?: null);
-            $audit->record($request, 'FEE_DISCOUNT_' . strtoupper($data['decision']), 'tagore_fee_discount_requests', $requestId, (int) $discountRequest->institution_id, [
+            $audit->record($request, 'FEE_DISCOUNT_'.strtoupper($data['decision']), 'tagore_fee_discount_requests', $requestId, (int) $discountRequest->institution_id, [
                 'status' => $oldStatus,
                 'requested_amount' => (float) $discountRequest->requested_amount,
             ], [
@@ -242,11 +244,11 @@ class FeeDiscountRequestController extends Controller
                 'decision_note' => $note ?: null,
                 'fee_obligation_id' => (int) $discountRequest->fee_obligation_id,
             ]);
-            $amountText = $approvedAmount === null ? '' : ' Approved amount: ₹' . number_format($approvedAmount, 2) . '.';
-            $this->notifyUser((int) $discountRequest->requested_by, 'Fee discount request ' . $data['decision'], 'Your fee discount request #' . $requestId . ' was ' . $data['decision'] . '.' . $amountText . ($note !== '' ? ' Note: ' . $note : ''), '/tagore/fees/discount-requests');
+            $amountText = $approvedAmount === null ? '' : ' Approved amount: ₹'.number_format($approvedAmount, 2).'.';
+            $this->notifyUser((int) $discountRequest->requested_by, 'Fee discount request '.$data['decision'], 'Your fee discount request #'.$requestId.' was '.$data['decision'].'.'.$amountText.($note !== '' ? ' Note: '.$note : ''), '/tagore/fees/discount-requests');
         });
 
-        return back()->with('success', 'Fee discount request ' . $data['decision'] . '.');
+        return back()->with('success', 'Fee discount request '.$data['decision'].'.');
     }
 
     private function applyApprovedDiscount(object $discountRequest, float $amount, int $approverId): void
@@ -278,7 +280,9 @@ class FeeDiscountRequestController extends Controller
 
         $remaining = $amount;
         foreach ($items as $item) {
-            if ($remaining <= 0.009) break;
+            if ($remaining <= 0.009) {
+                break;
+            }
             $allocation = min($remaining, (float) $item->outstanding_amount);
             DB::table('tagore_fee_obligation_items')->where('id', $item->id)->update([
                 'discount_amount' => round((float) $item->discount_amount + $allocation, 2),
@@ -305,7 +309,9 @@ class FeeDiscountRequestController extends Controller
             }
             $remaining = $amount;
             foreach ($installments as $installment) {
-                if ($remaining <= 0.009) break;
+                if ($remaining <= 0.009) {
+                    break;
+                }
                 $allocation = min($remaining, (float) $installment->outstanding_amount);
                 $newOutstanding = round((float) $installment->outstanding_amount - $allocation, 2);
                 $newAmount = round((float) $installment->amount - $allocation, 2);
@@ -368,7 +374,9 @@ class FeeDiscountRequestController extends Controller
             ->whereIn('role.code', self::MANAGER_ROLES)
             ->where(function ($query) use ($institutionId) {
                 $query->where('ur.institution_id', $institutionId)
-                    ->orWhere(function ($owner) { $owner->whereNull('ur.institution_id')->where('role.code', 'OWNER'); });
+                    ->orWhere(function ($owner) {
+                        $owner->whereNull('ur.institution_id')->where('role.code', 'OWNER');
+                    });
             })
             ->where(fn ($query) => $query->whereNull('ur.start_date')->orWhereDate('ur.start_date', '<=', today()))
             ->where(fn ($query) => $query->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', today()))
@@ -377,7 +385,9 @@ class FeeDiscountRequestController extends Controller
 
     private function notifyUser(int $userId, string $title, string $message, string $url): void
     {
-        if (!DB::table('users')->where('id', $userId)->exists()) return;
+        if (! DB::table('users')->where('id', $userId)->exists()) {
+            return;
+        }
         DB::table('notifications')->insert([
             'id' => (string) Str::uuid(),
             'type' => NewMessageNotification::class,
@@ -418,7 +428,9 @@ class FeeDiscountRequestController extends Controller
 
     private function assertInstitutionAccess(int $userId, int $institutionId, $roles): void
     {
-        if ($roles->contains('OWNER')) return;
+        if ($roles->contains('OWNER')) {
+            return;
+        }
         abort_unless(DB::table('tagore_user_roles')
             ->where('user_id', $userId)
             ->where('institution_id', $institutionId)
