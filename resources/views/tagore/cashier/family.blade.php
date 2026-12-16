@@ -1,6 +1,6 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Family fee checkout · Tagore ERP</title><link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261214-visual-system1' }}">
+<title>Family fee checkout · Tagore ERP</title><link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261216-family-table-scroll1' }}">
 <style>
 .family-wrap{max-width:1440px;margin:auto;padding:0 24px 50px}.family-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}.family-card{margin-top:14px;padding:16px;border:1px solid var(--tg-line);border-radius:16px;background:var(--tg-card)}.family-child{padding:12px 0;border-top:1px solid var(--tg-line)}.family-child:first-of-type{border-top:0}.family-lines{width:100%;border-collapse:collapse}.family-lines th,.family-lines td{padding:9px 7px;border-bottom:1px solid var(--tg-line);text-align:left;vertical-align:middle}.family-collect{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}.family-collect label{display:grid;gap:5px;font-size:12px;color:var(--tg-muted)}.family-collect input,.family-collect select{min-width:0;width:100%}.family-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.family-muted{color:var(--tg-muted);font-size:12px}
 @media(max-width:720px){.family-wrap{padding:0 12px 36px}.family-search,.family-collect{grid-template-columns:1fr}.family-lines{min-width:720px}.family-table-wrap{overflow-x:auto}}
