@@ -106,8 +106,10 @@
     <a class="tg-side-link {{ request()->routeIs('tagore.parent.*') ? 'active' : '' }}" href="{{ route('tagore.parent.dashboard') }}"><span class="tg-side-icon">⌂</span>Family portal</a>
     <a class="tg-side-link {{ request()->routeIs('tagore.diary.*') ? 'active' : '' }}" href="{{ route('tagore.diary.index') }}"><span class="tg-side-icon">▤</span>Daily learning diary</a>
   @endif
-  @if($tgRoles->intersect(['STUDENT','PARENT'])->isNotEmpty())
+  @if($tgRoles->contains('STUDENT'))
     <a class="tg-side-link {{ request()->routeIs('tagore.cbt.*') ? 'active' : '' }}" href="{{ route('tagore.cbt.index') }}"><span class="tg-side-icon">▤</span>Online exam centre</a>
+  @endif
+  @if($tgRoles->intersect(['STUDENT','PARENT'])->isNotEmpty())
     <a class="tg-side-link {{ request()->routeIs('tagore.homework.*') ? 'active' : '' }}" href="{{ route('tagore.homework.index') }}"><span class="tg-side-icon">▤</span>Homework &amp; assignments</a>
     <a class="tg-side-link {{ request()->routeIs('tagore.meetings.*') ? 'active' : '' }}" href="{{ route('tagore.meetings.index') }}"><span class="tg-side-icon">◷</span>Parent–teacher meetings</a>
   @endif
