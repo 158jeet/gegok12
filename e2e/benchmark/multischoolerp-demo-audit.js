@@ -98,6 +98,9 @@ async function main() {
     for (const role of ROLES) {
       const context = await browser.newContext({ viewport: { width: 1440, height: 1000 }, ignoreHTTPSErrors: false });
       const page = await context.newPage();
+      // Some demo pages open native alerts while loading. Dismiss them safely; a page can
+      // detach between dialog creation and dismissal during route navigation.
+      page.on('dialog', dialog => { void dialog.dismiss().catch(() => {}); });
       page.setDefaultNavigationTimeout(25000);
       const consoleErrors = [];
       const failedResponses = [];
@@ -127,8 +130,8 @@ async function main() {
             await page.waitForTimeout(150);
             const record = await inspectPage(page, role.label, roleResult.pages.length + 1);
             record.httpStatus = res ? res.status() : null;
-            record.screenshot = path.relative(OUT, path.join(SHOTS, role.key + '-' + String(roleResult.pages.length + 1).padStart(2,'0') + '-' + safeName(new URL(page.url()).pathname) + '.png'));
-            await page.screenshot({ path: path.join(OUT, record.screenshot), fullPage: true, animations: 'disabled', timeout: 15000 }).catch(e => roleResult.errors.push('Desktop screenshot: ' + String(e).slice(0,250)));
+            record.screenshot = path.relative(OUT, path.join(SHOTS, role.key + '-' + String(roleResult.pages.length + 1).padStart(2,'0') + '-' + safeName(new URL(page.url()).pathname) + '.jpg'));
+            await page.screenshot({ path: path.join(OUT, record.screenshot), fullPage: true, type: 'jpeg', quality: 55, animations: 'disabled', timeout: 15000 }).catch(e => roleResult.errors.push('Desktop screenshot: ' + String(e).slice(0,250)));
             // Capture the same screen at a narrow mobile viewport; this is still read-only.
             await page.setViewportSize({ width: 390, height: 844 });
             await page.waitForTimeout(100);
@@ -139,7 +142,7 @@ async function main() {
               horizontalOverflow: document.documentElement.scrollWidth > innerWidth + 2,
             }));
             record.mobileScreenshot = path.relative(OUT, path.join(SHOTS, role.key + '-' + String(roleResult.pages.length + 1).padStart(4,'0') + '-mobile-' + safeName(new URL(page.url()).pathname) + '.png'));
-            await page.screenshot({ path: path.join(OUT, record.mobileScreenshot), fullPage: true, animations: 'disabled', timeout: 15000 }).catch(e => roleResult.errors.push('Mobile screenshot: ' + String(e).slice(0,250)));
+            await page.screenshot({ path: path.join(OUT, record.mobileScreenshot), fullPage: true, type: 'jpeg', quality: 55, animations: 'disabled', timeout: 15000 }).catch(e => roleResult.errors.push('Mobile screenshot: ' + String(e).slice(0,250)));
             await page.setViewportSize({ width: 1440, height: 1000 });
             roleResult.pages.push(record);
             for (const link of record.links) {
@@ -157,6 +160,12 @@ async function main() {
           await sleep(DELAY);
         }
         roleResult.visitedCount = visited.size;
+        roleResult.canonicalRouteTemplates = [...visited].sort();
+        roleResult.httpStatusCounts = roleResult.pages.reduce((counts, page) => {
+          const status = String(page.httpStatus ?? 'unknown');
+          counts[status] = (counts[status] || 0) + 1;
+          return counts;
+        }, {});
         roleResult.pagesQueuedButNotVisited = queue.length;
         roleResult.routeTemplateCapReached = queue.length > 0 && roleResult.pages.length >= MAX_PAGES;
       } catch (error) {
@@ -176,7 +185,7 @@ async function main() {
     auditMode: 'read-only GET navigation; no forms submitted; no write actions clicked',
     generatedAt: new Date().toISOString(),
     roles: results.map(r => ({
-      role: r.role, entry: '/demo-login/' + r.slug, pagesInspected: r.pages.length, pagesQueuedButNotVisited: r.pagesQueuedButNotVisited || 0, routeTemplateCapReached: !!r.routeTemplateCapReached, mobileOverflowPages: r.pages.filter(p => p.mobileViewport?.horizontalOverflow).length,
+      role: r.role, entry: '/demo-login/' + r.slug, pagesInspected: r.pages.length, uniqueRouteTemplates: r.visitedCount || 0, canonicalRouteTemplates: r.canonicalRouteTemplates || [], httpStatusCounts: r.httpStatusCounts || {}, pagesQueuedButNotVisited: r.pagesQueuedButNotVisited || 0, routeTemplateCapReached: !!r.routeTemplateCapReached, mobileOverflowPages: r.pages.filter(p => p.mobileViewport?.horizontalOverflow).length,
       pageTitles: r.pages.map(p => ({ url: p.url, title: p.title, headings: p.headings })),
       errors: r.errors, consoleErrors: r.consoleErrors.slice(0, 30),
       failedResponses: r.failedResponses.slice(0, 60),
@@ -194,15 +203,16 @@ async function main() {
     '- Generated: ' + summary.generatedAt,
     '- Roles: ' + results.length,
     '- Total pages inspected: ' + results.reduce((n, r) => n + r.pages.length, 0),
+    '- Distinct canonical route templates: ' + results.reduce((n, r) => n + (r.visitedCount || 0), 0),
     '',
     '## Role coverage',
     '',
-    '| Role | Pages inspected | Forms | Tables | Overflow pages | Console errors | Audit errors |',
-    '|---|---:|---:|---:|---:|---:|---:|',
+    '| Role | Visits | Unique templates | Queued | HTTP failures | Forms | Tables | Mobile overflow | Console errors | Audit errors |',
+    '|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|',
   ];
   for (const r of results) {
     const pages = r.pages;
-    lines.push('| ' + r.role + ' | ' + pages.length + ' | ' + pages.reduce((n,p)=>n+p.forms.length,0) + ' | ' + pages.reduce((n,p)=>n+p.tables.length,0) + ' | ' + pages.filter(p=>p.horizontalOverflow).length + ' | ' + r.consoleErrors.length + ' | ' + r.errors.length + ' |');
+    lines.push('| ' + r.role + ' | ' + pages.length + ' | ' + (r.visitedCount || 0) + ' | ' + (r.pagesQueuedButNotVisited || 0) + ' | ' + pages.filter(p => p.httpStatus >= 400).length + ' | ' + pages.reduce((n,p)=>n+p.forms.length,0) + ' | ' + pages.reduce((n,p)=>n+p.tables.length,0) + ' | ' + pages.filter(p=>p.mobileViewport?.horizontalOverflow).length + ' | ' + r.consoleErrors.length + ' | ' + r.errors.length + ' |');
   }
   for (const r of results) {
     lines.push('', '## ' + r.role, '');
