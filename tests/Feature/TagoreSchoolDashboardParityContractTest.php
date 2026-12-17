@@ -21,6 +21,11 @@ class TagoreSchoolDashboardParityContractTest extends TestCase
         $this->assertStringContainsString('Governance & intelligence', $view);
         $this->assertStringContainsString('Attendance today', $view);
         $this->assertStringContainsString('Attendance trend', $view);
+        $quickLaunch = strpos($view, 'Go to work');
+        $attendance = strpos($view, 'Attendance today');
+        $this->assertNotFalse($quickLaunch, 'The role-scoped quick-launch module grid must be present.');
+        $this->assertNotFalse($attendance, 'The attendance summary must remain present.');
+        $this->assertLessThan($attendance, $quickLaunch, 'Quick-launch modules should appear directly after the dashboard KPIs, before analytics.');
         $this->assertStringContainsString("\$roles->intersect(", $view);
     }
 
