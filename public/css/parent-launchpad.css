@@ -1,0 +1,18 @@
+body.tg-standalone-module .tg-hero{background:linear-gradient(135deg,#fff,#f7f9fc)!important;border:1px solid #e3e9f2;color:#1c2b43;box-shadow:0 8px 24px rgba(28,43,67,.05);padding:20px 22px}
+body.tg-standalone-module .tg-hero h1{color:#17263e!important}
+body.tg-standalone-module .tg-hero p{color:#66758b!important}
+body.tg-standalone-module .tg-hero .tg-btn{background:#f7f9fc!important;color:#24324a!important;border:1px solid #e1e8f1!important}
+body.tg-standalone-module .tg-hero .tg-btn.primary{background:#2454bf!important;color:#fff!important;border-color:#2454bf!important}
+.parent-launchpad{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin:0 0 20px}
+.parent-launchpad-group{min-width:0;padding:15px;border:1px solid var(--tg-line,#e4eaf2);border-radius:16px;background:#fff}
+.parent-launchpad-group h2{margin:0 0 11px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:#66758b}
+.parent-launchpad-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.parent-launchpad-item{display:flex;align-items:center;gap:9px;min-width:0;padding:9px 8px;border:1px solid #edf1f6;border-radius:12px;background:#fbfcfe;color:#24324a;text-decoration:none;transition:background .15s,border-color .15s,transform .15s}
+.parent-launchpad-item:hover{background:#f3f7ff;border-color:#cbdaf5;transform:translateY(-1px)}
+.parent-launchpad-icon{display:grid;place-items:center;flex:0 0 34px;width:34px;height:34px;border-radius:50%;background:#edf3ff;color:#2454bf;font-size:17px}
+.parent-launchpad-copy{display:grid;gap:2px;min-width:0}
+.parent-launchpad-copy strong{font-size:12px;line-height:1.25}
+.parent-launchpad-copy small{font-size:10px;line-height:1.3;color:#75839a}
+@media(max-width:1050px){.parent-launchpad{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.parent-launchpad{grid-template-columns:1fr;gap:10px}.parent-launchpad-group{padding:12px}.parent-launchpad-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:360px){.parent-launchpad-grid{grid-template-columns:1fr}}

@@ -1,0 +1,55 @@
+# MultiSchoolERP v3.8 → Tagore ERP direct screen comparison
+
+**Date:** 17 December 2026  
+**Candidate branch:** fix/global-sidebar-layout-20261217  
+**PR:** #202  
+**Benchmark run:** https://github.com/158jeet/gegok12/actions/runs/49967945213  
+**Tagore baseline run:** https://github.com/158jeet/gegok12/actions/runs/50031141667
+
+## Evidence and method
+
+- Opened the benchmark artifact demo-audit.zip: 2,250 page visits, six role sessions, URL/title/headings, navigation, forms, fields, tables, visible controls/text and desktop/mobile screenshots.
+- Compared matching role/module screenshots rather than comparing only dashboard names.
+- Tagore's prior authenticated inventory covered 76 concrete static GET routes for nine roles at desktop and mobile. The route file contains 125 GET definitions, of which 46 are parameterised. The prior crawler excluded parameterised routes, so detail-page coverage was incomplete.
+- The benchmark crawl is read-only. It proves the demo's visible screen surface, not successful business writes. Tagore workflow claims below are based on backend acceptance tests, not inferred from the demo crawler.
+
+## Direct screen comparisons
+
+| Benchmark screen | Tagore counterpart | Direct observation | Status / required work |
+|---|---|---|---|
+| School Admin Dashboard (/school/dashboard) | Owner / Principal dashboard (/tagore) | Both expose KPIs, attendance, collection/admissions trends and operational shortcuts. The demo's first screen prioritises compact summary cards, a visible module/action launcher and dense decision widgets. Tagore's dashboard contains substantial operational data but stretches it across a much longer vertical page, with repeated quick-link and module-directory sections and a darker hero. | **Partial visual parity.** Rework the first viewport around a compact KPI strip, priority/action queue and role-scoped module launcher; remove repeated shortcuts and reduce scroll before key decisions. Do not remove the group-owner controls or source-backed operational detail. |
+| Fees Dashboard (/school/fees-dashboard) | Accounts & fee collection (/tagore/accounts/fees) plus general dashboard fee trend | Demo has a dedicated fee analytics surface: assigned/collected/outstanding KPIs, fee collection progress, fee/due analytics and a defaulter/dues list. Tagore's accounts screen is a strong operational workspace: gross/discount/concession/net/paid/outstanding, student collection forms, family balances, online settlement reconciliation and transactions. It does not present the same dedicated fee-analytics overview or class-wise due/paid comparison on that screen. | **Functional coverage is strong; visual/analytics parity is partial.** Add a dedicated fee overview/drill-down surface with class-wise due vs paid, fee-head and payment-mode distribution, collection trend, top arrears and upcoming dues. Keep the existing accounts screen for actual collection and reconciliation. |
+| Collect Fees (/school/collect-fees) | Cashier Desk (/tagore/cashier) | Demo's collection list exposes class/section/student filters and a clear per-student collect action. Tagore already has shift control, payment-mode mix, partial collection, family checkout, reminders, receipt register and independent refund approvals. Its quick-collect list previously filtered by student text only; dates/payment mode belonged to the payment register rather than class/section targeting. | **Workflow richer in Tagore; one direct filter gap fixed in commit f55c3a42.** Cashier quick collect now filters by current class and section, displays those values, uses the latest academic assignment, and remains institution-scoped. Added a feature test proving another class is excluded. Awaiting exact-head CI. |
+| Student list / student profile / student fee statement | Admissions, student lifecycle, /tagore/child/{id}, /tagore/child/{id}/fees, /tagore/results/student/{id} | Tagore has a 360° student workflow, family links, staged import, lifecycle actions, documents and results. The prior page inventory did not visit parameterised detail URLs, so it did not verify the rendered detail pages. | **Detail-page audit gap addressed in commit f55c3a42 for seeded child, fee statement and results pages.** Expand representative records across more modules and roles. |
+| Department / employee detail | /tagore/dashboard/department/{id} and task/employee workspaces | Department pages are parameterised and were excluded from the previous static crawl. | A seeded department detail route is now added to the authenticated audit manifest for Owner, Principal and Coordinator. Employee profiles still need a representative fixture-backed page in the next sweep. |
+
+## Actual Tagore workflow evidence
+
+The latest complete backend acceptance log for the preceding candidate reported **524 tests passed / 4,791 assertions**. The feature suite includes dedicated acceptance classes for:
+
+- Admissions and CRM: TagoreAdmissionsTest, TagoreCrmGrowthTest, TagoreCrmTelephonyTest, fieldwork form workflows and website enquiry-to-CRM.
+- Student lifecycle and access: TagoreStudent360WorkflowTest, TagoreStudentImportPreviewTest, TagoreStudentLifecycleTest, TagoreStudentLifecycleActionsTest, parent/student scope and role-matrix tests.
+- Fees and cashier: TagoreFeeWorkflowAcceptanceTest, TagoreCashierWorkspaceTest, TagoreCashierFamilyCheckoutTest, TagoreCashierRefundWorkflowTest, TagoreCashierShiftTest, fee discount, due-slip, import and family online payment tests.
+- Academics and assessment: examination, CBT management/attempt, Olympiad, homework, syllabus coverage and NEP report-card tests.
+- Operations: hostel, mess procurement, inventory, transport, library, payroll, attendance, operational audits, offline security and campus workflows.
+
+The previous browser acceptance run also reported 98 authenticated desktop/mobile browser tests passed. Those browser checks establish page reachability, responsive layout, safe visible-control behaviour and route access. They do not mean every workflow button was submitted in a browser; mutating workflows are verified separately with disposable test data.
+
+## Audit harness corrections in this candidate
+
+1. Desktop and mobile page screenshots previously shared the same filename. The mobile pass overwrote desktop evidence. Commit d71003bb makes screenshot names viewport-specific and stores page headings, navigation, tables, forms and visible body text alongside screenshots.
+2. Commit f55c3a42 adds an authenticated test-only manifest that appends fixture-backed student, fee, result, child and department detail URLs. It does not add production routes.
+3. Commit f55c3a42 adds cashier class/section filters and a feature test. Exact-head CI and full acceptance are required before treating this as closed.
+
+## Open parity gaps
+
+- **P1 — Dashboard information hierarchy:** compact the first viewport and reduce repeated module lists while retaining the Owner's source-backed portfolio and assurance controls.
+- **P1 — Fee analytics dashboard:** add class-wise due/paid, fee-head, payment-mode and collection trend comparisons, arrears ranking and upcoming dues as a dedicated finance overview.
+- **P1 — Detail-page breadth:** four representative dynamic page families are now included, but the remaining parameterised GET patterns (documents, imports, admissions, exams/CBT, payroll, hostel, transport, website and evidence downloads) need fixture-backed routes or explicit non-HTML classifications.
+- **P2 — Parent/student module comparison:** map demo timetable, transport tracking, communication history, library and digital-learning surfaces against the Tagore parent/student workspaces; mark provider-dependent items separately.
+- **P2 — Hidden and modal interactions:** the read-only benchmark crawler cannot prove modal-only workflows. Exercise corresponding Tagore workflows with disposable records and add browser assertions for critical confirmations and error states.
+- **External gates:** real T304F firmware/protocol, GPS provider, online payment settlement/refunds, SMS/WhatsApp credentials and native app distribution cannot be certified by repository tests alone.
+
+## Release decision
+
+This is a **partial direct comparison**, not a claim of complete MultiSchoolERP equivalence. The new audit and cashier changes are on PR #202 and must pass exact-head CI and full acceptance. Do not merge or deploy based only on the prior green run. Continue page mapping and implementation until the P1 gaps are closed and the remaining role/detail-page coverage is explicitly classified.

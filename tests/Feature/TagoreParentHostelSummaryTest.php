@@ -47,7 +47,8 @@ class TagoreParentHostelSummaryTest extends TestCase
         ]);
 
         $this->actingAs($parent)->get(route('tagore.parent.dashboard'))
-            ->assertOk()->assertSee('Hostel & boarding updates', false)
-            ->assertSee('Parent Portal QA Hostel')->assertSee('Morning: Present');
+            ->assertOk()->assertSee('Academics & learning')->assertSee('Communication & support')->assertSee('Family services')
+            ->assertSee('Daily diary')->assertSee('Parent?teacher meetings')->assertSee('Fee wallet')->assertSee('Messages')
+            ->assertSee('Hostel & boarding updates', false)->assertSee('Parent Portal QA Hostel')->assertSee('Morning: Present');
     }
 }
