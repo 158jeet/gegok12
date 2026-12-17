@@ -494,6 +494,17 @@ body.tg-standalone-module .tg-ad-grid{min-width:0;max-width:100%}
    overlay rail. The previous fixed rail covered forms/tables on pages whose
    content wrapper was not one of the few specially-cased selectors. */
 body.tg-standalone-module,body.tg-standalone-module *{box-sizing:border-box;}
+/* The family counter has its own padded content wrapper; do not apply the
+   full-bleed shell-header negative margins inside that wrapper. */
+body.tg-standalone-module>.family-wrap>.tg-topbar{
+  width:100%!important;max-width:100%!important;
+  margin:0 0 22px!important;padding:0!important;box-sizing:border-box;
+}
+/* Full-bleed headers inside the shell must expand only by the shell's actual
+   horizontal padding (30px desktop, 18px tablet, 12px mobile). */
+body.tg-app .tg-shell>.tg-topbar{
+  width:auto!important;max-width:none!important;box-sizing:border-box;
+}
 @media(min-width:761px){
   body.tg-standalone-module:has(> .tg-standalone-sidebar){
     display:grid!important;

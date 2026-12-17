@@ -2,6 +2,10 @@ const { test, expect } = require('@playwright/test');
 const fs = require('fs');
 const path = require('path');
 
+const erpStyles = fs.readFileSync(
+  path.resolve(__dirname, '../../public/tagore-erp.css'),
+  'utf8'
+);
 const designSystem = fs.readFileSync(
   path.resolve(__dirname, '../../public/css/erp-design-system.css'),
   'utf8'
@@ -28,6 +32,11 @@ const layouts = [
     markup: '<div class="tg-standalone-sidebar"><aside class="tg-shell-sidebar">Sidebar</aside></div><div class="tg-admissions"><header>Header</header><main>Content</main></div>',
     contentSelector: '.tg-admissions',
   },
+  {
+    name: 'family cashier workspace with padded wrapper',
+    markup: '<div class="tg-standalone-sidebar"><aside class="tg-shell-sidebar">Sidebar</aside></div><div class="family-wrap" style="width:100%;max-width:1440px;box-sizing:border-box;margin:auto;padding:0 24px 50px"><header class="tg-topbar">Header</header><main>Content</main></div>',
+    contentSelector: '.family-wrap',
+  },
 ];
 
 test('shared workspace navigation never covers page content at desktop and mobile widths', async ({ page }) => {
@@ -36,6 +45,7 @@ test('shared workspace navigation never covers page content at desktop and mobil
 
     for (const layout of layouts) {
       await page.setContent('<!doctype html><html><head></head><body class="tg-app tg-standalone-module">' + layout.markup + '</body></html>');
+      await page.addStyleTag({ content: erpStyles });
       await page.addStyleTag({ content: designSystem });
 
       const geometry = await page.evaluate((contentSelector) => {
