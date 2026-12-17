@@ -351,6 +351,9 @@ body.tg-app .tg-btn.primary{background:var(--erp-primary)!important;border-color
 }
 #app>main>.tagore-content{min-width:0;flex:1 1 auto;padding:24px 28px!important}
 @media(max-width:760px){
+  #app>main:has(>.sidebar .tg-shell-sidebar){flex-direction:column!important;align-items:stretch!important;width:100%!important;max-width:100%!important;min-width:0!important}
+  #app>main:has(>.sidebar .tg-shell-sidebar)>.sidebar:has(.tg-shell-sidebar){flex:0 0 auto!important;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box}
+  #app>main:has(>.sidebar .tg-shell-sidebar)>.tagore-content{flex:1 1 auto!important;width:100%!important;max-width:100%!important;min-width:0!important;box-sizing:border-box}
   #app>header.tg-shell-topbar{height:auto;min-height:66px;padding:10px 12px;gap:8px;flex-wrap:wrap}
   #app>header.tg-shell-topbar .tg-logo{width:42px;height:38px}
   #app>header.tg-shell-topbar .tg-brand strong{font-size:15px}

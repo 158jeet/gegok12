@@ -108,6 +108,7 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::get('/dashboard/department/{departmentId}', [DashboardController::class, 'departmentProfile'])->whereNumber('departmentId')->name('tagore.department.profile');
     Route::get('/parent', [ParentDashboardController::class, 'index'])->name('tagore.parent.dashboard');
     Route::get('/parent/transport', [TransportController::class, 'parentTracking'])->name('tagore.parent.transport');
+    Route::get('/parent/timetable', [ParentDashboardController::class, 'timetable'])->name('tagore.parent.timetable');
     Route::get('/inbox', [\App\Http\Controllers\Tagore\InboxController::class, 'index'])->name('tagore.inbox.index');
     Route::patch('/inbox/{notificationId}/read', [\App\Http\Controllers\Tagore\InboxController::class, 'markRead'])->where('notificationId', '[A-Fa-f0-9-]{36}')->name('tagore.inbox.read');
     Route::post('/inbox/read-all', [\App\Http\Controllers\Tagore\InboxController::class, 'markAllRead'])->name('tagore.inbox.read-all');

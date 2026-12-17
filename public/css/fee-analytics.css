@@ -16,5 +16,5 @@ body.tg-accounts-page [aria-label="Fee summary"].tg-grid{grid-template-columns:r
 .tg-fee-analytics-table td .tg-fee-progress{margin-bottom:4px}
 .tg-fee-drill-row{text-decoration:none;color:inherit}
 .tg-fee-drill-row:hover{background:var(--tg-surface-soft,#f5f8fc)}
-@media(max-width:1050px){body.tg-accounts-page [aria-label="Fee summary"].tg-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:1200px){body.tg-accounts-page [aria-label="Fee summary"].tg-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){body.tg-accounts-page [aria-label="Fee summary"].tg-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tg-fee-analytics-card{padding:14px}.tg-fee-mode-row,.tg-fee-head-row{grid-template-columns:1fr auto}.tg-fee-mode-row .tg-fee-progress,.tg-fee-head-row .tg-fee-progress{grid-column:1/-1;grid-row:2}.tg-fee-value{font-size:12px}.tg-fee-trend-chart{min-height:140px}}

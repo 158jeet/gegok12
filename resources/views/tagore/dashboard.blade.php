@@ -65,6 +65,19 @@
     <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Open feedback</span><span class="tg-kpi-icon">✉</span></div><div class="tg-kpi-value">{{ number_format($stats['open_feedback']) }}</div><div class="tg-kpi-meta">Your requests awaiting review</div></div>
     <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Schools</span><span class="tg-kpi-icon">⌂</span></div><div class="tg-kpi-value">{{ number_format($stats['institutions']) }}</div><div class="tg-kpi-meta">Institutions linked to your family</div></div>
   </section>
+    <section class="tg-section" aria-label="Family shortcuts">
+    <div class="tg-section-head"><div><h2>Family shortcuts</h2><p>Open the most-used services for your linked children and family account.</p></div></div>
+    <div class="tg-module-grid">
+      <a class="tg-module" data-search="Fee wallet payments balance outstanding" href="{{ route('tagore.fees.wallet') }}"><span class="tg-module-icon">?</span><strong>Fee wallet</strong><small>View family fee balances and payments</small></a>
+      <a class="tg-module" data-search="Daily diary learning notes" href="{{ route('tagore.diary.index') }}"><span class="tg-module-icon">?</span><strong>Daily diary</strong><small>Class notes and learning updates</small></a>
+      <a class="tg-module" data-search="My timetable periods subjects" href="{{ route('tagore.parent.timetable') }}"><span class="tg-module-icon">?</span><strong>My timetable</strong><small>Weekly periods and teachers</small></a>
+      <a class="tg-module" data-search="Transport tracking bus GPS" href="{{ route('tagore.parent.transport') }}"><span class="tg-module-icon">&#128652;</span><strong>Transport tracking</strong><small>Route, vehicle and latest GPS signal</small></a>
+      <a class="tg-module" data-search="Homework assignments" href="{{ route('tagore.homework.index') }}"><span class="tg-module-icon">?</span><strong>Homework</strong><small>Assignments and due work</small></a>
+      <a class="tg-module" data-search="Messages inbox notifications" href="{{ route('tagore.inbox.index') }}"><span class="tg-module-icon">?</span><strong>Messages</strong><small>Notices and school communication</small></a>
+      <a class="tg-module" data-search="Parent teacher meetings" href="{{ route('tagore.meetings.index') }}"><span class="tg-module-icon">?</span><strong>Parent meetings</strong><small>Schedule and meeting history</small></a>
+      <a class="tg-module" data-search="Library books issue returns" href="{{ route('tagore.library.index') }}"><span class="tg-module-icon">?</span><strong>Library</strong><small>Books and reading resources</small></a>
+    </div>
+  </section>
   @elseif(!$roles->contains('STUDENT'))
   <section class="tg-grid" aria-label="Institution dashboard summary">
     <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Students</span><span class="tg-kpi-icon">●</span></div><div class="tg-kpi-value">{{ number_format($erp['students']) }}</div><div class="tg-kpi-meta">Across your visible institutions</div></div>

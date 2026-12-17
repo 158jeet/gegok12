@@ -1,6 +1,7 @@
 <section class="parent-launchpad" aria-label="Parent quick actions">
   <div class="parent-launchpad-group"><h2>Academics &amp; learning</h2><div class="parent-launchpad-grid">
     <a class="parent-launchpad-item" href="{{ route('tagore.diary.index') }}"><span class="parent-launchpad-icon" aria-hidden="true">📘</span><span class="parent-launchpad-copy"><strong>Daily diary</strong><small>Class notes and updates</small></span></a>
+    <a class="parent-launchpad-item" href="{{ route('tagore.parent.timetable') }}"><span class="parent-launchpad-icon" aria-hidden="true">&#128197;</span><span class="parent-launchpad-copy"><strong>My timetable</strong><small>Weekly periods, subjects and teachers</small></span></a>
     <a class="parent-launchpad-item" href="{{ route('tagore.homework.index') }}"><span class="parent-launchpad-icon" aria-hidden="true">✏️</span><span class="parent-launchpad-copy"><strong>Homework</strong><small>Assignments and submissions</small></span></a>
     <a class="parent-launchpad-item" href="{{ route('tagore.examinations.admit-cards.available') }}"><span class="parent-launchpad-icon" aria-hidden="true">🎓</span><span class="parent-launchpad-copy"><strong>Exams &amp; admit cards</strong><small>Upcoming examination access</small></span></a>
     <a class="parent-launchpad-item" href="{{ route('tagore.meetings.index') }}"><span class="parent-launchpad-icon" aria-hidden="true">🗓️</span><span class="parent-launchpad-copy"><strong>Parent-teacher meetings</strong><small>Book and manage meetings</small></span></a>
