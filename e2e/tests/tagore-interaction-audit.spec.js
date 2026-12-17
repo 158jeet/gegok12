@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 
 const roles = ['owner', 'principal', 'coordinator', 'teacher', 'parent', 'student', 'accounts', 'fee-editor', 'cashier'];
-const baseDir = 'test-results/interaction-audit';
+const baseDir = 'benchmark-output/tagore-interaction-audit';
 
 async function signInFixture(page, role) {
   await page.goto('/__e2e/session/' + role, { waitUntil: 'domcontentloaded', timeout: 20000 });
@@ -289,6 +289,7 @@ test.describe('Full page-by-page interaction inventory (disposable CI data)', ()
       const report = { role, viewport: testInfo.project.name, routesVisited: visited.size, htmlPagesScreenshotted: pageInventory.length, pages: pageInventory, expectedAccessDenials, expectedUnavailableIntegrations, searchInteractions, findings, consoleErrors, failedResponses };
       await require('fs').promises.mkdir(baseDir, { recursive: true });
       await require('fs').promises.writeFile(baseDir + '/' + role + '-' + testInfo.project.name + '-inventory.json', JSON.stringify(report, null, 2));
+      console.log(JSON.stringify({ audit: 'tagore-page-inventory', role, viewport: testInfo.project.name, routesVisited: report.routesVisited, htmlPagesScreenshotted: report.htmlPagesScreenshotted, accessDenials: report.expectedAccessDenials.length, searchInteractions: report.searchInteractions.length, findings: report.findings.length, consoleErrors: report.consoleErrors.length, failedResponses: report.failedResponses.length }));
       expect(failedResponses, role + ' 5xx responses during route sweep').toEqual([]);
       expect(consoleErrors, role + ' browser console errors during route sweep').toEqual([]);
       expect(findings, role + ' page/control interaction findings').toEqual([]);
