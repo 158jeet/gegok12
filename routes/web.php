@@ -128,12 +128,8 @@ if (app()->environment('testing')) {
         if ($studentId) {
             $student = \Illuminate\Support\Facades\DB::table('users')->where('id', $studentId)->whereNull('deleted_at')->first(['id', 'school_id']);
             if ($student) {
-                if (\Illuminate\Support\Facades\DB::table('tagore_results')->where('student_id', $studentId)->exists()) {
-                    $details->push(['uri' => '/tagore/results/student/' . $studentId]);
-                }
-                if (\Illuminate\Support\Facades\DB::table('tagore_fee_obligations')->where('student_id', $studentId)->exists()) {
-                    $details->push(['uri' => '/tagore/child/' . $studentId . '/fees']);
-                }
+                $details->push(['uri' => '/tagore/results/student/' . $studentId]);
+                $details->push(['uri' => '/tagore/child/' . $studentId . '/fees']);
                 $details->push(['uri' => '/tagore/child/' . $studentId]);
 
                 $institutionId = \Illuminate\Support\Facades\DB::table('tagore_institutions')
