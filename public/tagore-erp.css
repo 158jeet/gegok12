@@ -915,3 +915,21 @@ body:not(.tagore-ui):not(.tg-app) .shell,body:not(.tagore-ui):not(.tg-app) .wrap
 
 /* Keep wide family fee tables inside the viewport on desktop and mobile. */
 .family-table-wrap{width:100%;min-width:0;max-width:100%;overflow-x:auto;box-sizing:border-box;}
+
+/* Final desktop/mobile viewport containment: keep the full-bleed header
+   inside its shell and keep the decorative hero orb from widening layout. */
+body.tg-app .tg-shell{
+  width:100%;
+  max-width:1680px;
+  box-sizing:border-box;
+}
+body.tg-app .tg-topbar{
+  width:calc(100% + 60px);
+  max-width:100vw;
+  box-sizing:border-box;
+}
+body.tg-app .tg-hero:after{
+  width:180px;
+  height:180px;
+  right:0;
+}
