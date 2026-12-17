@@ -143,7 +143,7 @@ class FeeController extends Controller
         $paymentTrend = (clone $paymentBase)->whereBetween('p.paid_at', [Carbon::today()->subDays($analyticsDays - 1)->startOfDay(), now()->endOfDay()])
             ->selectRaw('DATE(p.paid_at) as day, SUM(p.amount) as amount')->groupByRaw('DATE(p.paid_at)')->orderByRaw('DATE(p.paid_at)')->get();
         $paymentModes = (clone $paymentBase)->groupBy('p.payment_mode')
-            ->selectRaw("COALESCE(p.payment_mode, 'other') as mode, SUM(p.amount) as amount, COUNT(*) as transactions")
+            ->selectRaw('p.payment_mode as mode, SUM(p.amount) as amount, COUNT(*) as transactions')
             ->orderByDesc('amount')->get();
         $classBalances = DB::table('tagore_fee_obligations as o')->join('users as u', 'u.id', '=', 'o.student_id')
             ->leftJoin('student_academics as sa', function ($join) {
@@ -153,7 +153,7 @@ class FeeController extends Controller
             ->whereIn('o.institution_id', $ids)->whereNull('u.deleted_at');
         if ($scopedStudentIds !== null) $classBalances->whereIn('o.student_id', $scopedStudentIds);
         $classBalances = $classBalances->groupBy('st.id', 'st.name')
-            ->selectRaw("COALESCE(st.name, 'Not mapped') as class_name, SUM(o.net_amount) as payable, SUM(o.paid_amount) as paid, SUM(o.outstanding_amount) as outstanding")
+            ->selectRaw('st.name as class_name, SUM(o.net_amount) as payable, SUM(o.paid_amount) as paid, SUM(o.outstanding_amount) as outstanding')
             ->orderByDesc('outstanding')->get();
         $feeHeadBalancesQuery = DB::table('tagore_fee_obligation_items as oi')->join('tagore_fee_obligations as o', 'o.id', '=', 'oi.fee_obligation_id')
             ->whereIn('o.institution_id', $ids);

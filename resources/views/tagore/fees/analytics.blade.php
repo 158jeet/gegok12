@@ -24,7 +24,7 @@
         <div class="tg-list">
           @foreach($paymentModes as $mode)
             <div class="tg-list-item tg-fee-mode-row">
-              <div class="tg-fee-mode-label"><strong>{{ ucwords(str_replace('_',' ',$mode->mode)) }}</strong><span>{{ number_format($mode->transactions) }} transactions</span></div>
+              <div class="tg-fee-mode-label"><strong>{{ ucwords(str_replace('_',' ', $mode->mode ?: 'other')) }}</strong><span>{{ number_format($mode->transactions) }} transactions</span></div>
               <div class="tg-fee-progress"><span style="width:{{ min(100,($mode->amount/$modePeak)*100) }}%"></span></div>
               <strong class="tg-fee-value">₹{{ number_format($mode->amount,0) }}</strong>
             </div>
@@ -44,7 +44,7 @@
           <tbody>
           @foreach($classBalances as $class)
             @php $classRate = (float) $class->payable > 0 ? min(100,((float) $class->paid/(float) $class->payable)*100) : 0; @endphp
-            <tr><td><strong>{{ $class->class_name }}</strong></td><td>₹{{ number_format($class->paid,0) }}</td><td>₹{{ number_format($class->outstanding,0) }}</td><td><div class="tg-fee-progress"><span style="width:{{ $classRate }}%"></span></div><small>{{ number_format($classRate,1) }}%</small></td></tr>
+            <tr><td><strong>{{ $class->class_name ?: 'Not mapped' }}</strong></td><td>₹{{ number_format($class->paid,0) }}</td><td>₹{{ number_format($class->outstanding,0) }}</td><td><div class="tg-fee-progress"><span style="width:{{ $classRate }}%"></span></div><small>{{ number_format($classRate,1) }}%</small></td></tr>
           @endforeach
           </tbody>
         </table></div>
