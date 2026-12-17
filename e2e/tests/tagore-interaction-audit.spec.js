@@ -12,9 +12,9 @@ function slug(value) {
   return String(value || 'unnamed').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'unnamed';
 }
 
-async function inspectPage(page, role, index, findings) {
+async function inspectPage(page, role, index, findings, viewportName) {
   const pathname = new URL(page.url()).pathname;
-  const name = role + '-' + String(index).padStart(4, '0') + '-' + slug(pathname);
+  const name = role + '-' + viewportName + '-' + String(index).padStart(4, '0') + '-' + slug(pathname);
   const body = await page.locator('body').innerText().catch(() => '');
   if (!body.trim()) findings.push({ role, pathname, type: 'empty-page' });
   if (/server error|whoops|internal server error|(?:unhandled|uncaught) exception|exception (?:thrown|occurred)|stack trace/i.test(body)) findings.push({ role, pathname, type: 'server-error-visible' });
@@ -27,6 +27,11 @@ async function inspectPage(page, role, index, findings) {
       return {tag:el.tagName.toLowerCase(),id:el.id||'',className:typeof el.className==='string'?el.className.slice(0,120):'',left:Math.round(r.left*100)/100,right:Math.round(r.right*100)/100,width:Math.round(r.width*100)/100,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth,overflowX:style.overflowX,display:style.display,position:style.position};
     }).filter(el => el.right > innerWidth + 1 || el.scrollWidth > el.clientWidth + 2).slice(0,30),
     title: document.title,
+    headings: [...document.querySelectorAll('h1,h2,h3,h4')].map(el => ({level:el.tagName.toLowerCase(),text:(el.innerText||'').trim()})).filter(x=>x.text),
+    navigation: [...document.querySelectorAll('nav,aside,[role=navigation]')].map(el=>(el.innerText||'').replace(/\s+/g,' ').trim().slice(0,1600)).filter(Boolean),
+    tables: [...document.querySelectorAll('table')].map(table=>({headers:[...table.querySelectorAll('thead th,thead td')].map(el=>(el.innerText||'').trim()).filter(Boolean),rowCount:table.querySelectorAll('tbody tr').length})),
+    forms: [...document.querySelectorAll('form')].map(form=>({method:(form.method||'get').toUpperCase(),action:form.getAttribute('action')||location.pathname,fields:[...form.querySelectorAll('input,select,textarea,button')].map(el=>({tag:el.tagName.toLowerCase(),type:el.type||null,name:el.name||null,id:el.id||null,label:el.labels?.length?[...el.labels].map(l=>(l.innerText||'').trim()).join(' '):(el.getAttribute('aria-label')||el.placeholder||el.innerText||'').trim(),required:!!el.required,disabled:!!el.disabled}))})),
+    bodyText: (document.body.innerText || '').replace(/\s+/g,' ').trim().slice(0,12000),
     visibleControls: [...document.querySelectorAll('button, input, select, textarea, [role="button"], a[href]')]
       .filter(el => {
         const r = el.getBoundingClientRect();
@@ -48,8 +53,9 @@ async function inspectPage(page, role, index, findings) {
   if (geometry.documentWidth > geometry.viewportWidth + 2) {
     findings.push({ role, pathname, type: 'horizontal-overflow', viewport: geometry.viewportWidth, document: geometry.documentWidth, elements: geometry.overflowElements });
   }
-  await page.screenshot({ path: baseDir + '/' + name + '.png', fullPage: true, animations: 'disabled' });
-  return { role, pathname, title: geometry.title, controls: geometry.visibleControls };
+  const screenshot = baseDir + '/' + name + '.jpg';
+  await page.screenshot({ path: screenshot, fullPage: true, type: 'jpeg', quality: 52, animations: 'disabled' });
+  return { role, pathname, title: geometry.title, viewport: {width: geometry.viewportWidth, documentWidth: geometry.documentWidth}, headings: geometry.headings, navigation: geometry.navigation, tables: geometry.tables, forms: geometry.forms, bodyText: geometry.bodyText, controls: geometry.visibleControls, screenshot };
 }
 
 test.describe('Full page-by-page interaction inventory (disposable CI data)', () => {
@@ -188,7 +194,7 @@ test.describe('Full page-by-page interaction inventory (disposable CI data)', ()
           findings.push({ role, path, type: 'unexpected-http-status', status: response.status() });
           continue;
         }
-        const record = await inspectPage(page, role, pageInventory.length, findings);
+        const record = await inspectPage(page, role, pageInventory.length, findings, testInfo.project.name);
         pageInventory.push(record);
 
         // Probe only safe, non-submitting controls. Destructive actions, payment/fee/attendance
