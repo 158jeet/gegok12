@@ -25,7 +25,7 @@ class FeeController extends Controller
         $this->authorizeStudent($userId, $studentId, $student->institution_id, $roles);
 
         $fees = DB::table('tagore_fee_obligations')->where('student_id', $studentId)->orderByDesc('due_date')->orderByDesc('id')->get();
-        $items = DB::table('tagore_fee_obligation_items as oi')->join('tagore_fee_obligations as o', 'o.id', '=', 'oi.obligation_id')->where('o.student_id', $studentId)->orderBy('o.id')->orderBy('oi.id')->get(['oi.*', 'o.due_date']);
+        $items = DB::table('tagore_fee_obligation_items as oi')->join('tagore_fee_obligations as o', 'o.id', '=', 'oi.fee_obligation_id')->where('o.student_id', $studentId)->orderBy('o.id')->orderBy('oi.id')->get(['oi.*', 'o.due_date']);
         $payments = $roles->contains('PARENT') || $roles->contains('STUDENT') ? collect() : DB::table('tagore_payments')->where('student_id', $studentId)->where('status', 'success')->orderByDesc('paid_at')->get();
         $concessions = DB::table('tagore_fee_concessions')->where('student_id', $studentId)->where('status', 'approved')->orderByDesc('id')->get();
         $summary = [
