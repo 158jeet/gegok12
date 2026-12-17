@@ -24,7 +24,7 @@
         <div class="tg-list">
           @foreach($paymentModes as $mode)
             <div class="tg-list-item tg-fee-mode-row">
-              <div class="tg-fee-mode-label"><strong>{{ ucwords(str_replace('_',' ', $mode->mode ?: 'other')) }}</strong><span>{{ number_format($mode->transactions) }} transactions</span></div>
+              <div class="tg-fee-mode-label"><strong>{{ strtoupper(str_replace('_',' ', $mode->mode ?: 'other')) }}</strong><span>{{ number_format($mode->transactions) }} transactions</span></div>
               <div class="tg-fee-progress"><span style="width:{{ min(100,($mode->amount/$modePeak)*100) }}%"></span></div>
               <strong class="tg-fee-value">₹{{ number_format($mode->amount,0) }}</strong>
             </div>
