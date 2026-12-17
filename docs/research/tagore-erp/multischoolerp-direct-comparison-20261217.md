@@ -41,7 +41,8 @@ The previous browser acceptance run also reported 98 authenticated desktop/mobil
 2. Commit f55c3a42 adds an authenticated test-only manifest that appends fixture-backed student, fee, result, child and department detail URLs. It does not add production routes.
 3. Commit f55c3a42 adds cashier class/section filters and a feature test. Its backend acceptance completed with 525 tests passed / 4,797 assertions; browser and full acceptance still need exact-head confirmation.
 4. Commit b6d305d7 adds the parent quick-action launcher and reduces the hero to two primary actions. A parent assertion exposed raw HTML ampersands; the current working-tree fix encodes those labels correctly.
-5. Commit 85ff4cd5 moves the principal/owner Go to work module grid below KPIs and adds a dashboard contract asserting that it appears before attendance analytics.\n6. The current working tree adds the fee analytics panels and a test that seeds a partial payment, checks payment mode/fee-head visibility and exercises the scoped accounts page. The parent-teacher tile label is normalised to an ASCII hyphen after a Windows text-encoding mismatch in its assertion.
+5. Commit 85ff4cd5 moves the principal/owner Go to work module grid below KPIs and adds a dashboard contract asserting that it appears before attendance analytics.\n6. Commit 0c824bd9 adds fee analytics panels and a test that seeds a partial payment, checks payment mode/fee-head visibility and exercises the scoped accounts page.
+7. The current working tree adds a parent-only transport tracking page. Its query is restricted to the parent's active linked children and institution-matched assignments; the feature test checks GPS/boarding output and excludes an unlinked student. A real GPS provider is still an external dependency.
 
 ## Open parity gaps
 
