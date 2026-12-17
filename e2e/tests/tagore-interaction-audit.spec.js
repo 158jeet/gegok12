@@ -95,7 +95,7 @@ test.describe('Full page-by-page interaction inventory (disposable CI data)', ()
       });
 
       await signInFixture(page, role);
-      const manifestResponse = await page.request.get('/__e2e/routes', { timeout: 20000 });
+      const manifestResponse = await page.request.get('/__e2e/routes-with-details', { timeout: 20000 });
       expect(manifestResponse.ok(), 'authenticated route manifest must load').toBeTruthy();
       const routes = await manifestResponse.json();
       const paths = [...new Set([

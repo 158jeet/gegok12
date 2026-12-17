@@ -188,6 +188,27 @@ class TagoreCashierWorkspaceTest extends TestCase
         ]);
     }
 
+    public function test_cashier_quick_collect_filters_outstanding_dues_by_class_and_section(): void
+    {
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
+        $cashier = User::query()->where('email', 'cashier@tagore-demo.local')->firstOrFail();
+        $institution = DB::table('tagore_institutions')->where('school_id', $cashier->school_id)->where('status', 'active')->firstOrFail();
+        $student = User::query()->where('email', 'student@tagore-demo.local')->where('school_id', $institution->school_id)->firstOrFail();
+        $academic = DB::table('student_academics')->where('user_id', $student->id)->where('school_id', $institution->school_id)->whereNull('deleted_at')->orderByDesc('id')->firstOrFail();
+        $link = DB::table('standards_link')->where('id', $academic->standardLink_id)->firstOrFail();
+        $otherStandard = DB::table('standards')->where('school_id', $institution->school_id)->where('id', '!=', $link->standard_id)->orderBy('id')->firstOrFail();
+        $otherSection = DB::table('sections')->where('school_id', $institution->school_id)->where('id', '!=', $link->section_id)->orderBy('id')->firstOrFail();
+        $otherStudent = User::factory()->create(['name' => 'Cashier Other Class Student', 'email' => 'cashier-other-class-' . bin2hex(random_bytes(4)) . '@example.invalid', 'school_id' => $institution->school_id, 'usergroup_id' => 6]);
+        $otherLinkId = DB::table('standards_link')->insertGetId(['school_id' => $institution->school_id, 'academic_year_id' => $academic->academic_year_id, 'class_teacher_id' => $cashier->id, 'standard_id' => $otherStandard->id, 'section_id' => $otherSection->id, 'no_of_students' => 1, 'status' => 1, 'created_at' => now(), 'updated_at' => now()]);
+        DB::table('student_academics')->insert(['school_id' => $institution->school_id, 'academic_year_id' => $academic->academic_year_id, 'user_id' => $otherStudent->id, 'standardLink_id' => $otherLinkId, 'roll_number' => 'CASHIER-QA-OTHER', 'created_at' => now(), 'updated_at' => now()]);
+        foreach ([$student, $otherStudent] as $target) {
+            app(FeeService::class)->createObligation((int) $target->id, (int) $institution->id, ['due_date' => now()->addDays(5)->toDateString(), 'frequency' => 'one_time', 'gross_amount' => 100, 'items' => [['fee_head' => 'Class filter QA', 'code' => 'QA-CLASS-' . $target->id, 'gross_amount' => 100]]], (int) $owner->id);
+        }
+        $this->actingAs($cashier)->get(route('tagore.cashier.index', ['class_id' => $link->standard_id, 'section_id' => $link->section_id]))
+            ->assertOk()->assertSee('Quick collect')->assertSee('Class')->assertSee('Section')
+            ->assertSee($student->name)->assertDontSee($otherStudent->name);
+    }
+
     public function test_non_finance_staff_cannot_open_cashier_workspace_or_export_collection_data(): void
     {
         $teacher = User::query()->where('email', 'teacher@tagore-demo.local')->firstOrFail();

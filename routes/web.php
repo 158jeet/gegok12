@@ -101,3 +101,53 @@ if (app()->environment('testing') && filter_var(env('TAGORE_E2E_ENABLED', false)
         );
     });
 }
+
+// Test-only detail-page inventory. It uses disposable seeded records and never runs in production.
+if (app()->environment('testing')) {
+    \Illuminate\Support\Facades\Route::get('/__e2e/routes-with-details', function (\Illuminate\Http\Request $request) {
+        $user = $request->user();
+        $roles = \Illuminate\Support\Facades\DB::table('tagore_user_roles as ur')
+            ->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+            ->where('ur.user_id', $user->id)
+            ->where('ur.status', 'active')
+            ->pluck('r.code')->unique()->values();
+
+        $paths = collect(\Illuminate\Support\Facades\Route::getRoutes())
+            ->filter(fn ($route) => str_starts_with($route->uri(), 'tagore/') && !str_contains($route->uri(), '{') && in_array('GET', $route->methods(), true))
+            ->map(fn ($route) => ['uri' => '/' . $route->uri()])
+            ->values();
+
+        // Select a role-appropriate student fixture. Parent routes use only a linked child.
+        $studentId = $roles->contains('PARENT')
+            ? \Illuminate\Support\Facades\DB::table('tagore_parent_students')->where('parent_user_id', $user->id)->where('status', 'active')->orderBy('student_id')->value('student_id')
+            : ($roles->contains('STUDENT')
+                ? $user->id
+                : \Illuminate\Support\Facades\DB::table('users')->where('email', 'student@tagore-demo.local')->whereNull('deleted_at')->value('id'));
+
+        $details = collect();
+        if ($studentId) {
+            $student = \Illuminate\Support\Facades\DB::table('users')->where('id', $studentId)->whereNull('deleted_at')->first(['id', 'school_id']);
+            if ($student) {
+                if (\Illuminate\Support\Facades\DB::table('tagore_results')->where('student_id', $studentId)->exists()) {
+                    $details->push(['uri' => '/tagore/results/student/' . $studentId]);
+                }
+                if (\Illuminate\Support\Facades\DB::table('tagore_fee_obligations')->where('student_id', $studentId)->exists()) {
+                    $details->push(['uri' => '/tagore/child/' . $studentId . '/fees']);
+                }
+                $details->push(['uri' => '/tagore/child/' . $studentId]);
+
+                $institutionId = \Illuminate\Support\Facades\DB::table('tagore_institutions')
+                    ->where('school_id', $student->school_id)->where('status', 'active')->value('id');
+                if ($institutionId && $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR'])->isNotEmpty()) {
+                    $departmentId = \Illuminate\Support\Facades\DB::table('tagore_departments')
+                        ->where('institution_id', $institutionId)->orderBy('id')->value('id');
+                    if ($departmentId) {
+                        $details->push(['uri' => '/tagore/dashboard/department/' . $departmentId]);
+                    }
+                }
+            }
+        }
+
+        return response()->json($paths->concat($details)->unique('uri')->values());
+    });
+}
