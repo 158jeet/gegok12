@@ -142,6 +142,25 @@ class TagoreFeeWorkflowAcceptanceTest extends TestCase
     }
 
 
+    public function test_accounts_screen_exposes_scoped_fee_analytics_and_drilldowns(): void
+    {
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
+        $institution = DB::table('tagore_institutions')->where('school_id', $owner->school_id)->where('status', 'active')->firstOrFail();
+        $student = User::query()->where('usergroup_id', 6)->where('school_id', $institution->school_id)->whereNull('deleted_at')->firstOrFail();
+        $service = app(FeeService::class);
+        $obligationId = $service->createObligation((int) $student->id, (int) $institution->id, [
+            'due_date' => now()->addDay()->toDateString(), 'frequency' => 'one_time', 'gross_amount' => 100.00,
+            'items' => [['fee_head' => 'Acceptance analytics tuition', 'code' => 'QA-ANALYTICS-' . $student->id, 'gross_amount' => 100.00]],
+        ], (int) $owner->id);
+        $service->recordOfflinePayment((int) $student->id, (int) $institution->id, 40.00, null, (int) $owner->id, 'QA-ANALYTICS-PAY-' . $student->id,
+            [['fee_obligation_id' => $obligationId, 'amount' => 40.00]], 'upi');
+
+        $this->actingAs($owner)->get(route('tagore.fees.accounts'))
+            ->assertOk()->assertSee('Collection overview')->assertSee('Collection trend')->assertSee('Payment mode mix')
+            ->assertSee('Due vs paid by class')->assertSee('Fee head exposure')->assertSee('Top outstanding balances')->assertSee('Upcoming dues')
+            ->assertSee('Acceptance analytics tuition')->assertSee('UPI')->assertSee($student->name);
+    }
+
     public function test_fee_percentage_adjustment_updates_line_items_and_rejects_reduction_below_paid_amount(): void
     {
         $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();

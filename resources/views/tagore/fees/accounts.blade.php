@@ -38,7 +38,7 @@
   body.tg-accounts-page .tg-top-actions>.tg-btn{flex:0 0 auto;white-space:nowrap}
 }
 </style>
-<link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261217-sidebar1' }}"></head>
+<link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261217-sidebar1' }}"><link rel="stylesheet" href="{{ asset('css/fee-analytics.css') . '?v=20261217-fee-analytics1' }}"></head>
 <body class="tg-app tg-accounts-page">
 <div class="tg-shell">
 <header class="tg-topbar">
@@ -88,6 +88,8 @@
     <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Collected</span><span class="tg-kpi-icon">✓</span></div><div class="tg-kpi-value">₹{{ number_format($summary->paid ?? 0,0) }}</div><div class="tg-kpi-meta">Posted payments</div></div>
     <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Outstanding</span><span class="tg-kpi-icon">!</span></div><div class="tg-kpi-value">₹{{ number_format($summary->outstanding ?? 0,0) }}</div><div class="tg-kpi-meta">Balances still due</div></div>
   </section>
+
+@include('tagore.fees.analytics')
 
   <section class="tg-section">
     <div class="tg-section-head"><div><h2>Institutions in your scope</h2><p>Only institutions you are authorised to view are included in the totals below.</p></div><span class="tg-status success">{{ $institutions->count() }} visible</span></div>
