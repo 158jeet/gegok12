@@ -504,7 +504,7 @@ body.tg-standalone-module,body.tg-standalone-module *{box-sizing:border-box;}
     margin:0!important;width:100%;min-width:0;box-sizing:border-box;
     overflow-x:clip;
   }
-  body.tg-standalone-module:has(> .tg-standalone-sidebar)>header.tg-shell-topbar{
+  body.tg-standalone-module:has(> .tg-standalone-sidebar)>header{
     grid-column:1 / -1!important;grid-row:1!important;min-width:0;width:100%;box-sizing:border-box;
   }
   body.tg-standalone-module:has(> .tg-standalone-sidebar)>.tg-standalone-sidebar{
@@ -525,8 +525,8 @@ body.tg-standalone-module,body.tg-standalone-module *{box-sizing:border-box;}
   body.tg-standalone-module:has(> .tg-standalone-sidebar)>.tg-admissions{
     width:100%!important;max-width:100%!important;
   }
-  body.tg-standalone-module:not(:has(>header.tg-shell-topbar)):has(> .tg-standalone-sidebar)>.tg-standalone-sidebar,
-  body.tg-standalone-module:not(:has(>header.tg-shell-topbar)):has(> .tg-standalone-sidebar)>:not(header):not(.tg-standalone-sidebar):not(script):not(style){
+  body.tg-standalone-module:not(:has(>header)):has(> .tg-standalone-sidebar)>.tg-standalone-sidebar,
+  body.tg-standalone-module:not(:has(>header)):has(> .tg-standalone-sidebar)>:not(header):not(.tg-standalone-sidebar):not(script):not(style){
     grid-row:1!important;
   }
 }

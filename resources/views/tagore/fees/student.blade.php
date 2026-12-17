@@ -7,8 +7,9 @@
     </style>
 
     <link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261214-visual-system1' }}">
-<style>body.tg-app .metric{background:#222d3a!important;color:#edf2f7!important}body.tg-app .metric b{color:#fff!important}body.tg-app .muted{color:#a2afbf!important}</style></head>
-<body class="tg-app"><div class="wrap">
+<style>body.tg-app .metric{background:#222d3a!important;color:#edf2f7!important}body.tg-app .metric b{color:#fff!important}body.tg-app .muted{color:#a2afbf!important}</style><link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261217-sidebar1' }}"></head>
+<body class="tg-app tg-standalone-module">
+<div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div><div class="wrap">
     <header class="tg-topbar">
       <a class="tg-brand" href="{{ route('tagore.dashboard') }}" style="text-decoration:none">
         <img class="tg-logo" src="{{ asset('uploads/tgi-logo.webp') }}" alt="Tagore Group of Institutions">

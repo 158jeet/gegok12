@@ -25,7 +25,7 @@
 @media(max-width:900px){.tg-main{min-width:0;width:100%;max-width:100%}.tg-table-wrap{overflow-x:auto}.cashier-table{min-width:760px}}
 @media(max-width:560px){.cashier-filter{grid-template-columns:1fr}.cashier-filter .cashier-submit{grid-column:auto}.cashier-collect{grid-template-columns:1fr 1fr;min-width:0}.cashier-collect .wide{grid-column:1/-1}.cashier-filter input,.cashier-filter select{width:100%;max-width:100%}}
 </style>
-</head>
+<link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261217-sidebar1' }}"></head>
 <body class="tg-app">
 <div class="tg-shell">
 <header class="tg-topbar">
@@ -36,15 +36,7 @@
 @if(session('warning'))<div class="tg-alert" role="status">{{ session('warning') }}</div>@endif
 @if($errors->any())<div class="tg-alert danger" role="alert">{{ $errors->first() }}</div>@endif
 <div class="tg-layout">
-<aside class="tg-sidebar" aria-label="Cashier navigation">
-  <div class="tg-side-label">Cashier workspace</div>
-  <a class="tg-side-link active" href="{{ route('tagore.cashier.index') }}"><span class="tg-side-icon">⌂</span>Cashier desk</a>
-  <a class="tg-side-link" href="{{ route('tagore.cashier.fees') }}"><span class="tg-side-icon">₹</span>Fee assignments</a>
-  <a class="tg-side-link" href="{{ route('tagore.fees.accounts') }}"><span class="tg-side-icon">▤</span>Accounts & collections</a>
-  <a class="tg-side-link" href="{{ route('tagore.fees.wallet') }}"><span class="tg-side-icon">◉</span>Fee wallets</a>
-  <div class="tg-side-label">Your institution</div>
-  @foreach($institutions as $institution)<span class="tg-side-link" style="cursor:default"><span class="tg-side-icon">▦</span>{{ $institution->display_name }}</span>@endforeach
-</aside>
+@include('tagore.partials.workspace-sidebar')
 <main class="tg-main">
   <section class="tg-hero">
     <h1>Cashier desk</h1>
