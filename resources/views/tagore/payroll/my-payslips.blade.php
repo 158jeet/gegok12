@@ -1,6 +1,6 @@
 @extends('layouts.app')
 @section('base-content')
-<link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261208-payroll1' }}">
+<link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261214-visual-system1' }}">
 <div class="tg-app"><div class="tg-shell">
 <header class="tg-topbar"><div class="tg-brand"><div class="tg-logo">T</div><div><strong>TagoreK12</strong><span>Employee self-service</span></div></div><a class="tg-btn" href="{{ route('tagore.dashboard') }}">ERP home</a></header>
 <section class="tg-hero"><div><span class="tg-eyebrow">My account</span><h1>My payslips</h1><p>Only approved and paid payroll runs are visible here.</p></div></section>

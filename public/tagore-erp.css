@@ -793,3 +793,143 @@ body.tg-app .tg-card h1,body.tg-app .tg-card h2,body.tg-app .tg-card h3,body.tg-
 body.tg-app .tg-card p,body.tg-app .tg-card small,body.tg-app .tg-card label,body.tg-app .tg-card .muted{color:#64748b!important}
 
 html body.tg-app,html body.tagore-ui,html body:not(.tagore-ui):not(.tg-app){background:#f4f7fb!important;color:#17243a!important;color-scheme:light!important}
+
+/* --------------------------------------------------------------------------
+   TAGORE ERP PRODUCT EXPERIENCE — consolidated visual system
+   Consistent hierarchy for dashboards, operational workspaces, forms and data.
+   -------------------------------------------------------------------------- */
+:root{
+  color-scheme:light;
+  --tg-bg:#f3f6fb;--tg-surface:#fff;--tg-surface-2:#f8faff;
+  --tg-ink:#17243a;--tg-muted:#65748b;--tg-line:#e4eaf2;
+  --tg-primary:#315fda;--tg-primary-strong:#244dbb;--tg-success:#16845f;
+  --tg-warning:#a66a12;--tg-danger:#c43d4d;--tg-radius:16px;
+  --tg-shadow:0 4px 18px rgba(24,42,72,.045);
+  --tg-shadow-lg:0 16px 42px rgba(24,42,72,.09);
+}
+html,body.tg-app,body.tagore-ui{background:var(--tg-bg)!important;color:var(--tg-ink)!important;color-scheme:light!important}
+body.tg-app,body.tagore-ui{font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",sans-serif!important;font-size:14px;line-height:1.5}
+body.tg-app .tg-shell{max-width:1680px;padding:0 30px 64px}
+body.tg-app .tg-topbar{position:sticky;top:0;z-index:40;height:74px;background:rgba(243,246,251,.94);backdrop-filter:blur(16px);border-bottom:1px solid rgba(220,228,239,.8);margin:0 -30px 22px;padding:0 30px}
+body.tg-app .tg-brand strong{font-size:17px;font-weight:800;letter-spacing:-.35px}
+body.tg-app .tg-brand span{font-size:11px;color:#7b8799}
+body.tg-app .tg-layout{grid-template-columns:248px minmax(0,1fr);gap:24px;align-items:start}
+body.tg-app .tg-sidebar{top:92px;max-height:calc(100vh - 108px);overflow:auto;border-radius:17px;padding:12px;background:#fff;border-color:#e4eaf2;box-shadow:var(--tg-shadow)}
+body.tg-app .tg-side-label{padding:15px 11px 7px;color:#8995a8;font-size:10px;letter-spacing:.11em}
+body.tg-app .tg-side-link{min-height:40px;padding:8px 10px;margin:2px 0;border-radius:10px;color:#536176;font-size:12px;font-weight:650;transition:background .15s ease,color .15s ease}
+body.tg-app .tg-side-link:hover,body.tg-app .tg-side-link.active{background:#edf3ff;color:#244fb9}
+body.tg-app .tg-side-icon{width:28px;height:28px;border-radius:9px;background:#f2f5fa;color:#526782}
+body.tg-app .tg-side-link.active .tg-side-icon{background:#dfe9ff;color:#244fb9}
+body.tg-app .tg-main{min-width:0}
+body.tg-app .tg-hero{padding:25px 28px;margin:0 0 18px;border-radius:18px;background:linear-gradient(118deg,#142b4d 0%,#1d427c 58%,#315fbd 100%)!important;box-shadow:0 12px 30px rgba(30,65,125,.16)}
+body.tg-app .tg-hero h1{font-size:clamp(23px,2.2vw,30px);font-weight:800;letter-spacing:-.8px;line-height:1.18}
+body.tg-app .tg-hero p{font-size:13px;max-width:780px;line-height:1.6}
+body.tg-app .tg-hero-actions{gap:8px;margin-top:16px}
+body.tg-app .tg-hero .tg-btn{background:rgba(255,255,255,.12)!important;border:1px solid rgba(255,255,255,.24)!important;border-radius:9px!important;padding:9px 13px!important;font-size:12px}
+body.tg-app .tg-hero .tg-btn.primary{background:#fff!important;border-color:#fff!important;color:#244fb9!important}
+body.tg-app .tg-grid{gap:13px}
+body.tg-app .tg-card,body.tg-app .card{border:1px solid #e4eaf2!important;border-radius:15px!important;box-shadow:var(--tg-shadow)!important;background:#fff!important}
+body.tg-app .tg-kpi{padding:17px 18px;min-height:126px}
+body.tg-app .tg-kpi-label{font-size:11px;font-weight:700;color:#728097!important;letter-spacing:.01em}
+body.tg-app .tg-kpi-value{font-size:clamp(22px,2vw,29px);line-height:1.2;font-weight:820;letter-spacing:-.7px;color:#172b49!important;margin-top:9px}
+body.tg-app .tg-kpi-meta{font-size:11px;color:#78869a!important;line-height:1.45}
+body.tg-app .tg-kpi-icon{width:36px;height:36px;border-radius:10px;background:#edf3ff!important;color:#315fda!important}
+body.tg-app .tg-section{margin-top:18px}
+body.tg-app .tg-section-head{margin-bottom:12px}
+body.tg-app .tg-section-head h2{font-size:17px;font-weight:800;letter-spacing:-.3px;color:#1b2b43}
+body.tg-app .tg-section-head h3{font-size:14px;font-weight:800;color:#263a58}
+body.tg-app .tg-section-head p{font-size:11px;line-height:1.5;color:#78869a}
+body.tg-app .tg-two{grid-template-columns:minmax(0,1.2fr) minmax(300px,.8fr);gap:14px}
+body.tg-app .tg-three{gap:13px}
+body.tg-app .tg-module-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+body.tg-app .tg-module{display:flex;flex-direction:column;min-height:94px;padding:14px 15px;border:1px solid #e8edf4!important;border-radius:12px;background:#fff!important;box-shadow:none!important;transition:border-color .16s ease,box-shadow .16s ease,transform .16s ease}
+body.tg-app .tg-module:hover{border-color:#c7d6f5!important;box-shadow:0 7px 20px rgba(35,78,160,.07)!important;transform:translateY(-1px)}
+body.tg-app .tg-module b{font-size:12px;font-weight:780;color:#263a58;line-height:1.4}
+body.tg-app .tg-module span{font-size:11px;line-height:1.45;color:#748198!important;margin-top:4px}
+body.tg-app .tg-module-icon{width:31px;height:31px;border-radius:9px;margin:0 0 9px;background:#edf3ff!important;color:#315fda!important}
+body.tg-app .tg-list-item{padding:11px 0;border-color:#edf1f6}
+body.tg-app .tg-list-title{font-size:12px;font-weight:750;color:#2a3d59}
+body.tg-app .tg-list-meta{font-size:10px;line-height:1.5;color:#7a879a}
+body.tg-app .tg-status{font-size:10px;padding:5px 8px;font-weight:750}
+body.tg-app .tg-btn,body.tg-app .btn,body.tg-app button{border-radius:9px!important;font-size:12px!important;font-weight:700!important;transition:background .15s ease,border-color .15s ease,transform .15s ease}
+body.tg-app .tg-btn.primary,body.tg-app .btn-primary,body.tg-app button[type=submit]{background:#315fda!important;border-color:#315fda!important;color:#fff!important}
+body.tg-app input,body.tg-app select,body.tg-app textarea,body.tagore-ui input,body.tagore-ui select,body.tagore-ui textarea,body.tagore-ui .form-control{min-height:40px;border:1px solid #dce4ee!important;border-radius:9px!important;background:#fff!important;color:#1d2d45!important;box-shadow:none!important;font-size:13px}
+body.tg-app input:focus,body.tg-app select:focus,body.tg-app textarea:focus,body.tagore-ui input:focus,body.tagore-ui select:focus,body.tagore-ui textarea:focus{border-color:#8da9e9!important;outline:3px solid rgba(49,95,218,.10)!important}
+body.tg-app .tg-table-wrap,body.tagore-ui .table-responsive{max-width:100%;overflow-x:auto;border:1px solid #e4eaf2;border-radius:12px;background:#fff}
+body.tg-app table,body.tagore-ui table{width:100%;border-collapse:separate!important;border-spacing:0!important;background:#fff!important;color:#263750!important;border:0!important}
+body.tg-app table th,body.tagore-ui table th{background:#f6f8fc!important;color:#69788e!important;font-size:10px!important;font-weight:800!important;text-transform:uppercase;letter-spacing:.055em;white-space:nowrap}
+body.tg-app table td,body.tg-app table th,body.tagore-ui table td,body.tagore-ui table th{padding:12px 14px!important;border-bottom:1px solid #edf1f6!important;vertical-align:middle}
+body.tg-app table tbody tr:hover td,body.tagore-ui table tbody tr:hover td{background:#f8faff!important}
+body.tg-app .tg-empty{padding:26px 18px}
+body.tg-app .tg-empty strong{font-size:13px}
+body.tg-app .tg-alert{border-radius:11px;font-size:12px}
+body.tg-app details.tg-module-directory{margin-top:20px;border:1px solid #e3eaf3;border-radius:15px;background:#fff;box-shadow:var(--tg-shadow);overflow:hidden}
+body.tg-app details.tg-module-directory>summary{display:flex;align-items:center;justify-content:space-between;gap:16px;list-style:none;cursor:pointer;padding:17px 19px}
+body.tg-app details.tg-module-directory>summary::-webkit-details-marker{display:none}
+body.tg-app details.tg-module-directory>summary strong{display:block;font-size:13px;color:#263a58}
+body.tg-app details.tg-module-directory>summary small{display:block;margin-top:3px;font-size:11px;color:#7a879a}
+body.tg-app .tg-directory-count{display:flex;align-items:center;gap:10px;color:#315fda;font-size:11px;font-weight:750;white-space:nowrap}
+body.tg-app .tg-directory-count b{font-size:18px;line-height:1}
+body.tg-app details.tg-module-directory[open]>summary{border-bottom:1px solid #edf1f6;background:#fbfcfe}
+body.tg-app details.tg-module-directory>section{padding:0 18px 18px}
+body.tg-app .tg-module-directory .tg-two{grid-template-columns:repeat(2,minmax(0,1fr))}
+body.tg-app .tg-module-directory .tg-card{box-shadow:none!important}
+body.tg-app .tg-chart{min-height:150px}
+body.tg-app a{ text-underline-offset:3px }
+body.tg-app :focus-visible,body.tagore-ui :focus-visible{outline:3px solid rgba(49,95,218,.28);outline-offset:2px}
+body.tagore-ui .shell,body.tagore-ui .wrap,body.tagore-ui .container,body.tagore-ui .page,body.tagore-ui .content{max-width:1500px}
+body.tagore-ui .shell,body.tagore-ui .wrap{padding:26px 28px 56px!important}
+body.tagore-ui h1{font-size:clamp(23px,2vw,30px)!important;font-weight:820!important;letter-spacing:-.6px!important;color:#1b2b43!important}
+body.tagore-ui h2{font-size:18px!important;font-weight:800!important;color:#263a58!important}
+body.tagore-ui h3{font-size:15px!important;font-weight:780!important;color:#2b3d59!important}
+body.tagore-ui p,body.tagore-ui small,body.tagore-ui label{color:#697991}
+body.tagore-ui .card,body.tagore-ui .panel,body.tagore-ui .well,body.tagore-ui .box,body.tagore-ui .modal-content,body.tagore-ui .dropdown-menu,body.tagore-ui .list-group-item{background:#fff!important;color:#263750!important;border:1px solid #e4eaf2!important;border-radius:14px!important;box-shadow:var(--tg-shadow)!important}
+body.tagore-ui .btn,body.tagore-ui button{border-radius:9px!important;font-size:12px!important;font-weight:700!important}
+body.tagore-ui table{border-radius:12px!important;overflow:hidden}
+body.tagore-ui .table-responsive{border:1px solid #e4eaf2;border-radius:12px}
+body:not(.tagore-ui):not(.tg-app) .shell,body:not(.tagore-ui):not(.tg-app) .wrap{max-width:1500px;margin:0 auto;padding:26px 28px 56px}
+@media(max-width:1100px){
+ body.tg-app .tg-shell{padding:0 18px 56px}
+ body.tg-app .tg-topbar{margin:0 -18px 18px;padding:0 18px}
+ body.tg-app .tg-layout{grid-template-columns:210px minmax(0,1fr);gap:16px}
+ body.tg-app .tg-three{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(max-width:760px){
+ body.tg-app .tg-shell{padding:0 12px 88px}
+ body.tg-app .tg-topbar{position:relative;height:auto;min-height:66px;margin:0 -12px 14px;padding:10px 12px;gap:8px}
+ body.tg-app .tg-layout{display:block}
+ body.tg-app .tg-sidebar{display:none}
+ body.tg-app .tg-hero{padding:20px 18px;border-radius:15px}
+ body.tg-app .tg-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ body.tg-app .tg-three,body.tg-app .tg-two,body.tg-app .tg-module-directory .tg-two{grid-template-columns:1fr}
+ body.tg-app .tg-module-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ body.tg-app .tg-mobile-nav{bottom:8px;left:8px;right:8px}
+ body.tagore-ui .shell,body.tagore-ui .wrap,body:not(.tagore-ui):not(.tg-app) .shell,body:not(.tagore-ui):not(.tg-app) .wrap{padding:18px 13px 42px!important}
+}
+@media(max-width:480px){
+ body.tg-app .tg-grid,body.tg-app .tg-module-grid{grid-template-columns:1fr}
+ body.tg-app .tg-hero h1{font-size:22px}
+ body.tg-app details.tg-module-directory>summary{align-items:flex-start;flex-direction:column}
+ body.tg-app .tg-directory-count{white-space:normal}
+}
+
+/* Keep wide family fee tables inside the viewport on desktop and mobile. */
+.family-table-wrap{width:100%;min-width:0;max-width:100%;overflow-x:auto;box-sizing:border-box;}
+
+/* Final desktop/mobile viewport containment: keep the full-bleed header
+   inside its shell and keep the decorative hero orb from widening layout. */
+body.tg-app .tg-shell{
+  width:100%;
+  max-width:1680px;
+  box-sizing:border-box;
+}
+body.tg-app .tg-topbar{
+  width:calc(100% + 60px);
+  max-width:100vw;
+  box-sizing:border-box;
+}
+body.tg-app .tg-hero:after{
+  width:180px;
+  height:180px;
+  right:0;
+}

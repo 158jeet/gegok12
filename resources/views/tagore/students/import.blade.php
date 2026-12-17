@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Student Import Centre · TagoreK12</title>
-<link rel="stylesheet" href="{{ asset('tagore-erp.css') }}?v=20261209-student-import1">
+<link rel="stylesheet" href="{{ asset('tagore-erp.css') }}?v=20261214-visual-system1">
 <style>
 .tg-app,.tg-shell{min-width:0;max-width:100%;overflow-x:clip}.tg-card,.tg-grid>*,.tg-table-wrap{min-width:0;max-width:100%}
 .tg-table-wrap{width:100%;overflow-x:auto;overscroll-behavior-x:contain}

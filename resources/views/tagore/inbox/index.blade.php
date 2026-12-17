@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Inbox · Tagore ERP</title>
-<link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261204-ui-refresh1' }}">
+<link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261214-visual-system1' }}">
 <style>
 .inbox-list{display:grid;gap:10px}.inbox-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:15px;border:1px solid var(--tg-line);border-radius:14px;background:var(--tg-card)}.inbox-item.unread{border-left:4px solid var(--tg-accent,#315efb)}.inbox-meta{font-size:12px;color:var(--tg-muted);margin-top:6px}.inbox-message{white-space:pre-wrap;overflow-wrap:anywhere;margin-top:7px}.inbox-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.inbox-dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#315efb;margin-right:6px}
 @media(max-width:600px){.inbox-item{grid-template-columns:1fr}.inbox-actions{justify-content:flex-start}}

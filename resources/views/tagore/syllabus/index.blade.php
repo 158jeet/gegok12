@@ -1,6 +1,6 @@
 @extends('layouts.app')
 @section('base-content')
-<link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261212-syllabus' }}">
+<link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261214-visual-system1' }}">
 <div class="tg-app"><div class="tg-shell">
 <header class="tg-topbar">
   <div class="tg-brand"><div class="tg-logo">T</div><div><strong>TagoreK12</strong><span>Academic control centre</span></div></div>
