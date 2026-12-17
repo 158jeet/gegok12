@@ -553,8 +553,12 @@ body.tg-app .tg-shell>.tg-topbar{
     height:auto!important;max-height:none!important;overflow:visible!important;
   }
   body.tg-standalone-module:has(> .tg-standalone-sidebar)>.tg-standalone-sidebar .tg-shell-sidebar{
-    display:flex;width:100%;height:auto!important;min-height:0!important;gap:4px;
-    overflow-x:auto!important;overflow-y:hidden!important;white-space:nowrap;
+    display:grid;width:100%;height:auto!important;min-height:0!important;gap:4px;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    overflow-x:hidden!important;overflow-y:visible!important;white-space:normal;
+  }
+  body.tg-standalone-module:has(> .tg-standalone-sidebar)>.tg-standalone-sidebar .tg-side-link{
+    min-width:0;width:100%;max-width:100%;white-space:normal;overflow-wrap:anywhere;
   }
   body.tg-standalone-module:has(> .tg-standalone-sidebar)>:not(header):not(.tg-standalone-sidebar):not(script):not(style){
     order:3;width:100%!important;max-width:100%!important;min-width:0!important;
