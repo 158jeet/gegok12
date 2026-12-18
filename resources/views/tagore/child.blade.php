@@ -49,7 +49,7 @@
 <div class="tg-section-head"><div><h2>Health & wellness</h2><p>Private, dated school health observations. BMI is calculated only when both height and weight are recorded.</p></div></div>
 @if($healthRecords->isEmpty())<div class="tg-empty"><strong>No health observations recorded</strong><span>Screening measurements and observations will appear here when entered by authorised staff.</span></div>
 @else<div style="overflow:auto"><table class="table"><thead><tr><th>Date</th><th>Height</th><th>Weight</th><th>BMI</th><th>Vision (L / R)</th><th>Dental</th><th>Examiner</th></tr></thead><tbody>
-@foreach($healthRecords as $record)<tr><td>{{ $record->measured_on }}</td><td>{{ $record->height_cm !== null ? $record->height_cm.' cm' : '—' }}</td><td>{{ $record->weight_kg !== null ? $record->weight_kg.' kg' : '—' }}</td><td>{{ $record->bmi !== null ? $record->bmi : '—' }}</td><td>{{ $record->vision_left ?: '—' }} / {{ $record->vision_right ?: '—' }}</td><td>{{ $record->dental_status ?: '—' }}</td><td>{{ $record->examiner_name ?: '—' }}</td></tr>
+@foreach($healthRecords as $record)<tr><td>{{ $record->measured_on }}</td><td>{{ $record->height_cm !== null ? $record->height_cm.' cm' : '—' }}</td><td>{{ $record->weight_kg !== null ? $record->weight_kg.' kg' : '—' }}</td><td>{{ $record->bmi !== null ? number_format((float) $record->bmi, 2) : '—' }}</td><td>{{ $record->vision_left ?: '—' }} / {{ $record->vision_right ?: '—' }}</td><td>{{ $record->dental_status ?: '—' }}</td><td>{{ $record->examiner_name ?: '—' }}</td></tr>
 @if($record->notes)<tr><td colspan="7"><small>{{ $record->notes }}</small></td></tr>@endif
 @endforeach</tbody></table></div>@endif
 @if($canManageHealth)
