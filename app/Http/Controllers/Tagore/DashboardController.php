@@ -660,7 +660,7 @@ class DashboardController extends Controller
 
     public function child(Request $request, int $studentId): View
     {
-        [$roles, $student] = $this->studentProfileContext($request, $studentId);
+        [$roles, $student, $isParent] = $this->studentProfileContext($request, $studentId);
         $fees = DB::table('tagore_fee_obligations')->where('student_id', $studentId)->orderByDesc('due_date')->get();
         $attendance = DB::table('attendances')->where('user_id', $studentId)
             ->selectRaw("count(*) as total, sum(case when status = 1 then 1 else 0 end) as present")->first();
@@ -718,7 +718,8 @@ class DashboardController extends Controller
         // Health information is private: expose it only to the student, linked parent,
         // and designated institution leadership/boarding-health roles.
         $healthViewerRoles = ['OWNER', 'PRINCIPAL', 'COORDINATOR', 'HOSTEL_SUPERINTENDENT', 'WARDEN', 'HEALTH_OFFICER', 'NURSE', 'PARENT', 'STUDENT'];
-        $canViewHealth = $roles->intersect($healthViewerRoles)->isNotEmpty();
+        $isStudentViewer = (int) $request->user()->usergroup_id === 6 || $roles->contains('STUDENT');
+        $canViewHealth = $isParent || $isStudentViewer || $roles->intersect(array_diff($healthViewerRoles, ['PARENT', 'STUDENT']))->isNotEmpty();
         $canManageHealth = $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'HOSTEL_SUPERINTENDENT', 'WARDEN', 'HEALTH_OFFICER', 'NURSE'])->isNotEmpty();
         $healthRecords = $canViewHealth
             ? DB::table('tagore_student_health_records')->where('institution_id', $student->institution_id)

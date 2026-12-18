@@ -105,7 +105,7 @@ class TagoreStudent360WorkflowTest extends TestCase
         ]);
 
         $this->actingAs($parent)->get(route('tagore.child', $student->id))
-            ->assertOk()->assertSee('Health & wellness')->assertSee('Annual school screening.')
+            ->assertOk()->assertSee('Health &amp; wellness', false)->assertSee('Annual school screening.')
             ->assertSee('20.00');
 
         $this->actingAs($parent)->post(route('tagore.students.health-records.store', $student->id), [
