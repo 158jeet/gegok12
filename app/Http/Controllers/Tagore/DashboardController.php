@@ -715,10 +715,20 @@ class DashboardController extends Controller
         $emergencyContacts = DB::table('tagore_student_emergency_contacts')->where('institution_id', $student->institution_id)
             ->where('student_id', $studentId)->where('status', 'active')->orderBy('priority')->orderBy('contact_name')->get();
 
+        // Health information is private: expose it only to the student, linked parent,
+        // and designated institution leadership/boarding-health roles.
+        $healthViewerRoles = ['OWNER', 'PRINCIPAL', 'COORDINATOR', 'HOSTEL_SUPERINTENDENT', 'WARDEN', 'HEALTH_OFFICER', 'NURSE', 'PARENT', 'STUDENT'];
+        $canViewHealth = $roles->intersect($healthViewerRoles)->isNotEmpty();
+        $canManageHealth = $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'HOSTEL_SUPERINTENDENT', 'WARDEN', 'HEALTH_OFFICER', 'NURSE'])->isNotEmpty();
+        $healthRecords = $canViewHealth
+            ? DB::table('tagore_student_health_records')->where('institution_id', $student->institution_id)
+                ->where('student_id', $studentId)->orderByDesc('measured_on')->orderByDesc('id')->limit(50)->get()
+            : collect();
+
         return view('tagore.child', compact(
             'student', 'fees', 'attendance', 'attendancePercent', 'results', 'feedback', 'roles',
             'homework', 'documents', 'lifecycleActions', 'lifecycleEvents', 'hostelAllocation',
-            'hostelRollCalls', 'hostelOutpasses', 'emergencyContacts'
+            'hostelRollCalls', 'hostelOutpasses', 'emergencyContacts', 'healthRecords', 'canViewHealth', 'canManageHealth'
         ));
     }
 
@@ -775,6 +785,55 @@ class DashboardController extends Controller
             'status' => 'inactive', 'updated_by' => $request->user()->id, 'updated_at' => now(),
         ]);
         return back()->with('success', 'Emergency contact deactivated. The record remains in the audit history.');
+    }
+
+    public function storeHealthRecord(Request $request, int $studentId)
+    {
+        [$roles, $student] = $this->studentProfileContext($request, $studentId);
+        $healthManagers = ['OWNER', 'PRINCIPAL', 'COORDINATOR', 'HOSTEL_SUPERINTENDENT', 'WARDEN', 'HEALTH_OFFICER', 'NURSE'];
+        abort_unless($roles->intersect($healthManagers)->isNotEmpty(), 403);
+
+        $data = $request->validate([
+            'measured_on' => ['required', 'date', 'before_or_equal:today'],
+            'height_cm' => ['nullable', 'numeric', 'between:30,250'],
+            'weight_kg' => ['nullable', 'numeric', 'between:1,300'],
+            'vision_left' => ['nullable', 'string', 'max:40'],
+            'vision_right' => ['nullable', 'string', 'max:40'],
+            'dental_status' => ['nullable', 'string', 'max:100'],
+            'notes' => ['nullable', 'string', 'max:3000'],
+            'examiner_name' => ['nullable', 'string', 'max:150'],
+        ]);
+
+        abort_unless(
+            ($data['height_cm'] ?? null) !== null || ($data['weight_kg'] ?? null) !== null ||
+            filled($data['vision_left'] ?? null) || filled($data['vision_right'] ?? null) ||
+            filled($data['dental_status'] ?? null) || filled($data['notes'] ?? null),
+            422,
+            'Enter at least one measurement or observation.'
+        );
+
+        $height = isset($data['height_cm']) ? (float) $data['height_cm'] : null;
+        $weight = isset($data['weight_kg']) ? (float) $data['weight_kg'] : null;
+        $bmi = $height && $weight ? round($weight / (($height / 100) ** 2), 2) : null;
+
+        DB::table('tagore_student_health_records')->insert([
+            'institution_id' => $student->institution_id,
+            'student_id' => $studentId,
+            'measured_on' => $data['measured_on'],
+            'height_cm' => $height,
+            'weight_kg' => $weight,
+            'bmi' => $bmi,
+            'vision_left' => $data['vision_left'] ?? null,
+            'vision_right' => $data['vision_right'] ?? null,
+            'dental_status' => $data['dental_status'] ?? null,
+            'notes' => $data['notes'] ?? null,
+            'examiner_name' => $data['examiner_name'] ?? null,
+            'recorded_by' => $request->user()->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('success', 'Student health observation saved to the private health timeline.');
     }
 
     public function downloadStudentDocument(Request $request, int $studentId, int $documentId)
@@ -848,7 +907,7 @@ class DashboardController extends Controller
         $isParent = (int) $request->user()->usergroup_id === 7 || $roles->contains('PARENT');
         $isOwner = $this->hasGlobalRoleAssignment($userId, 'OWNER');
         $isAccounts = $roles->contains('ACCOUNTS');
-        $staffRoles = ['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER', 'ACCOUNTS', 'CASHIER', 'HOSTEL_SUPERINTENDENT', 'WARDEN'];
+        $staffRoles = ['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER', 'ACCOUNTS', 'CASHIER', 'HOSTEL_SUPERINTENDENT', 'WARDEN', 'HEALTH_OFFICER', 'NURSE'];
         $isStaff = $roles->intersect($staffRoles)->isNotEmpty();
         if ($isParent) {
             abort_unless(DB::table('tagore_parent_students as ps')->join('users as child', 'child.id', '=', 'ps.student_id')

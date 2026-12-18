@@ -44,6 +44,30 @@
 </div>@endif</div>
 </section>
 
+@if($canViewHealth)
+<section class="tg-section tg-card" style="padding:18px">
+<div class="tg-section-head"><div><h2>Health & wellness</h2><p>Private, dated school health observations. BMI is calculated only when both height and weight are recorded.</p></div></div>
+@if($healthRecords->isEmpty())<div class="tg-empty"><strong>No health observations recorded</strong><span>Screening measurements and observations will appear here when entered by authorised staff.</span></div>
+@else<div style="overflow:auto"><table class="table"><thead><tr><th>Date</th><th>Height</th><th>Weight</th><th>BMI</th><th>Vision (L / R)</th><th>Dental</th><th>Examiner</th></tr></thead><tbody>
+@foreach($healthRecords as $record)<tr><td>{{ $record->measured_on }}</td><td>{{ $record->height_cm !== null ? $record->height_cm.' cm' : '—' }}</td><td>{{ $record->weight_kg !== null ? $record->weight_kg.' kg' : '—' }}</td><td>{{ $record->bmi !== null ? $record->bmi : '—' }}</td><td>{{ $record->vision_left ?: '—' }} / {{ $record->vision_right ?: '—' }}</td><td>{{ $record->dental_status ?: '—' }}</td><td>{{ $record->examiner_name ?: '—' }}</td></tr>
+@if($record->notes)<tr><td colspan="7"><small>{{ $record->notes }}</small></td></tr>@endif
+@endforeach</tbody></table></div>@endif
+@if($canManageHealth)
+<form method="POST" action="{{ route('tagore.students.health-records.store', $student->id) }}" class="mt-3">@csrf
+<div class="row g-2"><div class="col-md-3"><label class="form-label">Screening date</label><input class="form-control" type="date" name="measured_on" max="{{ now()->toDateString() }}" value="{{ now()->toDateString() }}" required></div>
+<div class="col-md-2"><label class="form-label">Height (cm)</label><input class="form-control" type="number" name="height_cm" min="30" max="250" step="0.01"></div>
+<div class="col-md-2"><label class="form-label">Weight (kg)</label><input class="form-control" type="number" name="weight_kg" min="1" max="300" step="0.01"></div>
+<div class="col-md-2"><label class="form-label">Vision left</label><input class="form-control" name="vision_left" maxlength="40" placeholder="e.g. 6/6"></div>
+<div class="col-md-2"><label class="form-label">Vision right</label><input class="form-control" name="vision_right" maxlength="40" placeholder="e.g. 6/9"></div>
+<div class="col-md-3"><label class="form-label">Dental observation</label><input class="form-control" name="dental_status" maxlength="100"></div>
+<div class="col-md-3"><label class="form-label">Examiner</label><input class="form-control" name="examiner_name" maxlength="150"></div>
+<div class="col-12"><label class="form-label">Notes / follow-up</label><textarea class="form-control" name="notes" rows="2" maxlength="3000"></textarea></div>
+<div class="col-12"><button type="submit">Save health observation</button></div></div></form>
+@endif
+<p class="text-muted small mt-2">This is a school record, not a diagnosis. Clinical interpretation and treatment remain with qualified healthcare professionals.</p>
+</section>
+@endif
+
 <section class="tg-section tg-two">
 <div class="tg-card" style="padding:18px"><div class="tg-section-head"><div><h2>Hostel & boarding</h2><p>Room allocation, daily roll call and outpass history</p></div></div>
 @if(!$hostelAllocation && $hostelRollCalls->isEmpty() && $hostelOutpasses->isEmpty())<div class="tg-empty"><strong>No hostel records</strong><span>Hostel activity will appear here if the student is a resident.</span></div>

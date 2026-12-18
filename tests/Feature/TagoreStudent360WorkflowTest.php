@@ -80,6 +80,40 @@ class TagoreStudent360WorkflowTest extends TestCase
             ->assertOk()->assertHeader('content-disposition');
     }
 
+    public function test_health_timeline_is_private_readable_by_linked_parent_and_writable_only_by_authorised_staff(): void
+    {
+        [$owner, $institution, $student, $parent] = $this->fixture();
+
+        $this->actingAs($owner)->post(route('tagore.students.health-records.store', $student->id), [
+            'measured_on' => today()->toDateString(),
+            'height_cm' => 150,
+            'weight_kg' => 45,
+            'vision_left' => '6/6',
+            'vision_right' => '6/9',
+            'dental_status' => 'Routine screening recorded',
+            'examiner_name' => 'School Health Officer',
+            'notes' => 'Annual school screening.',
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $this->assertDatabaseHas('tagore_student_health_records', [
+            'institution_id' => $institution->id,
+            'student_id' => $student->id,
+            'height_cm' => 150.00,
+            'weight_kg' => 45.00,
+            'bmi' => 20.00,
+            'recorded_by' => $owner->id,
+        ]);
+
+        $this->actingAs($parent)->get(route('tagore.child', $student->id))
+            ->assertOk()->assertSee('Health & wellness')->assertSee('Annual school screening.')
+            ->assertSee('20.00');
+
+        $this->actingAs($parent)->post(route('tagore.students.health-records.store', $student->id), [
+            'measured_on' => today()->toDateString(),
+            'notes' => 'Parent cannot create a clinical screening entry.',
+        ])->assertForbidden();
+    }
+
     public function test_parent_cannot_open_or_manage_an_unlinked_students_record(): void
     {
         [, $institution, $student, $parent] = $this->fixture();
