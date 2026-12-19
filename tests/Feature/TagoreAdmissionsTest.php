@@ -4,6 +4,7 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use App\Models\TagoreAdmissionLead;
+use App\Models\TagoreAdmissionActivity;
 use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
@@ -144,6 +145,37 @@ class TagoreAdmissionsTest extends TestCase
         $this->assertDatabaseHas('tagore_admission_activities',['lead_id'=>$leadId,'type'=>'call','outcome'=>'connected']);
         $this->assertDatabaseHas('tagore_admission_leads',['id'=>$leadId,'status'=>'follow_up']);
     }
+    public function test_manager_can_schedule_and_complete_a_campus_visit_for_an_admission_lead(): void
+    {
+        $owner=User::query()->where('email','demoschool@mailinator.com')->firstOrFail();
+        $institutionId=(int)DB::table('tagore_institutions')->value('id');
+        $leadNo='QA-VISIT-'.uniqid();
+        $leadId=DB::table('tagore_admission_leads')->insertGetId([
+            'institution_id'=>$institutionId,'lead_no'=>$leadNo,
+            'student_name'=>'Campus Visit QA Student','parent_name'=>'Campus Visit QA Parent',
+            'mobile'=>'9666666666','status'=>'follow_up',
+            'created_at'=>now(),'updated_at'=>now(),
+        ]);
+        $scheduledAt=now()->addDays(2)->format('Y-m-d H:i:s');
+
+        $this->actingAs($owner)->post(route('tagore.admissions.activity',$leadId),[
+            'type'=>'visit','outcome'=>'Family confirmed','notes'=>'Tour of classrooms and labs.',
+            'scheduled_at'=>$scheduledAt,
+        ])->assertRedirect();
+
+        $activity=TagoreAdmissionActivity::query()->where('lead_id',$leadId)->where('type','visit')->firstOrFail();
+        $this->assertNotNull($activity->scheduled_at);
+        $this->assertNull($activity->completed_at);
+
+        $this->actingAs($owner)->get(route('tagore.admissions.index'))
+            ->assertOk()->assertSee('Upcoming campus visits')->assertSee('Campus Visit QA Student')->assertSee($leadNo);
+
+        $this->actingAs($owner)->patch(route('tagore.admissions.visits.complete',[$leadId,$activity->id]))
+            ->assertRedirect()->assertSessionHas('success','Campus visit marked as completed.');
+
+        $this->assertNotNull($activity->fresh()->completed_at);
+    }
+
     public function test_manager_can_assign_lead_and_filter_follow_up_queue(): void
     {
         $owner=User::query()->where('email','demoschool@mailinator.com')->firstOrFail();

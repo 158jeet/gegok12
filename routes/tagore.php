@@ -3,6 +3,7 @@
 use App\Http\Controllers\Tagore\AcademicStructureController;
 use App\Http\Controllers\Tagore\AdministrationController;
 use App\Http\Controllers\Tagore\AdmissionsController;
+use App\Http\Controllers\Tagore\GalleryController;
 use App\Http\Controllers\Tagore\CrmTelephonyController;
 use App\Http\Controllers\Tagore\CrmGrowthController;
 use App\Http\Controllers\Tagore\DailyDiaryController;
@@ -177,6 +178,10 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::get('/fieldwork/submissions/review', [FieldworkFormController::class, 'reviewQueue'])->name('tagore.fieldwork.submissions.review');
     Route::patch('/fieldwork/submissions/{submissionId}/review', [FieldworkFormController::class, 'reviewSubmission'])->whereNumber('submissionId')->name('tagore.fieldwork.submissions.decide');
 
+    Route::get('/gallery', [GalleryController::class, 'index'])->name('tagore.gallery.index');
+    Route::post('/gallery/events/{eventId}/images', [GalleryController::class, 'upload'])->whereNumber('eventId')->name('tagore.gallery.events.upload');
+    Route::delete('/gallery/images/{imageId}', [GalleryController::class, 'destroy'])->whereNumber('imageId')->name('tagore.gallery.images.destroy');
+
     Route::get('/admissions', [AdmissionsController::class, 'index'])->name('tagore.admissions.index');
     Route::get('/admissions/create', [AdmissionsController::class, 'create'])->name('tagore.admissions.create');
     Route::post('/admissions', [AdmissionsController::class, 'store'])->name('tagore.admissions.store');
@@ -184,6 +189,7 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::get('/admissions/{leadId}', [AdmissionsController::class, 'show'])->whereNumber('leadId')->name('tagore.admissions.show');
     Route::post('/admissions/{leadId}/convert', [AdmissionsController::class, 'convert'])->whereNumber('leadId')->name('tagore.admissions.convert');
     Route::post('/admissions/{leadId}/activity', [AdmissionsController::class, 'activity'])->whereNumber('leadId')->name('tagore.admissions.activity');
+    Route::patch('/admissions/{leadId}/visits/{activityId}/complete', [AdmissionsController::class, 'completeVisit'])->whereNumber('leadId')->whereNumber('activityId')->name('tagore.admissions.visits.complete');
     Route::post('/admissions/{leadId}/link-family', [AdmissionsController::class, 'linkFamily'])->whereNumber('leadId')->name('tagore.admissions.link-family');
     Route::post('/admissions/{leadId}/link-student', [AdmissionsController::class, 'linkExistingStudent'])->whereNumber('leadId')->name('tagore.admissions.link-student');
     Route::get('/crm', [CrmGrowthController::class, 'index'])->name('tagore.crm.index');

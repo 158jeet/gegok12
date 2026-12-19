@@ -522,7 +522,7 @@
         <div class="tg-section-head"><div><h3>Students, admissions & growth</h3><p>Enquiries through enrolment and family engagement</p></div></div>
         <div class="tg-module-grid">
           @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CASHIER','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty())
-          <a class="tg-module" href="{{ route('tagore.admissions.index') }}"><b>Admissions pipeline</b><span>Lead assignment, follow-ups, conversion and family linking</span></a>
+          <a class="tg-module" href="{{ route('tagore.admissions.index') }}"><b>Admissions pipeline & campus visits</b><span>Lead assignment, follow-ups, visit scheduling, conversion and family linking</span></a>
           @endif
           @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty())
           <a class="tg-module" href="{{ route('tagore.crm.index') }}"><b>CRM & relationships</b><span>Accounts, contacts, opportunities, campaigns and cases</span></a>
@@ -578,6 +578,9 @@
           @endif
           @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','HOSTEL_SUPERINTENDENT','WARDEN'])->isNotEmpty())
           <a class="tg-module" href="{{ route('tagore.security.index') }}"><b>Campus security</b><span>Visitor records, gate passes and approvals</span></a>
+          @endif
+          @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','MARKETING'])->isNotEmpty())
+          <a class="tg-module" href="{{ route('tagore.gallery.index') }}"><b>Events & gallery</b><span>School event photographs and campus activity archive</span></a>
           @endif
           @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','ACCOUNTS','HR','TRANSPORT','TRANSPORT_INCHARGE','HOSTEL','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE','TEACHER'])->isNotEmpty())
           <a class="tg-module" href="{{ route('tagore.operations.index') }}"><b>Operations hub</b><span>Cross-campus workflows and operational records</span></a>

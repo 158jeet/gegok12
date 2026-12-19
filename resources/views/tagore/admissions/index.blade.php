@@ -18,6 +18,29 @@
 <select name="campaign" aria-label="Campaign"><option value="">All campaigns</option>@foreach($campaigns as $item)<option value="{{ $item->campaign }}" @selected(request('campaign')===$item->campaign)>{{ $item->campaign }} ({{ $item->total }})</option>@endforeach</select>
 <button type="submit">Apply filters</button><a class="tg-ad-btn" href="{{ route('tagore.admissions.index') }}">Reset</a>
 </form>
+<section class="tg-ad-card tg-ad-section" aria-label="Upcoming campus visits">
+  <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px">
+    <div><h2 style="margin:0">Upcoming campus visits</h2><span class="tg-ad-muted">Scheduled visits for prospective families; record the outcome from the enquiry timeline.</span></div>
+    <span class="tg-ad-pill">{{ $campusVisits->count() }} scheduled</span>
+  </div>
+  <div class="tg-ad-tablewrap"><table class="tg-ad-table" style="min-width:760px">
+    <thead><tr><th>Visit date & time</th><th>Lead</th><th>Student / parent</th><th>Contact</th><th>Scheduled by</th><th>Action</th></tr></thead>
+    <tbody>
+      @forelse($campusVisits as $visit)
+        <tr>
+          <td><strong>{{ \Carbon\Carbon::parse($visit->scheduled_at)->format('d M Y, h:i A') }}</strong></td>
+          <td>{{ $visit->lead_no }}</td>
+          <td><strong>{{ $visit->student_name }}</strong><div class="tg-ad-muted">{{ $visit->parent_name ?: 'Parent not added' }}</div></td>
+          <td>{{ $visit->mobile ?: '—' }}</td>
+          <td>{{ $visit->scheduled_by ?: 'Staff member' }}</td>
+          <td><a href="{{ route('tagore.admissions.show',$visit->lead_id) }}">Open enquiry</a><form method="POST" action="{{ route('tagore.admissions.visits.complete',[$visit->lead_id,$visit->id]) }}" style="display:inline;margin-left:8px">@csrf @method('PATCH')<button type="submit">Mark complete</button></form></td>
+        </tr>
+      @empty
+        <tr><td colspan="6" class="tg-ad-muted">No upcoming campus visits. Open an enquiry and log a Visit with a scheduled date and time.</td></tr>
+      @endforelse
+    </tbody>
+  </table></div>
+</section>
 <section class="tg-ad-card tg-ad-section"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px"><div><h2 style="margin:0">Enquiry pipeline</h2><span class="tg-ad-muted">Showing {{ $leads->firstItem() ?? 0 }}–{{ $leads->lastItem() ?? 0 }} of {{ $leads->total() }} enquiries</span></div></div>
 <div class="tg-ad-tablewrap"><table class="tg-ad-table"><thead><tr><th>Lead ID</th><th>Student / parent</th><th>Contact</th><th>Class</th><th>Source / campaign</th><th>Owner</th><th>Stage</th><th>Engagement score</th><th>Next follow-up</th></tr></thead><tbody>
 @forelse($leads as $lead)<tr>
