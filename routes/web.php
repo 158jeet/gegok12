@@ -174,6 +174,7 @@ if (app()->environment('testing')) {
                 ['tagore_exams', '/tagore/examinations/%d/admit-cards', 'id'],
                 ['tagore_transport_trips', '/tagore/transport/trip/%d/live', 'id'],
                 ['tagore_cbt_attempts', '/tagore/cbt/attempts/%d', 'id'],
+                ['tagore_message_campaigns', '/tagore/communication/campaign/%d', 'id'],
             ];
 
             foreach ($detailFamilies as [$table, $pattern, $key]) {

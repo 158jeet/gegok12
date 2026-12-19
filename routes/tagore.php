@@ -319,6 +319,7 @@ Route::post('/cashier/refund-requests/{refundRequestId}/decision', [CashierContr
     Route::post('/device-integrations/attendance/process', [DeviceIntegrationController::class, 'processAttendance'])->name('tagore.device-integrations.attendance.process');
     Route::patch('/device-integrations/attendance/{attendanceId}/approve', [DeviceIntegrationController::class, 'approveAttendance'])->whereNumber('attendanceId')->name('tagore.device-integrations.attendance.approve');
     Route::get('/communication', [CommunicationController::class, 'index'])->name('tagore.communication.index');
+    Route::get('/communication/campaign/{id}', [CommunicationController::class, 'showCampaign'])->whereNumber('id')->name('tagore.communication.campaign.show');
     Route::get('/communication/preferences', [\App\Http\Controllers\Tagore\CommunicationPreferenceController::class, 'index'])->name('tagore.communication.preferences');
     Route::post('/communication/preferences', [\App\Http\Controllers\Tagore\CommunicationPreferenceController::class, 'update'])->name('tagore.communication.preferences.update');
     Route::get('/reports', [ReportController::class, 'index'])->name('tagore.reports.index');
