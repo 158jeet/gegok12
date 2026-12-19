@@ -289,10 +289,21 @@ if (app()->environment('testing')) {
                     $details->push(['uri' => '/tagore/examinations/' . (int) $examId . '/admit-card/' . (int) $studentId]);
                 }
 
-                // Staff can inspect the representative student's CBT progress without
-                // starting or mutating an exam attempt.
-                if ($studentId && $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER'])->isNotEmpty()) {
-                    $details->push(['uri' => '/tagore/cbt/students/' . (int) $studentId . '/progress']);
+                // Progress is available only when the selected institution has a
+                // submitted attempt. Choose a student from that exact dataset rather
+                // than generating a guaranteed 404 for an arbitrary student fixture.
+                if ($roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER'])->isNotEmpty()
+                    && \\Illuminate\\Support\\Facades\\Schema::hasTable('tagore_cbt_attempts')
+                    && \\Illuminate\\Support\\Facades\\Schema::hasTable('tagore_cbt_exams')) {
+                    $cbtStudentId = \\Illuminate\\Support\\Facades\\DB::table('tagore_cbt_attempts as a')
+                        ->join('tagore_cbt_exams as e', 'e.id', '=', 'a.exam_id')
+                        ->where('e.institution_id', $institutionId)
+                        ->where('a.status', 'submitted')
+                        ->orderByDesc('a.submitted_at')
+                        ->value('a.student_id');
+                    if ($cbtStudentId) {
+                        $details->push(['uri' => '/tagore/cbt/students/' . (int) $cbtStudentId . '/progress']);
+                    }
                 }
             }
 
