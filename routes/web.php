@@ -282,7 +282,7 @@ if (app()->environment('testing')) {
                     ->orderByDesc('es.id')->value('es.id');
                 if ($examSubjectId) $details->push(['uri' => '/tagore/examinations/subjects/' . (int) $examSubjectId . '/marks']);
 
-                $examId = \\Illuminate\\Support\\Facades\\DB::table('tagore_exams')
+                $examId = \Illuminate\Support\Facades\DB::table('tagore_exams')
                     ->where('institution_id', $institutionId)
                     ->orderByDesc('id')->value('id');
                 if ($examId && $studentId) {
