@@ -134,6 +134,28 @@ if (app()->environment('testing')) {
 
                 $institutionId = \Illuminate\Support\Facades\DB::table('tagore_institutions')
                     ->where('school_id', $student->school_id)->where('status', 'active')->value('id');
+                // Include the approved NEP-HPC report-card detail when a real
+                // student enrollment and institution-approved template exist.
+                // Parent/student sessions are restricted to the linked/self student.
+                if ($institutionId
+                    && \Illuminate\Support\Facades\Schema::hasTable('tagore_report_card_templates')
+                    && $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'PARENT', 'STUDENT'])->isNotEmpty()) {
+                    $holisticYearId = \Illuminate\Support\Facades\DB::table('student_academics as sa')
+                        ->join('tagore_report_card_templates as t', function ($join) use ($institutionId) {
+                            $join->on('t.academic_year_id', '=', 'sa.academic_year_id')
+                                ->where('t.institution_id', '=', $institutionId)
+                                ->where('t.status', '=', 'active')
+                                ->whereNotNull('t.approved_by');
+                        })
+                        ->where('sa.user_id', $studentId)
+                        ->whereNull('sa.deleted_at')
+                        ->orderByDesc('sa.academic_year_id')
+                        ->value('sa.academic_year_id');
+                    if ($holisticYearId) {
+                        $details->push(['uri' => '/tagore/results/student/' . $studentId . '/holistic/' . (int) $holisticYearId]);
+                    }
+                }
+
                 if ($institutionId && $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR'])->isNotEmpty()) {
                     $departmentId = \Illuminate\Support\Facades\DB::table('tagore_departments')
                         ->where('institution_id', $institutionId)->orderBy('id')->value('id');
