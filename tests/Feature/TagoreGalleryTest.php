@@ -50,7 +50,7 @@ class TagoreGalleryTest extends TestCase
         Storage::assertExists($image->path);
 
         $this->actingAs($owner)->get(route('tagore.gallery.index'))
-            ->assertOk()->assertSee('Events & Gallery')->assertSee('Gallery acceptance event');
+            ->assertOk()->assertSeeText('Events & Gallery')->assertSee('Gallery acceptance event');
 
         $this->actingAs($owner)->delete(route('tagore.gallery.images.destroy',$image->id))
             ->assertRedirect()->assertSessionHas('success','Gallery image deleted.');
