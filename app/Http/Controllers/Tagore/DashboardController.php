@@ -583,7 +583,83 @@ class DashboardController extends Controller
             $stats['open_tasks'] = 0;
             $stats['overdue_tasks'] = 0;
         }
-        return view('tagore.dashboard', compact('roles', 'children', 'stats', 'erp', 'institutions', 'managerCommand', 'analyticsDays', 'ownerConsole', 'driverRecord', 'globalOwner'));
+        // Compact school command-centre panels. All queries are institution-scoped;
+        // teacher views are narrowed to their assigned classes and timetable.
+        $dashboardPanels = [
+            'class_attendance' => collect(),
+            'due_students' => collect(),
+            'today_timetable' => collect(),
+            'upcoming_events' => collect(),
+            'active_trips' => collect(),
+        ];
+        if (!$isParent && !$isStudent && $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER'])->isNotEmpty() && $institutionIds->isNotEmpty()) {
+            $classAttendanceQuery = DB::table('attendances as a')
+                ->leftJoin('standards_link as sl', 'sl.id', '=', 'a.standardLink_id')
+                ->leftJoin('standards as st', 'st.id', '=', 'sl.standard_id')
+                ->leftJoin('sections as sec', 'sec.id', '=', 'sl.section_id')
+                ->whereIn('a.school_id', $schoolIds)->whereDate('a.date', today())->whereNull('a.deleted_at');
+            if ($roles->contains('TEACHER') && $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR'])->isEmpty()) {
+                $assignedStandards = DB::table('class_teacher_links')->whereIn('school_id', $schoolIds)
+                    ->where('teacher_id', $userId)->where('status', 1)->whereNull('deleted_at')->pluck('standardLink_id');
+                $classAttendanceQuery->whereIn('a.standardLink_id', $assignedStandards);
+            }
+            $dashboardPanels['class_attendance'] = $classAttendanceQuery
+                ->groupBy('sl.id', 'st.name', 'sec.name')
+                ->select('sl.id as standard_link_id', 'st.name as class_name', 'sec.name as section_name')
+                ->selectRaw('COUNT(*) as total')
+                ->selectRaw('SUM(CASE WHEN a.status = 1 THEN 1 ELSE 0 END) as present')
+                ->selectRaw('SUM(CASE WHEN a.status = 0 THEN 1 ELSE 0 END) as absent')
+                ->orderBy('st.name')->orderBy('sec.name')->limit(12)->get();
+
+            if ($erp['can_view_finance']) {
+                $latestAcademic = DB::table('student_academics as sa')
+                    ->selectRaw('MAX(sa.id) as id, sa.user_id, sa.school_id')
+                    ->whereNull('sa.deleted_at')->groupBy('sa.user_id', 'sa.school_id');
+                $dashboardPanels['due_students'] = DB::table('tagore_fee_obligations as o')
+                    ->join('users as u', 'u.id', '=', 'o.student_id')
+                    ->leftJoinSub($latestAcademic, 'latest_sa', function ($join) {
+                        $join->on('latest_sa.user_id', '=', 'u.id')->on('latest_sa.school_id', '=', 'u.school_id');
+                    })
+                    ->leftJoin('student_academics as sa', 'sa.id', '=', 'latest_sa.id')
+                    ->leftJoin('standards_link as sl', 'sl.id', '=', 'sa.standardLink_id')
+                    ->leftJoin('standards as st', 'st.id', '=', 'sl.standard_id')
+                    ->leftJoin('sections as sec', 'sec.id', '=', 'sl.section_id')
+                    ->whereIn('o.institution_id', $institutionIds)->where('o.outstanding_amount', '>', 0)
+                    ->whereIn('o.status', ['pending', 'partial', 'overdue'])->whereNull('u.deleted_at')
+                    ->groupBy('u.id', 'u.name', 'u.registration_number', 'st.name', 'sec.name')
+                    ->select('u.id as student_id', 'u.name as student_name', 'u.registration_number', 'st.name as class_name', 'sec.name as section_name')
+                    ->selectRaw('SUM(o.outstanding_amount) as outstanding')
+                    ->orderByDesc('outstanding')->limit(8)->get();
+            }
+
+            $dashboardPanels['today_timetable'] = DB::table('tagore_timetable_slots as slot')
+                ->join('standards_link as sl', 'sl.id', '=', 'slot.standard_link_id')
+                ->join('standards as st', 'st.id', '=', 'sl.standard_id')
+                ->leftJoin('sections as sec', 'sec.id', '=', 'sl.section_id')
+                ->leftJoin('subjects as sub', 'sub.id', '=', 'slot.subject_id')
+                ->leftJoin('users as teacher', 'teacher.id', '=', 'slot.teacher_id')
+                ->whereIn('slot.institution_id', $institutionIds)->where('slot.status', 'active')
+                ->where('slot.day_of_week', now()->dayOfWeekIso)
+                ->when($roles->contains('TEACHER') && $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR'])->isEmpty(), fn ($q) => $q->where('slot.teacher_id', $userId))
+                ->orderBy('slot.starts_at')->limit(10)
+                ->get(['slot.id', 'slot.starts_at', 'slot.ends_at', 'slot.room', 'st.name as class_name', 'sec.name as section_name', 'sub.name as subject_name', 'teacher.name as teacher_name']);
+
+            $dashboardPanels['upcoming_events'] = DB::table('events')
+                ->whereIn('school_id', $schoolIds)->where('status', 'active')->whereNull('deleted_at')
+                ->whereNotNull('start_date')->where('start_date', '>=', now()->startOfDay())
+                ->orderBy('start_date')->limit(6)->get(['id', 'title', 'category', 'start_date', 'end_date', 'location']);
+
+            if ($roles->intersect(['OWNER', 'PRINCIPAL', 'TRANSPORT', 'TRANSPORT_INCHARGE'])->isNotEmpty()) {
+                $dashboardPanels['active_trips'] = DB::table('tagore_transport_trips as t')
+                    ->join('tagore_transport_routes as r', 'r.id', '=', 't.route_id')
+                    ->join('tagore_transport_vehicles as v', 'v.id', '=', 't.vehicle_id')
+                    ->whereIn('t.institution_id', $institutionIds)->where('t.status', 'active')
+                    ->orderByDesc('t.started_at')->limit(6)
+                    ->get(['t.id', 't.started_at', 'r.name as route_name', 'v.registration_no', 'v.vehicle_type']);
+            }
+        }
+
+        return view('tagore.dashboard', compact('roles', 'children', 'stats', 'erp', 'institutions', 'managerCommand', 'analyticsDays', 'ownerConsole', 'driverRecord', 'globalOwner', 'dashboardPanels'));
     }
 
 

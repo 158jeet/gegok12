@@ -27,6 +27,12 @@ class TagoreSchoolDashboardParityContractTest extends TestCase
         $this->assertStringContainsString('Governance & intelligence', $view);
         $this->assertStringContainsString('Attendance today', $view);
         $this->assertStringContainsString('Attendance trend', $view);
+        $this->assertStringContainsString('Live school operations', $view);
+        $this->assertStringContainsString('Class-wise attendance today', $view);
+        $this->assertStringContainsString('Top outstanding fee balances', $view);
+        $this->assertStringContainsString('Today\'s timetable', $view);
+        $this->assertStringContainsString('Upcoming campus events', $view);
+        $this->assertStringContainsString('Transport trips in progress', $view);
         $quickLaunch = strpos($view, 'Go to work');
         $attendance = strpos($view, 'Attendance today');
         $this->assertNotFalse($quickLaunch, 'The role-scoped quick-launch module grid must be present.');
@@ -39,6 +45,10 @@ class TagoreSchoolDashboardParityContractTest extends TestCase
     {
         $routes = [
             'tagore.examinations.index',
+            'tagore.attendance.corrections.index',
+            'tagore.parity-workflows.index',
+            'tagore.transport.index',
+            'tagore.gallery.index',
             'tagore.cbt.index',
             'tagore.learning.index',
             'tagore.diary.index',

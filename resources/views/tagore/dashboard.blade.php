@@ -433,6 +433,74 @@
   </section>
   @endif
 
+  @if(!$roles->contains('PARENT') && !$roles->contains('STUDENT') && $roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty())
+  <section class="tg-section" aria-label="Live school operations">
+    <div class="tg-section-head">
+      <div><h2>Live school operations</h2><p>Today's attendance, fee follow-ups, timetable and campus activity from your permitted institutions.</p></div>
+      <span class="tg-status">Updated {{ now()->format('h:i A') }}</span>
+    </div>
+    <div class="tg-two">
+      <div class="tg-card" style="padding:18px">
+        <div class="tg-section-head"><div><h3>Class-wise attendance today</h3><p>Present and absent entries recorded in the attendance register</p></div><a class="tg-kpi-link" href="{{ route('tagore.attendance.corrections.index') }}">Attendance →</a></div>
+        @forelse($dashboardPanels['class_attendance'] as $class)
+          <div class="tg-list-item">
+            <div style="min-width:110px"><div class="tg-list-title">{{ $class->class_name ?: 'Unassigned class' }} {{ $class->section_name }}</div><div class="tg-list-meta">{{ $class->present }} present · {{ $class->absent }} absent</div></div>
+            <div style="flex:1;min-width:60px;height:8px;background:var(--tg-line);border-radius:99px;overflow:hidden"><div style="height:100%;width:{{ $class->total ? min(100,($class->present/$class->total)*100) : 0 }}%;background:var(--tg-accent,#2563eb);border-radius:99px"></div></div>
+            <strong style="font-size:12px">{{ $class->total ? number_format(($class->present/$class->total)*100,1).'%' : '—' }}</strong>
+          </div>
+        @empty
+          <div class="tg-empty"><strong>No class attendance recorded today</strong><span>Class summaries appear after the attendance register is submitted.</span></div>
+        @endforelse
+      </div>
+      @if($erp['can_view_finance'])
+      <div class="tg-card" style="padding:18px">
+        <div class="tg-section-head"><div><h3>Top outstanding fee balances</h3><p>Students with the highest unpaid balances</p></div><a class="tg-kpi-link" href="{{ route('tagore.fees.manage') }}">Review dues →</a></div>
+        @forelse($dashboardPanels['due_students'] as $due)
+          <div class="tg-list-item">
+            <div><div class="tg-list-title">{{ $due->student_name }}</div><div class="tg-list-meta">{{ $due->registration_number ?: 'No admission number' }} · {{ $due->class_name ?: 'Class not assigned' }} {{ $due->section_name }}</div></div>
+            <strong style="font-size:13px">₹{{ number_format((float)$due->outstanding,0) }}</strong>
+          </div>
+        @empty
+          <div class="tg-empty"><strong>No outstanding fee balances</strong><span>There are no pending, partial or overdue obligations in your permitted institutions.</span></div>
+        @endforelse
+      </div>
+      @endif
+      <div class="tg-card" style="padding:18px">
+        <div class="tg-section-head"><div><h3>Today's timetable</h3><p>Scheduled class periods for today</p></div><a class="tg-kpi-link" href="{{ route('tagore.parity-workflows.index') }}">Timetable →</a></div>
+        @forelse($dashboardPanels['today_timetable'] as $slot)
+          <div class="tg-list-item">
+            <div><div class="tg-list-title">{{ $slot->subject_name ?: 'Class period' }} · {{ $slot->class_name }} {{ $slot->section_name }}</div><div class="tg-list-meta">{{ $slot->teacher_name ?: 'Teacher not assigned' }} · {{ $slot->room ?: 'Room not set' }}</div></div>
+            <span class="tg-status">{{ \Carbon\Carbon::parse($slot->starts_at)->format('h:i A') }}–{{ \Carbon\Carbon::parse($slot->ends_at)->format('h:i A') }}</span>
+          </div>
+        @empty
+          <div class="tg-empty"><strong>No timetable periods configured for today</strong><span>Once the weekly timetable is set up, today's classes appear here.</span></div>
+        @endforelse
+      </div>
+      <div class="tg-card" style="padding:18px">
+        <div class="tg-section-head"><div><h3>Upcoming campus events</h3><p>Published events scheduled from today onwards</p></div><a class="tg-kpi-link" href="{{ route('tagore.gallery.index') }}">Events & gallery →</a></div>
+        @forelse($dashboardPanels['upcoming_events'] as $event)
+          <div class="tg-list-item">
+            <div><div class="tg-list-title">{{ $event->title }}</div><div class="tg-list-meta">{{ $event->location ?: 'Campus' }} · {{ ucfirst($event->category ?: 'Event') }}</div></div>
+            <span class="tg-status">{{ \Carbon\Carbon::parse($event->start_date)->format('d M, h:i A') }}</span>
+          </div>
+        @empty
+          <div class="tg-empty"><strong>No upcoming events scheduled</strong><span>New school events will appear here once published.</span></div>
+        @endforelse
+      </div>
+      @if($roles->intersect(['OWNER','PRINCIPAL','TRANSPORT','TRANSPORT_INCHARGE'])->isNotEmpty())
+      <div class="tg-card" style="padding:18px">
+        <div class="tg-section-head"><div><h3>Transport trips in progress</h3><p>Internal trip register; live GPS depends on an external device/provider</p></div><a class="tg-kpi-link" href="{{ route('tagore.transport.index') }}">Fleet →</a></div>
+        @forelse($dashboardPanels['active_trips'] as $trip)
+          <div class="tg-list-item"><div><div class="tg-list-title">{{ $trip->registration_no }} · {{ $trip->route_name }}</div><div class="tg-list-meta">{{ ucfirst($trip->vehicle_type) }} · Started {{ $trip->started_at ? \Carbon\Carbon::parse($trip->started_at)->format('h:i A') : 'time unavailable' }}</div></div><span class="tg-status success">In progress</span></div>
+        @empty
+          <div class="tg-empty"><strong>No active transport trips</strong><span>Trips appear here when an authorised staff member starts a route.</span></div>
+        @endforelse
+      </div>
+      @endif
+    </div>
+  </section>
+  @endif
+
   @if($isManager)
   <section class="tg-section">
     <div class="tg-section-head"><div><h2>Command center</h2><p>What needs attention today, without digging through modules.</p></div><div class="tg-actions"><a class="tg-btn" href="{{ route('tagore.tasks.index') }}">Open work board →</a></div></div>
