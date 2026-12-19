@@ -414,6 +414,9 @@ class AdmissionsController extends Controller
             'status'=>['nullable','in:new,contacted,follow_up,qualified,admitted,lost'],'next_follow_up_at'=>['nullable','date'],
             'lost_reason'=>['nullable','string','max:120'],
         ]);
+        if ($data['type']==='visit') {
+            abort_unless($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty(),403);
+        }
         if ($data['type']==='visit' && empty($data['scheduled_at']) && empty($data['completed_at'])) {
             return back()->withErrors(['scheduled_at'=>'Enter a date and time for the campus visit.'])->withInput();
         }
@@ -442,7 +445,7 @@ class AdmissionsController extends Controller
     {
         $userId=(int)$request->user()->id;
         $roles=$this->roles($userId);
-        abort_unless($roles->intersect(self::STAFF_ROLES)->isNotEmpty(),403);
+        abort_unless($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty(),403);
         $lead=TagoreAdmissionLead::findOrFail($leadId);
         abort_unless(in_array((int)$lead->institution_id,$this->institutionIds($userId,$roles),true),403);
 

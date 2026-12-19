@@ -170,6 +170,15 @@ class TagoreAdmissionsTest extends TestCase
         $this->actingAs($owner)->get(route('tagore.admissions.index'))
             ->assertOk()->assertSee('Upcoming campus visits')->assertSee('Campus Visit QA Student')->assertSee($leadNo);
 
+        $cashier=User::query()->where('email','cashier@tagore-demo.local')->firstOrFail();
+        $this->actingAs($cashier)->get(route('tagore.admissions.index'))
+            ->assertOk()->assertDontSee('Upcoming campus visits');
+        $this->actingAs($cashier)->post(route('tagore.admissions.activity',$leadId),[
+            'type'=>'visit','scheduled_at'=>$scheduledAt,
+        ])->assertForbidden();
+        $this->actingAs($cashier)->patch(route('tagore.admissions.visits.complete',[$leadId,$activity->id]))
+            ->assertForbidden();
+
         $this->actingAs($owner)->patch(route('tagore.admissions.visits.complete',[$leadId,$activity->id]))
             ->assertRedirect()->assertSessionHas('success','Campus visit marked as completed.');
 
