@@ -194,7 +194,10 @@ if (app()->environment('testing')) {
                     if (!$schoolId) continue;
                     $query->where('school_id', $schoolId);
                 }
-                $recordId = $query->orderBy($key)->value($key);
+                if (\Illuminate\Support\Facades\Schema::hasColumn($table, 'deleted_at')) {
+                    $query->whereNull('deleted_at');
+                }
+                $recordId = $query->orderByDesc($key)->value($key);
                 if ($recordId) $details->push(['uri' => sprintf($pattern, (int) $recordId)]);
             }
 
