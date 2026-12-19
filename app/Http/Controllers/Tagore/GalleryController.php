@@ -12,7 +12,7 @@ use Illuminate\View\View;
 
 class GalleryController extends Controller
 {
-    private function context(Request $request): array
+    private function context(Request $request, bool $manage = false): array
     {
         $userId=(int)$request->user()->id;
         $roles=DB::table('tagore_user_roles as ur')
@@ -22,7 +22,9 @@ class GalleryController extends Controller
             ->where(fn($q)=>$q->whereNull('ur.end_date')->orWhereDate('ur.end_date','>=',today()))
             ->pluck('r.code')->unique();
 
-        abort_unless($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','MARKETING'])->isNotEmpty(),403);
+        $canManageGallery=$roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','MARKETING'])->isNotEmpty();
+        abort_unless($canManageGallery || $roles->contains('TEACHER'),403);
+        abort_unless(!$manage || $canManageGallery,403);
 
         if ($roles->contains('OWNER')) {
             $institutionIds=DB::table('tagore_institutions')->where('status','active')->pluck('id');
@@ -31,7 +33,7 @@ class GalleryController extends Controller
                 ->join('tagore_roles as r','r.id','=','ur.role_id')
                 ->join('tagore_institutions as i','i.id','=','ur.institution_id')
                 ->where('ur.user_id',$userId)->where('ur.status','active')->where('r.status','active')
-                ->whereIn('r.code',['PRINCIPAL','COORDINATOR','MARKETING'])
+                ->whereIn('r.code',['PRINCIPAL','COORDINATOR','MARKETING','TEACHER'])
                 ->where('i.status','active')
                 ->where(fn($q)=>$q->whereNull('ur.start_date')->orWhereDate('ur.start_date','<=',today()))
                 ->where(fn($q)=>$q->whereNull('ur.end_date')->orWhereDate('ur.end_date','>=',today()))
@@ -41,12 +43,12 @@ class GalleryController extends Controller
         $schoolIds=DB::table('tagore_institutions')->whereIn('id',$institutionIds)->where('status','active')->pluck('school_id')->unique();
         abort_if($schoolIds->isEmpty(),403);
 
-        return [$institutionIds,$schoolIds];
+        return [$institutionIds,$schoolIds,$canManageGallery];
     }
 
     public function index(Request $request): View
     {
-        [, $schoolIds]=$this->context($request);
+        [, $schoolIds, $canManageGallery]=$this->context($request, true);
         $events=DB::table('events')->whereIn('school_id',$schoolIds)->whereNull('deleted_at')
             ->orderByDesc('start_date')->orderByDesc('id')->limit(100)->get([
                 'id','school_id','title','category','start_date','end_date','location','status',
@@ -54,7 +56,7 @@ class GalleryController extends Controller
         $images=EventGallery::query()->with('event')->whereIn('school_id',$schoolIds)
             ->orderByDesc('id')->paginate(48)->withQueryString();
 
-        return view('tagore.gallery.index',compact('events','images'));
+        return view('tagore.gallery.index',compact('events','images','canManageGallery'));
     }
 
     public function upload(Request $request, int $eventId)
