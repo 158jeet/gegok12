@@ -177,20 +177,20 @@ if (app()->environment('testing')) {
             ];
 
             foreach ($detailFamilies as [$table, $pattern, $key]) {
-                if (!\\Illuminate\\Support\\Facades\\Schema::hasTable($table)
-                    || !\\Illuminate\\Support\\Facades\\Schema::hasColumn($table, $key)) {
+                if (!\Illuminate\Support\Facades\Schema::hasTable($table)
+                    || !\Illuminate\Support\Facades\Schema::hasColumn($table, $key)) {
                     continue;
                 }
 
-                $hasInstitutionScope = \\Illuminate\\Support\\Facades\\Schema::hasColumn($table, 'institution_id');
-                $hasSchoolScope = \\Illuminate\\Support\\Facades\\Schema::hasColumn($table, 'school_id');
+                $hasInstitutionScope = \Illuminate\Support\Facades\Schema::hasColumn($table, 'institution_id');
+                $hasSchoolScope = \Illuminate\Support\Facades\Schema::hasColumn($table, 'school_id');
                 if (!$hasInstitutionScope && !$hasSchoolScope) continue;
 
-                $query = \\Illuminate\\Support\\Facades\\DB::table($table);
+                $query = \Illuminate\Support\Facades\DB::table($table);
                 if ($hasInstitutionScope) {
                     $query->where('institution_id', $institutionId);
                 } else {
-                    $schoolId = \\Illuminate\\Support\\Facades\\DB::table('tagore_institutions')->where('id', $institutionId)->value('school_id');
+                    $schoolId = \Illuminate\Support\Facades\DB::table('tagore_institutions')->where('id', $institutionId)->value('school_id');
                     if (!$schoolId) continue;
                     $query->where('school_id', $schoolId);
                 }
@@ -201,9 +201,9 @@ if (app()->environment('testing')) {
             // Add a payroll detail only for HR/finance-capable sessions and keep
             // the record tied to the selected institution wherever the schema allows.
             if ($roles->intersect(['OWNER', 'PRINCIPAL', 'ACCOUNTS'])->isNotEmpty()
-                && \\Illuminate\\Support\\Facades\\Schema::hasTable('tagore_payroll_items')
-                && \\Illuminate\\Support\\Facades\\Schema::hasColumn('tagore_payroll_items', 'institution_id')) {
-                $payrollId = \\Illuminate\\Support\\Facades\\DB::table('tagore_payroll_items')
+                && \Illuminate\Support\Facades\Schema::hasTable('tagore_payroll_items')
+                && \Illuminate\Support\Facades\Schema::hasColumn('tagore_payroll_items', 'institution_id')) {
+                $payrollId = \Illuminate\Support\Facades\DB::table('tagore_payroll_items')
                     ->where('institution_id', $institutionId)->orderBy('id')->value('id');
                 if ($payrollId) $details->push(['uri' => '/tagore/payroll/payslip/' . (int) $payrollId]);
             }
