@@ -18,6 +18,7 @@
 <select name="campaign" aria-label="Campaign"><option value="">All campaigns</option>@foreach($campaigns as $item)<option value="{{ $item->campaign }}" @selected(request('campaign')===$item->campaign)>{{ $item->campaign }} ({{ $item->total }})</option>@endforeach</select>
 <button type="submit">Apply filters</button><a class="tg-ad-btn" href="{{ route('tagore.admissions.index') }}">Reset</a>
 </form>
+@if($canAccessCrm)
 <section class="tg-ad-card tg-ad-section" aria-label="Upcoming campus visits">
   <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px">
     <div><h2 style="margin:0">Upcoming campus visits</h2><span class="tg-ad-muted">Scheduled visits for prospective families; record the outcome from the enquiry timeline.</span></div>
@@ -41,6 +42,7 @@
     </tbody>
   </table></div>
 </section>
+@endif
 <section class="tg-ad-card tg-ad-section"><div style="display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:12px"><div><h2 style="margin:0">Enquiry pipeline</h2><span class="tg-ad-muted">Showing {{ $leads->firstItem() ?? 0 }}–{{ $leads->lastItem() ?? 0 }} of {{ $leads->total() }} enquiries</span></div></div>
 <div class="tg-ad-tablewrap"><table class="tg-ad-table"><thead><tr><th>Lead ID</th><th>Student / parent</th><th>Contact</th><th>Class</th><th>Source / campaign</th><th>Owner</th><th>Stage</th><th>Engagement score</th><th>Next follow-up</th></tr></thead><tbody>
 @forelse($leads as $lead)<tr>

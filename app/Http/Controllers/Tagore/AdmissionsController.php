@@ -59,18 +59,21 @@ class AdmissionsController extends Controller
         $ownerPerformance=(clone $base)->whereNotNull('assigned_to')->select('assigned_to',DB::raw('count(*) as total'),DB::raw("sum(case when status='admitted' then 1 else 0 end) as admitted"),DB::raw("sum(case when status='lost' then 1 else 0 end) as lost"))->groupBy('assigned_to')->orderByDesc('admitted')->limit(10)->get();
         $ownerIds=$ownerPerformance->pluck('assigned_to')->map(fn($id)=>(int)$id)->all();
         $ownerNames=DB::table('users')->whereIn('id',$ownerIds)->pluck('name','id');
-        $campusVisits=DB::table('tagore_admission_activities as a')
-            ->join('tagore_admission_leads as l','l.id','=','a.lead_id')
-            ->leftJoin('users as u','u.id','=','a.user_id')
-            ->whereIn('l.institution_id',$ids)
-            ->whereNull('l.deleted_at')
-            ->where('a.type','visit')
-            ->whereNotNull('a.scheduled_at')
-            ->whereNull('a.completed_at')
-            ->where('a.scheduled_at','>=',now())
-            ->orderBy('a.scheduled_at')
-            ->limit(20)
-            ->get(['a.id','a.scheduled_at','a.outcome','a.notes','l.id as lead_id','l.lead_no','l.student_name','l.parent_name','l.mobile','u.name as scheduled_by']);
+        $campusVisits=collect();
+        if ($canAccessCrm) {
+            $campusVisits=DB::table('tagore_admission_activities as a')
+                ->join('tagore_admission_leads as l','l.id','=','a.lead_id')
+                ->leftJoin('users as u','u.id','=','a.user_id')
+                ->whereIn('l.institution_id',$ids)
+                ->whereNull('l.deleted_at')
+                ->where('a.type','visit')
+                ->whereNotNull('a.scheduled_at')
+                ->whereNull('a.completed_at')
+                ->where('a.scheduled_at','>=',now())
+                ->orderBy('a.scheduled_at')
+                ->limit(20)
+                ->get(['a.id','a.scheduled_at','a.outcome','a.notes','l.id as lead_id','l.lead_no','l.student_name','l.parent_name','l.mobile','u.name as scheduled_by']);
+        }
         $stats=[
             'total'=>(clone $base)->count(),
             'new'=>(clone $base)->where('status','new')->count(),
