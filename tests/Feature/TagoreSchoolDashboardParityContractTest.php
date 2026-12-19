@@ -16,6 +16,9 @@ class TagoreSchoolDashboardParityContractTest extends TestCase
         $this->assertStringContainsString('<details class="tg-card tg-details"', $view);
         $this->assertStringContainsString('Browse all school operations', $view);
         $this->assertStringContainsString('Complete role-scoped module directory', $view);
+        $this->assertStringContainsString("route('tagore.cbt.manage')", $view);
+        $this->assertStringContainsString('Admissions pipeline & campus visits', $view);
+        $this->assertStringContainsString('Events & gallery', $view);
         $this->assertStringContainsString('Academics & learning', $view);
         $this->assertStringContainsString('Students, admissions & growth', $view);
         $this->assertStringContainsString('Finance & workforce', $view);

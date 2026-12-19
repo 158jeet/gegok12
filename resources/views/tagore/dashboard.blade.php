@@ -506,7 +506,7 @@
         <div class="tg-module-grid">
           @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty())
           <a class="tg-module" href="{{ route('tagore.examinations.index') }}"><b>Examinations & results</b><span>Exam setup, marks entry, moderation and published results</span></a>
-          <a class="tg-module" href="{{ route('tagore.cbt.index') }}"><b>Online examinations</b><span>Candidate tests, timed attempts and results</span></a>
+          <a class="tg-module" href="{{ route('tagore.cbt.manage') }}"><b>Online examinations</b><span>Question banks, exam publishing, candidate analytics and results</span></a>
           <a class="tg-module" href="{{ route('tagore.learning.index') }}"><b>Learning centre</b><span>Courses, learning content, enrolment and progress</span></a>
           <a class="tg-module" href="{{ route('tagore.diary.index') }}"><b>Daily diary</b><span>Class updates and parent-facing school communication</span></a>
           @endif
