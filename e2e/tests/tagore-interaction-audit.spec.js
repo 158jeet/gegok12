@@ -144,6 +144,41 @@ test.describe('Full page-by-page interaction inventory (disposable CI data)', ()
         if (visited.has(path)) continue;
         visited.add(path);
 
+        // Fee due slips and receipts are real PDF downloads, not HTML screens. They
+        // intentionally write audit events; verify their response contract directly.
+        if (/^\/tagore\/(?:fees\/obligations\/\d+\/due-slip|accounts\/fees\/payment\/\d+\/receipt)$/.test(path)) {
+          const pdfResponse = await page.request.get(path, { timeout: 20000 }).catch(() => null);
+          const pdfStatus = pdfResponse?.status() || 0;
+          if ([401, 403].includes(pdfStatus)) {
+            expectedAccessDenials.push({ path, status: pdfStatus });
+            continue;
+          }
+          const pdfType = pdfResponse?.headers()['content-type'] || '';
+          const pdfDisposition = pdfResponse?.headers()['content-disposition'] || '';
+          if (!pdfResponse || pdfStatus !== 200 || !pdfType.includes('application/pdf') || !pdfDisposition.includes('attachment')) {
+            findings.push({ role, path, type: 'fee-pdf-contract-invalid', status: pdfStatus, contentType: pdfType, disposition: pdfDisposition });
+          }
+          continue;
+        }
+
+        // Document version history is a JSON endpoint. Check its own contract
+        // instead of rendering JSON as if it were an HTML detail page.
+        if (/^\/tagore\/documents\/\d+\/versions$/.test(path)) {
+          const versionsResponse = await page.request.get(path, { timeout: 20000 }).catch(() => null);
+          const versionsStatus = versionsResponse?.status() || 0;
+          if ([401, 403, 404].includes(versionsStatus)) {
+            expectedAccessDenials.push({ path, status: versionsStatus });
+            continue;
+          }
+          const versionsType = versionsResponse?.headers()['content-type'] || '';
+          const versionsPayload = await versionsResponse?.json().catch(() => null);
+          if (!versionsResponse || versionsStatus !== 200 || !versionsType.includes('application/json')
+            || !versionsPayload || !Array.isArray(versionsPayload.versions) || !Number.isInteger(Number(versionsPayload.document_id))) {
+            findings.push({ role, path, type: 'document-version-api-contract-invalid', status: versionsStatus, contentType: versionsType });
+          }
+          continue;
+        }
+
         // API endpoints are authenticated routes too, but Chromium may treat a JSON
         // document navigation as a download. Verify the API contract directly instead.
         if (path.startsWith('/tagore/api/')) {

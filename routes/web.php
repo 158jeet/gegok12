@@ -169,11 +169,12 @@ if (app()->environment('testing')) {
                 ['tagore_admission_leads', '/tagore/admissions/%d', 'id'],
                 ['tagore_student_import_batches', '/tagore/students/import/%d', 'id'],
                 ['tagore_fee_import_batches', '/tagore/accounts/fees/import/%d/reconciliation', 'id'],
+                ['tagore_document_records', '/tagore/documents/%d/versions', 'id'],
                 ['tagore_olympiads', '/tagore/olympiad/%d', 'id'],
                 ['tagore_cbt_exams', '/tagore/cbt/exams/%d/analytics', 'id'],
                 ['tagore_exams', '/tagore/examinations/%d/admit-cards', 'id'],
+                ['tagore_exams', '/tagore/examinations/%d/revaluation', 'id'],
                 ['tagore_transport_trips', '/tagore/transport/trip/%d/live', 'id'],
-                ['tagore_cbt_attempts', '/tagore/cbt/attempts/%d', 'id'],
                 ['tagore_message_campaigns', '/tagore/communication/campaign/%d', 'id'],
             ];
 
@@ -198,18 +199,66 @@ if (app()->environment('testing')) {
                 if (\Illuminate\Support\Facades\Schema::hasColumn($table, 'deleted_at')) {
                     $query->whereNull('deleted_at');
                 }
+                if ($table === 'tagore_document_records'
+                    && \Illuminate\Support\Facades\Schema::hasColumn($table, 'status')) {
+                    $query->where('status', 'active');
+                }
                 $recordId = $query->orderByDesc($key)->value($key);
                 if ($recordId) $details->push(['uri' => sprintf($pattern, (int) $recordId)]);
             }
 
-            // Add a payroll detail only for HR/finance-capable sessions and keep
-            // the record tied to the selected institution wherever the schema allows.
+            // Fee PDFs are selected against the active user's own child for parent/student
+            // sessions. Staff may inspect the latest institution-scoped obligation/payment.
+            $feeObligations = \Illuminate\Support\Facades\DB::table('tagore_fee_obligations')
+                ->where('institution_id', $institutionId);
+            if ($roles->intersect(['PARENT', 'STUDENT'])->isNotEmpty()) {
+                $feeObligations->where('student_id', $studentId ?: 0);
+            }
+            $obligationId = $feeObligations->orderByDesc('id')->value('id');
+            if ($obligationId) $details->push(['uri' => '/tagore/fees/obligations/' . (int) $obligationId . '/due-slip']);
+
+            $successfulPayments = \Illuminate\Support\Facades\DB::table('tagore_payments')
+                ->where('institution_id', $institutionId)->where('status', 'success');
+            if ($roles->intersect(['PARENT', 'STUDENT'])->isNotEmpty()) {
+                $successfulPayments->where('student_id', $studentId ?: 0);
+            }
+            $paymentId = $successfulPayments->orderByDesc('id')->value('id');
+            if ($paymentId) $details->push(['uri' => '/tagore/accounts/fees/payment/' . (int) $paymentId . '/receipt']);
+
+            // Payroll items are scoped through their parent run; the item table itself
+            // intentionally has no institution_id column.
             if ($roles->intersect(['OWNER', 'PRINCIPAL', 'ACCOUNTS'])->isNotEmpty()
                 && \Illuminate\Support\Facades\Schema::hasTable('tagore_payroll_items')
-                && \Illuminate\Support\Facades\Schema::hasColumn('tagore_payroll_items', 'institution_id')) {
-                $payrollId = \Illuminate\Support\Facades\DB::table('tagore_payroll_items')
-                    ->where('institution_id', $institutionId)->orderBy('id')->value('id');
+                && \Illuminate\Support\Facades\Schema::hasTable('tagore_payroll_runs')) {
+                $payrollId = \Illuminate\Support\Facades\DB::table('tagore_payroll_items as pi')
+                    ->join('tagore_payroll_runs as pr', 'pr.id', '=', 'pi.payroll_run_id')
+                    ->where('pr.institution_id', $institutionId)
+                    ->orderByDesc('pi.id')->value('pi.id');
                 if ($payrollId) $details->push(['uri' => '/tagore/payroll/payslip/' . (int) $payrollId]);
+            }
+
+            // Exercise result and marks details through their institution-owned parent
+            // records; these child tables do not carry institution_id themselves.
+            if (\Illuminate\Support\Facades\Schema::hasTable('tagore_cbt_attempts')
+                && \Illuminate\Support\Facades\Schema::hasTable('tagore_cbt_exams')) {
+                $attempts = \Illuminate\Support\Facades\DB::table('tagore_cbt_attempts as a')
+                    ->join('tagore_cbt_exams as e', 'e.id', '=', 'a.exam_id')
+                    ->where('e.institution_id', $institutionId)->whereNotNull('a.submitted_at');
+                if ($roles->intersect(['PARENT', 'STUDENT'])->isNotEmpty()) {
+                    $attempts->where('a.student_id', $studentId ?: 0);
+                }
+                $attemptId = $attempts->orderByDesc('a.id')->value('a.id');
+                if ($attemptId) $details->push(['uri' => '/tagore/cbt/attempts/' . (int) $attemptId . '/result']);
+            }
+
+            if ($roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER'])->isNotEmpty()
+                && \Illuminate\Support\Facades\Schema::hasTable('tagore_exam_subjects')
+                && \Illuminate\Support\Facades\Schema::hasTable('tagore_exams')) {
+                $examSubjectId = \Illuminate\Support\Facades\DB::table('tagore_exam_subjects as es')
+                    ->join('tagore_exams as e', 'e.id', '=', 'es.exam_id')
+                    ->where('e.institution_id', $institutionId)
+                    ->orderByDesc('es.id')->value('es.id');
+                if ($examSubjectId) $details->push(['uri' => '/tagore/examinations/subjects/' . (int) $examSubjectId . '/marks']);
             }
         }
 
