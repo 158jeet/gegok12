@@ -79,3 +79,27 @@ The exact PR head completed both workflows successfully:
 The role inventory rendered 350 role/viewport HTML page captures per viewport (700 desktop/mobile captures in total), while exercising 66 read-only search interactions. The 403 route probes recorded in the inventory are role-scope denials, not unexpected failures; the audit found no broken in-scope links.
 
 This is strong exact-head implementation and regression evidence. It does **not** by itself close the remaining benchmark parity work: the static/detail route inventory still does not prove every parameterised detail family or every modal/mutating workflow against the benchmark, and visual equivalence still needs a complete matching-screen review. No claim of full parity or production cutover is made from these CI results alone.
+
+
+## 19 December exact-head recheck — latest PR head
+
+**Candidate SHA:** `45bbfc8d1b9cf7689754673f1c179d3a60d2cea0`
+**ERP CI run:** https://github.com/158jeet/gegok12/actions/runs/50473620316
+**Full acceptance run:** https://github.com/158jeet/gegok12/actions/runs/50473620329
+
+Both workflows completed successfully on this exact candidate:
+
+- Backend feature/unit suite: **535 passed (4,953 assertions)**.
+- New ERP acceptance slices: **8 passed**.
+- Focused Operations search/status acceptance: **5 passed**.
+- Full authenticated browser suite: **98 passed** on desktop and mobile across Owner, Principal, Coordinator, Teacher, Parent, Student, Accounts, Fee Editor and Cashier.
+- Public login responsive smoke: **2 passed**.
+- All 18 role/viewport inventories (nine roles × two viewports) reported **zero findings, zero browser console errors and zero failed responses**.
+- Production frontend build, production Docker build and HTTPS smoke, Laravel migration/cache checks, disposable database backup/restore round-trip, deployment-script syntax checks and the fail-closed acceptance gate passed.
+- The exact-head acceptance artifact contains 724 files; the run did not modify production records.
+
+The inventory now expands beyond static pages to representative institution-scoped parameterised records: admissions leads, student/fee import batches, document versions, Olympiad details, CBT analytics/results, exam admit-card/revaluation/marks pages, transport live trips, communication campaign delivery details, student profile/fees/results, approved NEP-HPC holistic report cards, department/employee details, fee due slips, payment receipts and payroll payslips where matching seeded records exist. This broadens coverage materially, but it is not proof that every parameterised route or every modal/mutating workflow is exercised.
+
+A teacher Events & Gallery access defect was fixed in this candidate: teachers can now read their institution's gallery while upload/delete remain restricted to management roles, with a regression test for both permissions. The test-only detail inventory was also extended to discover an approved holistic report-card page for the correct student/institution when the fixture supports it.
+
+**Remaining release blockers:** full matched-screen visual comparison against the live MultiSchoolERP demo, any remaining parameterised page families not represented by seeded fixtures, and browser-level validation of hidden/modal and mutating workflows beyond the current backend acceptance coverage. The green CI proves the tested Tagore behaviours and release smoke checks; it does not certify pixel-level or complete functional equivalence with the benchmark. Keep PR #202 open and do not describe software parity as complete until those benchmark gaps are closed. Production deployment remains separate and requires operational backup/cutover verification.
