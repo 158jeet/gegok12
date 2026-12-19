@@ -99,7 +99,7 @@
   @if($tgRoles->intersect(['OWNER','PRINCIPAL','COORDINATOR'])->isNotEmpty())
     <a class="tg-side-link {{ request()->routeIs('tagore.security.*') ? 'active' : '' }}" href="{{ route('tagore.security.index') }}"><span class="tg-side-icon">◉</span>Campus security</a>
   @endif
-  @if($tgRoles->intersect(['OWNER','PRINCIPAL','COORDINATOR','MARKETING'])->isNotEmpty())
+  @if($tgRoles->intersect(['OWNER','PRINCIPAL','COORDINATOR','MARKETING','TEACHER'])->isNotEmpty())
     <a class="tg-side-link {{ request()->routeIs('tagore.gallery.*') ? 'active' : '' }}" href="{{ route('tagore.gallery.index') }}"><span class="tg-side-icon">▧</span>Events &amp; gallery</a>
   @endif
   @if($tgRoles->intersect(['OWNER','PRINCIPAL'])->isNotEmpty())
