@@ -13,7 +13,15 @@ class TagoreGalleryTest extends TestCase
     public function test_authorized_owner_can_upload_view_and_delete_event_gallery_photos(): void
     {
         $owner=User::query()->where('email','demoschool@mailinator.com')->firstOrFail();
-        $institution=DB::table('tagore_institutions')->where('status','active')->firstOrFail();
+        $teacher=User::query()->whereIn('id',DB::table('tagore_user_roles as ur')
+            ->join('tagore_roles as r','r.id','=','ur.role_id')
+            ->where('r.code','TEACHER')->where('ur.status','active')->whereNotNull('ur.institution_id')
+            ->select('ur.user_id'))->whereNull('deleted_at')->orderBy('id')->firstOrFail();
+        $teacherInstitutionId=DB::table('tagore_user_roles as ur')
+            ->join('tagore_roles as r','r.id','=','ur.role_id')
+            ->where('ur.user_id',$teacher->id)->where('r.code','TEACHER')->where('ur.status','active')
+            ->whereNotNull('ur.institution_id')->value('ur.institution_id');
+        $institution=DB::table('tagore_institutions')->where('id',$teacherInstitutionId)->where('status','active')->firstOrFail();
         $academicYearId=DB::table('academic_years')->where('school_id',$institution->school_id)->value('id');
         $this->assertNotNull($academicYearId);
         Storage::fake(config('filesystems.default'));
@@ -57,7 +65,6 @@ class TagoreGalleryTest extends TestCase
         $this->assertDatabaseMissing('event_galleries',['id'=>$image->id]);
         Storage::assertMissing($image->path);
 
-        $teacher=User::query()->where('usergroup_id',5)->whereNull('deleted_at')->orderBy('id')->firstOrFail();
         $this->actingAs($teacher)->get(route('tagore.gallery.index'))
             ->assertOk()->assertSee('Gallery acceptance event')->assertDontSee('Upload photos')->assertDontSee('Delete image');
         $this->actingAs($teacher)->post(route('tagore.gallery.events.upload',$eventId),[
