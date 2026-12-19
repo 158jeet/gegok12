@@ -229,6 +229,22 @@ if (app()->environment('testing')) {
                 if ($recordId) $details->push(['uri' => sprintf($pattern, (int) $recordId)]);
             }
 
+            // Fee-import mapping is a separate read-only detail surface from reconciliation.
+            // Exercise both screens with the latest institution-owned batch, only for roles
+            // allowed by LegacyStudentMappingController.
+            if ($roles->intersect(['OWNER', 'PRINCIPAL', 'ACCOUNTS'])->isNotEmpty()
+                && \\Illuminate\\Support\\Facades\\Schema::hasTable('tagore_fee_import_batches')
+                && \\Illuminate\\Support\\Facades\\Schema::hasColumn('tagore_fee_import_batches', 'institution_id')) {
+                $feeMappingBatchId = \\Illuminate\\Support\\Facades\\DB::table('tagore_fee_import_batches')
+                    ->where('institution_id', $institutionId)
+                    ->orderByDesc('id')
+                    ->value('id');
+                if ($feeMappingBatchId) {
+                    $details->push(['uri' => '/tagore/accounts/fees/import/' . (int) $feeMappingBatchId . '/mapping']);
+                    $details->push(['uri' => '/tagore/accounts/fees/import/' . (int) $feeMappingBatchId . '/mapping/suggestions']);
+                }
+            }
+
             // Fee PDFs are selected against the active user's own child for parent/student
             // sessions. Staff may inspect the latest institution-scoped obligation/payment.
             $feeObligations = \Illuminate\Support\Facades\DB::table('tagore_fee_obligations')
