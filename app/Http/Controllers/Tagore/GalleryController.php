@@ -48,7 +48,7 @@ class GalleryController extends Controller
 
     public function index(Request $request): View
     {
-        [, $schoolIds, $canManageGallery]=$this->context($request, true);
+        [, $schoolIds, $canManageGallery]=$this->context($request);
         $events=DB::table('events')->whereIn('school_id',$schoolIds)->whereNull('deleted_at')
             ->orderByDesc('start_date')->orderByDesc('id')->limit(100)->get([
                 'id','school_id','title','category','start_date','end_date','location','status',
@@ -61,7 +61,7 @@ class GalleryController extends Controller
 
     public function upload(Request $request, int $eventId)
     {
-        [, $schoolIds]=$this->context($request);
+        [, $schoolIds]=$this->context($request, true);
         $event=DB::table('events')->where('id',$eventId)->whereIn('school_id',$schoolIds)
             ->whereNull('deleted_at')->first(['id','school_id','title']);
         abort_unless($event,404);
@@ -94,7 +94,7 @@ class GalleryController extends Controller
 
     public function destroy(Request $request, int $imageId)
     {
-        [, $schoolIds]=$this->context($request);
+        [, $schoolIds]=$this->context($request, true);
         $image=EventGallery::query()->where('id',$imageId)->whereIn('school_id',$schoolIds)->firstOrFail();
         if ($image->path) Storage::delete($image->path);
         $image->delete();
