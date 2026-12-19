@@ -281,6 +281,24 @@ if (app()->environment('testing')) {
                     ->where('e.institution_id', $institutionId)
                     ->orderByDesc('es.id')->value('es.id');
                 if ($examSubjectId) $details->push(['uri' => '/tagore/examinations/subjects/' . (int) $examSubjectId . '/marks']);
+
+                $examId = \\Illuminate\\Support\\Facades\\DB::table('tagore_exams')
+                    ->where('institution_id', $institutionId)
+                    ->orderByDesc('id')->value('id');
+                if ($examId && $studentId) {
+                    $details->push(['uri' => '/tagore/examinations/' . (int) $examId . '/admit-card/' . (int) $studentId]);
+                }
+
+                // Staff can inspect the representative student's CBT progress without
+                // starting or mutating an exam attempt.
+                if ($studentId && $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER'])->isNotEmpty()) {
+                    $details->push(['uri' => '/tagore/cbt/students/' . (int) $studentId . '/progress']);
+                }
+            }
+
+            // Parent Olympiad overview is scoped to the linked child selected above.
+            if ($studentId && $roles->contains('PARENT')) {
+                $details->push(['uri' => '/tagore/parent/olympiad/' . (int) $studentId]);
             }
         }
 
