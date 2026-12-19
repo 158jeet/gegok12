@@ -110,7 +110,7 @@ class TagoreManagerDashboardTest extends TestCase
             ->assertOk()->assertSee('Live school operations')
             ->assertSee('Class-wise attendance today')->assertSee($className)
             ->assertSee('Top outstanding fee balances')->assertSee($academic->student_name)
-            ->assertSee('₹9,876,543')->assertSee('Today\'s timetable')
+            ->assertSee('₹9,876,543')->assertSee("Today's timetable", false)
             ->assertSee('Dashboard QA Room')->assertSee('Upcoming campus events')
             ->assertSee($eventTitle);
     }
