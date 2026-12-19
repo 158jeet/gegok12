@@ -293,9 +293,9 @@ if (app()->environment('testing')) {
                 // submitted attempt. Choose a student from that exact dataset rather
                 // than generating a guaranteed 404 for an arbitrary student fixture.
                 if ($roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER'])->isNotEmpty()
-                    && \\Illuminate\\Support\\Facades\\Schema::hasTable('tagore_cbt_attempts')
-                    && \\Illuminate\\Support\\Facades\\Schema::hasTable('tagore_cbt_exams')) {
-                    $cbtStudentId = \\Illuminate\\Support\\Facades\\DB::table('tagore_cbt_attempts as a')
+                    && \Illuminate\Support\Facades\Schema::hasTable('tagore_cbt_attempts')
+                    && \Illuminate\Support\Facades\Schema::hasTable('tagore_cbt_exams')) {
+                    $cbtStudentId = \Illuminate\Support\Facades\DB::table('tagore_cbt_attempts as a')
                         ->join('tagore_cbt_exams as e', 'e.id', '=', 'a.exam_id')
                         ->where('e.institution_id', $institutionId)
                         ->where('a.status', 'submitted')
