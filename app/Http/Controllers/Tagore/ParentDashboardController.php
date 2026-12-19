@@ -180,6 +180,52 @@ class ParentDashboardController extends Controller
         return view('tagore.parent-dashboard', compact('cards', 'familySummary', 'feeObligations', 'hostelResidents', 'hostelRollCalls', 'hostelOutpasses'));
     }
 
+    public function timetable(Request $request): View
+    {
+        $userId = (int) $request->user()->id;
+        abort_unless($this->roles($userId)->contains('PARENT'), 403);
+        $children = DB::table('tagore_parent_students as ps')
+            ->join('users as u', 'u.id', '=', 'ps.student_id')
+            ->where('ps.parent_user_id', $userId)->where('ps.status', 'active')
+            ->where('u.status', 'active')->whereNull('u.deleted_at')->orderBy('u.name')
+            ->get(['ps.student_id', 'u.name', 'u.school_id']);
+        $children->transform(function ($child) {
+            $academic = DB::table('student_academics as sa')
+                ->join('academic_years as ay', 'ay.id', '=', 'sa.academic_year_id')
+                ->join('tagore_institutions as i', 'i.school_id', '=', 'sa.school_id')
+                ->join('standards_link as sl', 'sl.id', '=', 'sa.standardLink_id')
+                ->join('standards as st', 'st.id', '=', 'sl.standard_id')
+                ->join('sections as sec', 'sec.id', '=', 'sl.section_id')
+                ->where('sa.user_id', $child->student_id)->where('sa.school_id', $child->school_id)
+                ->where('ay.status', 1)->whereNull('ay.deleted_at')
+                ->where('i.status', 'active')->whereNull('i.deleted_at')
+                ->where('sl.status', 1)->whereNull('sl.deleted_at')
+                ->orderByDesc('sa.id')
+                ->first(['sa.academic_year_id', 'sa.standardLink_id as standard_link_id', 'i.id as institution_id', 'i.display_name as institution', 'ay.name as academic_year', 'st.id as standard_id', 'st.name as class_name', 'sec.id as section_id', 'sec.name as section_name']);
+            $child->academic = $academic;
+            $child->days = collect();
+            if (!$academic) return $child;
+            $slots = DB::table('tagore_timetable_slots as t')
+                ->join('users as teacher', 'teacher.id', '=', 't.teacher_id')
+                ->leftJoin('subjects as sub', function ($join) use ($child, $academic) {
+                    $join->on('sub.id', '=', 't.subject_id')->where('sub.school_id', $child->school_id)
+                        ->where('sub.academic_year_id', $academic->academic_year_id)->where('sub.standard_id', $academic->standard_id)
+                        ->where('sub.section_id', $academic->section_id)->where('sub.status', 1)->whereNull('sub.deleted_at');
+                })
+                ->leftJoin('tagore_timetable_substitutions as ts', function ($join) {
+                    $join->on('ts.slot_id', '=', 't.id')->whereColumn('ts.institution_id', 't.institution_id')->where('ts.substitution_date', today()->toDateString())->where('ts.status', 'approved');
+                })
+                ->leftJoin('users as substitute', 'substitute.id', '=', 'ts.substitute_teacher_id')
+                ->where('t.institution_id', $academic->institution_id)->where('t.academic_year_id', $academic->academic_year_id)
+                ->where('t.standard_link_id', $academic->standard_link_id)->where('t.status', 'active')
+                ->orderBy('t.day_of_week')->orderBy('t.period_no')
+                ->get(['t.id', 't.day_of_week', 't.period_no', 't.starts_at', 't.ends_at', 't.room', 'sub.name as subject_name', 'sub.code as subject_code', 'teacher.name as teacher_name', 'substitute.name as substitute_teacher_name']);
+            $child->days = $slots->groupBy('day_of_week');
+            return $child;
+        });
+        return view('tagore.parent-timetable', compact('children'));
+    }
+
     private function roles(int $userId)
     {
         return DB::table('tagore_user_roles as ur')

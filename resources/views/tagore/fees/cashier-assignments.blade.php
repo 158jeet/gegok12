@@ -16,7 +16,7 @@
 .cashier-muted{font-size:11px;color:var(--tg-muted)}
 @media(max-width:720px){.assign-grid{grid-template-columns:1fr}}
 </style>
-</head>
+<link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261217-sidebar1' }}"></head>
 <body class="tg-app">
 <div class="tg-shell">
 <header class="tg-topbar">
@@ -27,14 +27,7 @@
 @if(session('warning'))<div class="tg-alert" role="status">{{ session('warning') }}</div>@endif
 @if($errors->any())<div class="tg-alert danger" role="alert">{{ $errors->first() }}</div>@endif
 <div class="tg-layout">
-<aside class="tg-sidebar">
-  <div class="tg-side-label">Cashier workspace</div>
-  <a class="tg-side-link" href="{{ route('tagore.cashier.index') }}"><span class="tg-side-icon">⌂</span>Cashier desk</a>
-  <a class="tg-side-link active" href="{{ route('tagore.cashier.fees') }}"><span class="tg-side-icon">₹</span>Fee assignments</a>
-  <a class="tg-side-link" href="{{ route('tagore.fees.accounts') }}"><span class="tg-side-icon">▤</span>Accounts & collections</a>
-  <div class="tg-side-label">Assigned institutions</div>
-  @foreach($institutions as $institution)<span class="tg-side-link" style="cursor:default"><span class="tg-side-icon">▦</span>{{ $institution->display_name }}</span>@endforeach
-</aside>
+@include('tagore.partials.workspace-sidebar')
 <main class="tg-main">
   <section class="tg-hero">
     <h1>Fee assignments</h1>

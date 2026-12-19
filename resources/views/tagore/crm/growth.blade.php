@@ -31,8 +31,9 @@
 @media(max-width:900px){.crm-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.crm-grid{grid-template-columns:1fr}}
 @media(max-width:560px){.crm-wrap{padding:16px 10px 32px}.crm-head h1{font-size:22px}.crm-kpis{gap:8px}.crm-kpi{padding:12px}.crm-kpi strong{font-size:20px}.crm-pipeline{grid-template-columns:repeat(2,minmax(0,1fr))}.crm-form{grid-template-columns:1fr}.crm-full{grid-column:auto}}
 </style>
-</head>
-<body class="tg-app">
+<link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261217-sidebar1' }}"></head>
+<body class="tg-app tg-standalone-module">
+<div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div>
 <div class="crm-wrap">
 <header class="crm-head">
   <div><h1>CRM Growth Workspace</h1><p>Manage opportunities, admissions revenue forecasts, campaigns and attribution across your institutions.</p></div>

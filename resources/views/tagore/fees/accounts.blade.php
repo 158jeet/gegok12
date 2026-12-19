@@ -38,7 +38,7 @@
   body.tg-accounts-page .tg-top-actions>.tg-btn{flex:0 0 auto;white-space:nowrap}
 }
 </style>
-</head>
+<link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261217-sidebar1' }}"><link rel="stylesheet" href="{{ asset('css/fee-analytics.css') . '?v=20261217-fee-analytics1' }}"></head>
 <body class="tg-app tg-accounts-page">
 <div class="tg-shell">
 <header class="tg-topbar">
@@ -56,38 +56,7 @@
 @if($errors->any())<div class="tg-alert danger" role="alert">{{ $errors->first() }}</div>@endif
 
 <div class="tg-layout">
-<aside class="tg-sidebar" aria-label="Main navigation">
-  <div class="tg-side-label">Workspace</div>
-  <a class="tg-side-link" href="{{ route('tagore.dashboard') }}"><span class="tg-side-icon">⌂</span>Overview</a>
-  @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CASHIER'])->isNotEmpty())
-    <a class="tg-side-link" href="{{ route('tagore.admissions.index') }}"><span class="tg-side-icon">↗</span>Admissions</a>
-  @endif
-  @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR'])->isNotEmpty())
-    <a class="tg-side-link" href="{{ route('tagore.tasks.index') }}"><span class="tg-side-icon">✓</span>Work management</a>
-  @endif
-  @if($roles->intersect(['OWNER','PRINCIPAL','ACCOUNTS'])->isNotEmpty())
-    <a class="tg-side-link" href="{{ route('tagore.fees.manage') }}"><span class="tg-side-icon">₹</span>Fee management</a>
-  @endif
-  @if($roles->contains('FEE_EDITOR'))
-    <a class="tg-side-link" href="{{ route('tagore.fees.editor') }}"><span class="tg-side-icon">₹</span>Fee editor</a>
-  @endif
-  <a class="tg-side-link active" href="{{ route('tagore.fees.accounts') }}"><span class="tg-side-icon">▤</span>Accounts</a>
-  @if($roles->contains('OWNER'))
-    <div class="tg-side-label">Administration</div>
-    <a class="tg-side-link" href="{{ route('tagore.admin') }}"><span class="tg-side-icon">⚙</span>Administration</a>
-    <a class="tg-side-link" href="{{ route('tagore.academic.structure') }}"><span class="tg-side-icon">▦</span>Academic setup</a>
-  @endif
-  <div class="tg-side-label">Platform</div>
-  @if($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','COORDINATOR'])->isNotEmpty())
-    <a class="tg-side-link" href="{{ route('tagore.communication.index') }}"><span class="tg-side-icon">✉</span>Communication</a>
-  @endif
-  @if($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','COORDINATOR','ACCOUNTS'])->isNotEmpty())
-    <a class="tg-side-link" href="{{ route('tagore.reports.index') }}"><span class="tg-side-icon">▥</span>Reports</a>
-  @endif
-  @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','ACCOUNTS','HR','TRANSPORT','HOSTEL','TEACHER'])->isNotEmpty())
-  <a class="tg-side-link" href="{{ route('tagore.operations.index') }}"><span class="tg-side-icon">⋮</span>All operations</a>
-  @endif
-</aside>
+@include('tagore.partials.workspace-sidebar')
 
 <main class="tg-main">
   <section class="tg-hero">
@@ -119,6 +88,8 @@
     <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Collected</span><span class="tg-kpi-icon">✓</span></div><div class="tg-kpi-value">₹{{ number_format($summary->paid ?? 0,0) }}</div><div class="tg-kpi-meta">Posted payments</div></div>
     <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Outstanding</span><span class="tg-kpi-icon">!</span></div><div class="tg-kpi-value">₹{{ number_format($summary->outstanding ?? 0,0) }}</div><div class="tg-kpi-meta">Balances still due</div></div>
   </section>
+
+@include('tagore.fees.analytics')
 
   <section class="tg-section">
     <div class="tg-section-head"><div><h2>Institutions in your scope</h2><p>Only institutions you are authorised to view are included in the totals below.</p></div><span class="tg-status success">{{ $institutions->count() }} visible</span></div>

@@ -159,6 +159,37 @@ class TransportController extends Controller
         return back()->with('success', 'Vehicle maintenance status updated.');
     }
 
+    public function parentTracking(Request $request): View
+    {
+        [$roles] = $this->context($request);
+        abort_unless($roles->contains('PARENT'), 403);
+        $studentIds = DB::table('tagore_parent_students')->where('parent_user_id', $request->user()->id)
+            ->where('status', 'active')->pluck('student_id')->map(fn ($id) => (int) $id)->all();
+        $assignments = collect();
+        if ($studentIds) {
+            $assignments = DB::table('tagore_transport_assignments as a')
+                ->join('users as s', 's.id', '=', 'a.student_id')
+                ->join('tagore_transport_routes as r', 'r.id', '=', 'a.route_id')
+                ->join('tagore_institutions as i', 'i.id', '=', 'a.institution_id')
+                ->whereIn('a.student_id', $studentIds)->where('a.status', 'active')
+                ->where('i.status', 'active')->whereNull('i.deleted_at')->whereColumn('i.school_id', 's.school_id')->whereColumn('r.institution_id', 'a.institution_id')
+                ->orderBy('s.name')->get(['a.student_id', 'a.route_id', 'a.institution_id', 's.name as student_name', 'r.name as route_name', 'r.route_code', 'r.stops_json', 'r.estimated_minutes', 'i.display_name as institution_name']);
+            foreach ($assignments as $assignment) {
+                $trip = DB::table('tagore_transport_trips as t')
+                    ->join('tagore_transport_vehicles as v', 'v.id', '=', 't.vehicle_id')
+                    ->leftJoin('tagore_transport_drivers as d', 'd.id', '=', 't.driver_id')
+                    ->leftJoin('users as driver', 'driver.id', '=', 'd.user_id')
+                    ->where('t.institution_id', $assignment->institution_id)->where('t.route_id', $assignment->route_id)
+                    ->orderByRaw("CASE WHEN t.status = 'active' THEN 0 ELSE 1 END")->orderByDesc('t.id')
+                    ->first(['t.id', 't.status', 't.started_at', 't.ended_at', 'v.registration_no', 'v.vehicle_type', 'driver.name as driver_name']);
+                $assignment->trip = $trip;
+                $assignment->gps = $trip ? DB::table('tagore_transport_gps_events')->where('trip_id', $trip->id)->orderByDesc('recorded_at')->first() : null;
+                $assignment->boarding = $trip ? DB::table('tagore_transport_boardings')->where('trip_id', $trip->id)->where('student_id', $assignment->student_id)->orderByDesc('recorded_at')->first() : null;
+            }
+        }
+        return view('tagore.transport.parent-tracking', compact('assignments'));
+    }
+
     public function gpsPing(Request $request,int $tripId)
     {
         [$roles,$ids]=$this->context($request);

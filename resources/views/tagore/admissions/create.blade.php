@@ -1,6 +1,7 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>New enquiry · Tagore ERP</title><link rel="stylesheet" href="{{ asset('tagore-admissions.css') . '?v=20261128-1' }}"></head>
-<body><div class="tg-admissions"><div class="tg-ad-shell">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>New enquiry · Tagore ERP</title><link rel="stylesheet" href="{{ asset('tagore-admissions.css') . '?v=20261128-1' }}"><link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261217-sidebar1' }}"></head>
+<body class="tg-app tg-standalone-module">
+<div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div><div class="tg-admissions"><div class="tg-ad-shell">
 <header class="tg-ad-top"><a class="tg-ad-brand" href="{{ route('tagore.admissions.index') }}"><img src="{{ asset('uploads/tgi-logo.webp') }}" alt="Tagore Group"><div><strong>Tagore ERP</strong><span>Admissions workspace</span></div></a><a class="tg-ad-btn" href="{{ route('tagore.admissions.index') }}">← Back to pipeline</a></header>
 <section class="tg-ad-hero"><div><h1>Create an enquiry</h1><p>Capture the family’s details, select the right institution and assign a clear owner for the next follow-up.</p></div></section>
 @if($errors->any())<div class="tg-ad-errors" role="alert"><strong>Please review these fields:</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif

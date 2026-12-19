@@ -290,6 +290,7 @@ jobs:
             e2e/playwright-report/
             e2e/test-results/
             e2e/test-results/interaction-audit/
+            e2e/benchmark-output/tagore-interaction-audit/
             route-list.txt
             /tmp/tagore-e2e-server.log
           if-no-files-found: warn

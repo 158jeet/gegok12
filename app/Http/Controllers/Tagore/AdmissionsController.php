@@ -59,6 +59,21 @@ class AdmissionsController extends Controller
         $ownerPerformance=(clone $base)->whereNotNull('assigned_to')->select('assigned_to',DB::raw('count(*) as total'),DB::raw("sum(case when status='admitted' then 1 else 0 end) as admitted"),DB::raw("sum(case when status='lost' then 1 else 0 end) as lost"))->groupBy('assigned_to')->orderByDesc('admitted')->limit(10)->get();
         $ownerIds=$ownerPerformance->pluck('assigned_to')->map(fn($id)=>(int)$id)->all();
         $ownerNames=DB::table('users')->whereIn('id',$ownerIds)->pluck('name','id');
+        $campusVisits=collect();
+        if ($canAccessCrm) {
+            $campusVisits=DB::table('tagore_admission_activities as a')
+                ->join('tagore_admission_leads as l','l.id','=','a.lead_id')
+                ->leftJoin('users as u','u.id','=','a.user_id')
+                ->whereIn('l.institution_id',$ids)
+                ->whereNull('l.deleted_at')
+                ->where('a.type','visit')
+                ->whereNotNull('a.scheduled_at')
+                ->whereNull('a.completed_at')
+                ->where('a.scheduled_at','>=',now())
+                ->orderBy('a.scheduled_at')
+                ->limit(20)
+                ->get(['a.id','a.scheduled_at','a.outcome','a.notes','l.id as lead_id','l.lead_no','l.student_name','l.parent_name','l.mobile','u.name as scheduled_by']);
+        }
         $stats=[
             'total'=>(clone $base)->count(),
             'new'=>(clone $base)->where('status','new')->count(),
@@ -70,7 +85,7 @@ class AdmissionsController extends Controller
             'lost'=>(clone $base)->where('status','lost')->count(),
             'conversion_rate'=>(($total=(clone $base)->count()) > 0 ? round(((clone $base)->where('status','admitted')->count() / $total) * 100,1) : 0),
         ];
-        return view('tagore.admissions.index',compact('leads','stats','staff','sources','campaigns','ownerPerformance','ownerNames','canAccessCrm','canAccessTelephony'));
+        return view('tagore.admissions.index',compact('leads','stats','staff','sources','campaigns','ownerPerformance','ownerNames','campusVisits','canAccessCrm','canAccessTelephony'));
     }
 
     public function create(Request $request): View
@@ -399,6 +414,12 @@ class AdmissionsController extends Controller
             'status'=>['nullable','in:new,contacted,follow_up,qualified,admitted,lost'],'next_follow_up_at'=>['nullable','date'],
             'lost_reason'=>['nullable','string','max:120'],
         ]);
+        if ($data['type']==='visit') {
+            abort_unless($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty(),403);
+        }
+        if ($data['type']==='visit' && empty($data['scheduled_at']) && empty($data['completed_at'])) {
+            return back()->withErrors(['scheduled_at'=>'Enter a date and time for the campus visit.'])->withInput();
+        }
         if (($data['status'] ?? null) === 'admitted' && !$lead->converted_student_id) {
             abort(422, 'Link the enrolled student account before marking this enquiry admitted.');
         }
@@ -418,6 +439,27 @@ class AdmissionsController extends Controller
             if($updates) $lead->update($updates);
         });
         return back()->with('success','Activity saved.');
+    }
+
+    public function completeVisit(Request $request, int $leadId, int $activityId)
+    {
+        $userId=(int)$request->user()->id;
+        $roles=$this->roles($userId);
+        abort_unless($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty(),403);
+        $lead=TagoreAdmissionLead::findOrFail($leadId);
+        abort_unless(in_array((int)$lead->institution_id,$this->institutionIds($userId,$roles),true),403);
+
+        $activity=TagoreAdmissionActivity::query()
+            ->where('id',$activityId)->where('lead_id',$leadId)->where('type','visit')->firstOrFail();
+        abort_unless(!$activity->completed_at,422,'This campus visit has already been completed.');
+        $data=$request->validate(['outcome'=>['nullable','string','max:80'],'notes'=>['nullable','string','max:5000']]);
+        $activity->update([
+            'completed_at'=>now(),
+            'outcome'=>$data['outcome']??$activity->outcome,
+            'notes'=>$data['notes']??$activity->notes,
+        ]);
+
+        return back()->with('success','Campus visit marked as completed.');
     }
 
     private function staffBelongsToInstitution(int $userId,int $institutionId): bool

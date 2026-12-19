@@ -71,7 +71,8 @@ class TagoreExaminationTest extends TestCase
         $this->actingAs($student)
             ->get(route('tagore.results.student', $student->id))
             ->assertOk()
-            ->assertSee('Published report card');
+            ->assertSee('Published report card')
+            ->assertSee(route('tagore.dashboard'));
     }
 
     public function test_examination_routes_are_named_and_registered(): void

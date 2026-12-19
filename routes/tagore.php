@@ -3,6 +3,7 @@
 use App\Http\Controllers\Tagore\AcademicStructureController;
 use App\Http\Controllers\Tagore\AdministrationController;
 use App\Http\Controllers\Tagore\AdmissionsController;
+use App\Http\Controllers\Tagore\GalleryController;
 use App\Http\Controllers\Tagore\CrmTelephonyController;
 use App\Http\Controllers\Tagore\CrmGrowthController;
 use App\Http\Controllers\Tagore\DailyDiaryController;
@@ -107,6 +108,8 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::get('/system/performance', [PerformanceController::class, 'index'])->name('tagore.performance');
     Route::get('/dashboard/department/{departmentId}', [DashboardController::class, 'departmentProfile'])->whereNumber('departmentId')->name('tagore.department.profile');
     Route::get('/parent', [ParentDashboardController::class, 'index'])->name('tagore.parent.dashboard');
+    Route::get('/parent/transport', [TransportController::class, 'parentTracking'])->name('tagore.parent.transport');
+    Route::get('/parent/timetable', [ParentDashboardController::class, 'timetable'])->name('tagore.parent.timetable');
     Route::get('/inbox', [\App\Http\Controllers\Tagore\InboxController::class, 'index'])->name('tagore.inbox.index');
     Route::patch('/inbox/{notificationId}/read', [\App\Http\Controllers\Tagore\InboxController::class, 'markRead'])->where('notificationId', '[A-Fa-f0-9-]{36}')->name('tagore.inbox.read');
     Route::post('/inbox/read-all', [\App\Http\Controllers\Tagore\InboxController::class, 'markAllRead'])->name('tagore.inbox.read-all');
@@ -175,6 +178,10 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::get('/fieldwork/submissions/review', [FieldworkFormController::class, 'reviewQueue'])->name('tagore.fieldwork.submissions.review');
     Route::patch('/fieldwork/submissions/{submissionId}/review', [FieldworkFormController::class, 'reviewSubmission'])->whereNumber('submissionId')->name('tagore.fieldwork.submissions.decide');
 
+    Route::get('/gallery', [GalleryController::class, 'index'])->name('tagore.gallery.index');
+    Route::post('/gallery/events/{eventId}/images', [GalleryController::class, 'upload'])->whereNumber('eventId')->name('tagore.gallery.events.upload');
+    Route::delete('/gallery/images/{imageId}', [GalleryController::class, 'destroy'])->whereNumber('imageId')->name('tagore.gallery.images.destroy');
+
     Route::get('/admissions', [AdmissionsController::class, 'index'])->name('tagore.admissions.index');
     Route::get('/admissions/create', [AdmissionsController::class, 'create'])->name('tagore.admissions.create');
     Route::post('/admissions', [AdmissionsController::class, 'store'])->name('tagore.admissions.store');
@@ -182,6 +189,7 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::get('/admissions/{leadId}', [AdmissionsController::class, 'show'])->whereNumber('leadId')->name('tagore.admissions.show');
     Route::post('/admissions/{leadId}/convert', [AdmissionsController::class, 'convert'])->whereNumber('leadId')->name('tagore.admissions.convert');
     Route::post('/admissions/{leadId}/activity', [AdmissionsController::class, 'activity'])->whereNumber('leadId')->name('tagore.admissions.activity');
+    Route::patch('/admissions/{leadId}/visits/{activityId}/complete', [AdmissionsController::class, 'completeVisit'])->whereNumber('leadId')->whereNumber('activityId')->name('tagore.admissions.visits.complete');
     Route::post('/admissions/{leadId}/link-family', [AdmissionsController::class, 'linkFamily'])->whereNumber('leadId')->name('tagore.admissions.link-family');
     Route::post('/admissions/{leadId}/link-student', [AdmissionsController::class, 'linkExistingStudent'])->whereNumber('leadId')->name('tagore.admissions.link-student');
     Route::get('/crm', [CrmGrowthController::class, 'index'])->name('tagore.crm.index');
@@ -214,6 +222,7 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
 
     Route::get('/child/{studentId}', [DashboardController::class, 'child'])->whereNumber('studentId')->name('tagore.child');
     Route::post('/child/{studentId}/feedback', [DashboardController::class, 'submitFeedback'])->whereNumber('studentId')->name('tagore.feedback.submit');
+    Route::post('/child/{studentId}/health-records', [DashboardController::class, 'storeHealthRecord'])->whereNumber('studentId')->name('tagore.students.health-records.store');
     Route::post('/child/{studentId}/emergency-contacts', [DashboardController::class, 'storeEmergencyContact'])->whereNumber('studentId')->name('tagore.students.emergency-contacts.store');
     Route::delete('/child/{studentId}/emergency-contacts/{contactId}', [DashboardController::class, 'deleteEmergencyContact'])->whereNumber('studentId')->whereNumber('contactId')->name('tagore.students.emergency-contacts.delete');
     Route::get('/child/{studentId}/documents/{documentId}/download', [DashboardController::class, 'downloadStudentDocument'])->whereNumber('studentId')->whereNumber('documentId')->name('tagore.students.documents.download');
@@ -316,6 +325,7 @@ Route::post('/cashier/refund-requests/{refundRequestId}/decision', [CashierContr
     Route::post('/device-integrations/attendance/process', [DeviceIntegrationController::class, 'processAttendance'])->name('tagore.device-integrations.attendance.process');
     Route::patch('/device-integrations/attendance/{attendanceId}/approve', [DeviceIntegrationController::class, 'approveAttendance'])->whereNumber('attendanceId')->name('tagore.device-integrations.attendance.approve');
     Route::get('/communication', [CommunicationController::class, 'index'])->name('tagore.communication.index');
+    Route::get('/communication/campaign/{id}', [CommunicationController::class, 'showCampaign'])->whereNumber('id')->name('tagore.communication.campaign.show');
     Route::get('/communication/preferences', [\App\Http\Controllers\Tagore\CommunicationPreferenceController::class, 'index'])->name('tagore.communication.preferences');
     Route::post('/communication/preferences', [\App\Http\Controllers\Tagore\CommunicationPreferenceController::class, 'update'])->name('tagore.communication.preferences.update');
     Route::get('/reports', [ReportController::class, 'index'])->name('tagore.reports.index');

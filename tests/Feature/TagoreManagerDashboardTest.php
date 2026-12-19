@@ -55,6 +55,66 @@ class TagoreManagerDashboardTest extends TestCase
             ->assertSee('Academic');
     }
 
+    public function test_school_dashboard_surfaces_scoped_attendance_dues_timetable_and_upcoming_events(): void
+    {
+        $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();
+        $teacher = User::query()->where('email', 'teacher@tagore-demo.local')->firstOrFail();
+        $institution = DB::table('tagore_institutions')->where('school_id', $owner->school_id)
+            ->where('status', 'active')->whereNull('deleted_at')->firstOrFail();
+        $academic = DB::table('student_academics as sa')->join('users as u', 'u.id', '=', 'sa.user_id')
+            ->where('u.school_id', $owner->school_id)->where('u.usergroup_id', 6)
+            ->whereNull('u.deleted_at')->whereNull('sa.deleted_at')->orderByDesc('sa.id')
+            ->first(['sa.*', 'u.id as student_id', 'u.name as student_name']);
+        $this->assertNotNull($academic);
+        $class = DB::table('standards_link')->where('id', $academic->standardLink_id)->firstOrFail();
+        $className = (string) DB::table('standards')->where('id', $class->standard_id)->value('name');
+        $academicYearId = (int) $academic->academic_year_id;
+
+        DB::table('attendances')->insert([
+            'school_id' => $owner->school_id, 'academic_year_id' => $academicYearId,
+            'standardLink_id' => $class->id, 'user_id' => $academic->student_id,
+            'date' => now(), 'session' => 'forenoon', 'status' => 1,
+            'recorded_by' => $owner->id, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        DB::table('tagore_fee_obligations')->insert([
+            'student_id' => $academic->student_id, 'institution_id' => $institution->id,
+            'due_date' => today()->subDay()->toDateString(), 'gross_amount' => 9876543.21,
+            'discount_amount' => 0, 'concession_amount' => 0, 'net_amount' => 9876543.21,
+            'paid_amount' => 0, 'outstanding_amount' => 9876543.21, 'status' => 'overdue',
+            'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $eventTitle = 'Dashboard parity event ' . bin2hex(random_bytes(3));
+        DB::table('events')->insert([
+            'school_id' => $owner->school_id, 'academic_year_id' => $academicYearId,
+            'standard_id' => null, 'batch' => '2026-27', 'select_type' => 'school',
+            'title' => $eventTitle, 'description' => 'Dashboard acceptance event',
+            'repeats' => 0, 'freq' => 0, 'location' => 'Main campus',
+            'category' => 'education', 'organised_by' => 'Tagore', 'color' => '#2563eb',
+            'start_date' => now()->addDays(2), 'end_date' => now()->addDays(2)->addHour(),
+            'allDay' => 0, 'status' => 'active', 'created_by' => $owner->id,
+            'updated_by' => $owner->id, 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        DB::table('tagore_timetable_slots')->insert([
+            'institution_id' => $institution->id, 'academic_year_id' => $academicYearId,
+            'standard_link_id' => $class->id, 'teacher_id' => $teacher->id,
+            'subject_id' => null, 'room' => 'Dashboard QA Room',
+            'day_of_week' => now()->dayOfWeekIso, 'period_no' => 15,
+            'starts_at' => '15:00:00', 'ends_at' => '15:45:00',
+            'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->actingAs($owner)->get(route('tagore.dashboard'))
+            ->assertOk()->assertSee('Live school operations')
+            ->assertSee('Class-wise attendance today')->assertSee($className)
+            ->assertSee('Top outstanding fee balances')->assertSee($academic->student_name)
+            ->assertSee('₹9,876,543')->assertSee("Today's timetable", false)
+            ->assertSee('Dashboard QA Room')->assertSee('Upcoming campus events')
+            ->assertSee($eventTitle);
+    }
+
     public function test_dashboard_renders_real_fee_admission_and_academic_trends_with_role_gating(): void
     {
         $owner = User::query()->where('email', 'owner@tagore-demo.local')->firstOrFail();

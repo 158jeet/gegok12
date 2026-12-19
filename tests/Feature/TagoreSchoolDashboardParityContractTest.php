@@ -13,6 +13,12 @@ class TagoreSchoolDashboardParityContractTest extends TestCase
         $view = File::get(resource_path('views/tagore/dashboard.blade.php'));
 
         $this->assertStringContainsString('aria-label="Full school module directory"', $view);
+        $this->assertStringContainsString('<details class="tg-card tg-details"', $view);
+        $this->assertStringContainsString('Browse all school operations', $view);
+        $this->assertStringContainsString('Complete role-scoped module directory', $view);
+        $this->assertStringContainsString("route('tagore.cbt.manage')", $view);
+        $this->assertStringContainsString('Admissions pipeline & campus visits', $view);
+        $this->assertStringContainsString('Events & gallery', $view);
         $this->assertStringContainsString('Academics & learning', $view);
         $this->assertStringContainsString('Students, admissions & growth', $view);
         $this->assertStringContainsString('Finance & workforce', $view);
@@ -21,6 +27,17 @@ class TagoreSchoolDashboardParityContractTest extends TestCase
         $this->assertStringContainsString('Governance & intelligence', $view);
         $this->assertStringContainsString('Attendance today', $view);
         $this->assertStringContainsString('Attendance trend', $view);
+        $this->assertStringContainsString('Live school operations', $view);
+        $this->assertStringContainsString('Class-wise attendance today', $view);
+        $this->assertStringContainsString('Top outstanding fee balances', $view);
+        $this->assertStringContainsString('Today\'s timetable', $view);
+        $this->assertStringContainsString('Upcoming campus events', $view);
+        $this->assertStringContainsString('Transport trips in progress', $view);
+        $quickLaunch = strpos($view, 'Go to work');
+        $attendance = strpos($view, 'Attendance today');
+        $this->assertNotFalse($quickLaunch, 'The role-scoped quick-launch module grid must be present.');
+        $this->assertNotFalse($attendance, 'The attendance summary must remain present.');
+        $this->assertLessThan($attendance, $quickLaunch, 'Quick-launch modules should appear directly after the dashboard KPIs, before analytics.');
         $this->assertStringContainsString("\$roles->intersect(", $view);
     }
 
@@ -28,6 +45,10 @@ class TagoreSchoolDashboardParityContractTest extends TestCase
     {
         $routes = [
             'tagore.examinations.index',
+            'tagore.attendance.corrections.index',
+            'tagore.parity-workflows.index',
+            'tagore.transport.index',
+            'tagore.gallery.index',
             'tagore.cbt.index',
             'tagore.learning.index',
             'tagore.diary.index',

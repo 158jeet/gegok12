@@ -1,6 +1,7 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ $student->name }} · Tagore ERP</title><link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261214-visual-system1' }}"></head>
-<body class="tg-app"><div class="tg-shell">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>{{ $student->name }} · Tagore ERP</title><link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261214-visual-system1' }}"><link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261217-sidebar1' }}"></head>
+<body class="tg-app tg-standalone-module">
+<div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div><div class="tg-shell">
 <header class="tg-topbar"><a class="tg-brand" href="{{ route('tagore.dashboard') }}" style="text-decoration:none"><img class="tg-logo" src="/uploads/tgi-logo.webp" alt="Tagore Group of Institutions"><div><strong>Tagore ERP</strong><span>Student profile</span></div></a><div class="tg-actions"><a class="tg-btn" href="{{ route('tagore.dashboard') }}">← Dashboard</a></div></header>
 <main class="tg-main">
 <section class="tg-hero"><h1>{{ $student->name }}</h1><p>{{ $student->institution ?: 'Tagore Institution' }} · A simple, complete view of the student's school journey.</p><div class="tg-hero-actions"><a class="tg-btn primary" href="{{ route('tagore.fees.student',$student->id) }}">View fees</a><a class="tg-btn" href="{{ route('tagore.dashboard') }}">Back to home</a></div></section>
@@ -42,6 +43,30 @@
 @foreach($lifecycleEvents as $event)<div class="tg-list-item"><div><div class="tg-list-title">{{ ucfirst(str_replace('_',' ',$event->event_type)) }}</div><div class="tg-list-meta">{{ $event->created_at }} · Academic year {{ $event->source_academic_year_id }} → {{ $event->target_academic_year_id }}</div></div><span class="tg-status">Recorded</span></div>@endforeach
 </div>@endif</div>
 </section>
+
+@if($canViewHealth)
+<section class="tg-section tg-card" style="padding:18px">
+<div class="tg-section-head"><div><h2>Health & wellness</h2><p>Private, dated school health observations. BMI is calculated only when both height and weight are recorded.</p></div></div>
+@if($healthRecords->isEmpty())<div class="tg-empty"><strong>No health observations recorded</strong><span>Screening measurements and observations will appear here when entered by authorised staff.</span></div>
+@else<div style="overflow:auto"><table class="table"><thead><tr><th>Date</th><th>Height</th><th>Weight</th><th>BMI</th><th>Vision (L / R)</th><th>Dental</th><th>Examiner</th></tr></thead><tbody>
+@foreach($healthRecords as $record)<tr><td>{{ $record->measured_on }}</td><td>{{ $record->height_cm !== null ? $record->height_cm.' cm' : '—' }}</td><td>{{ $record->weight_kg !== null ? $record->weight_kg.' kg' : '—' }}</td><td>{{ $record->bmi !== null ? number_format((float) $record->bmi, 2) : '—' }}</td><td>{{ $record->vision_left ?: '—' }} / {{ $record->vision_right ?: '—' }}</td><td>{{ $record->dental_status ?: '—' }}</td><td>{{ $record->examiner_name ?: '—' }}</td></tr>
+@if($record->notes)<tr><td colspan="7"><small>{{ $record->notes }}</small></td></tr>@endif
+@endforeach</tbody></table></div>@endif
+@if($canManageHealth)
+<form method="POST" action="{{ route('tagore.students.health-records.store', $student->id) }}" class="mt-3">@csrf
+<div class="row g-2"><div class="col-md-3"><label class="form-label">Screening date</label><input class="form-control" type="date" name="measured_on" max="{{ now()->toDateString() }}" value="{{ now()->toDateString() }}" required></div>
+<div class="col-md-2"><label class="form-label">Height (cm)</label><input class="form-control" type="number" name="height_cm" min="30" max="250" step="0.01"></div>
+<div class="col-md-2"><label class="form-label">Weight (kg)</label><input class="form-control" type="number" name="weight_kg" min="1" max="300" step="0.01"></div>
+<div class="col-md-2"><label class="form-label">Vision left</label><input class="form-control" name="vision_left" maxlength="40" placeholder="e.g. 6/6"></div>
+<div class="col-md-2"><label class="form-label">Vision right</label><input class="form-control" name="vision_right" maxlength="40" placeholder="e.g. 6/9"></div>
+<div class="col-md-3"><label class="form-label">Dental observation</label><input class="form-control" name="dental_status" maxlength="100"></div>
+<div class="col-md-3"><label class="form-label">Examiner</label><input class="form-control" name="examiner_name" maxlength="150"></div>
+<div class="col-12"><label class="form-label">Notes / follow-up</label><textarea class="form-control" name="notes" rows="2" maxlength="3000"></textarea></div>
+<div class="col-12"><button type="submit">Save health observation</button></div></div></form>
+@endif
+<p class="text-muted small mt-2">This is a school record, not a diagnosis. Clinical interpretation and treatment remain with qualified healthcare professionals.</p>
+</section>
+@endif
 
 <section class="tg-section tg-two">
 <div class="tg-card" style="padding:18px"><div class="tg-section-head"><div><h2>Hostel & boarding</h2><p>Room allocation, daily roll call and outpass history</p></div></div>

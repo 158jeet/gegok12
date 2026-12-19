@@ -19,8 +19,9 @@
     .tg-performance-note{font-size:12px;color:var(--tg-muted);line-height:1.5}
     @media(max-width:760px){.tg-shell{padding-left:14px;padding-right:14px}.tg-hero{padding:20px}.tg-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
   </style>
-</head>
-<body class="tg-app">
+<link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261217-sidebar1' }}"></head>
+<body class="tg-app tg-standalone-module">
+<div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div>
 <div class="tg-shell">
   <header class="tg-hero">
     <div class="tg-eyebrow">PEOPLE & OPERATIONS</div>

@@ -4,8 +4,9 @@
 <style>
 .family-wrap{width:100%;max-width:1440px;box-sizing:border-box;margin:auto;padding:0 24px 50px}.family-search{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}.family-card{margin-top:14px;padding:16px;border:1px solid var(--tg-line);border-radius:16px;background:var(--tg-card)}.family-child{padding:12px 0;border-top:1px solid var(--tg-line)}.family-child:first-of-type{border-top:0}.family-lines{width:100%;table-layout:fixed;border-collapse:collapse}.family-lines th,.family-lines td{padding:9px 7px;border-bottom:1px solid var(--tg-line);text-align:left;vertical-align:middle}.family-collect{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}.family-collect label{display:grid;gap:5px;font-size:12px;color:var(--tg-muted)}.family-collect input,.family-collect select{min-width:0;width:100%}.family-actions{display:flex;gap:10px;align-items:center;flex-wrap:wrap}.family-muted{color:var(--tg-muted);font-size:12px}
 @media(max-width:720px){.family-wrap{padding:0 12px 36px}.family-search,.family-collect{grid-template-columns:1fr}.family-lines{min-width:720px}.family-table-wrap{overflow-x:auto}}
-</style></head>
-<body class="tg-app"><div class="family-wrap">
+</style><link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261217-sidebar1' }}"></head>
+<body class="tg-app tg-standalone-module">
+<div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div><div class="family-wrap">
 <header class="tg-topbar"><a class="tg-brand" href="{{ route('tagore.cashier.index') }}" style="text-decoration:none"><img class="tg-logo" src="{{ asset('uploads/tgi-logo.webp') }}" alt="Tagore Group"><div><strong>Tagore ERP</strong><span>Family counter checkout</span></div></a><a class="tg-btn" href="{{ route('tagore.cashier.index') }}">Cashier home</a></header>
 @if(session('success'))<div class="tg-alert success">{{ session('success') }}</div>@endif
 @if(session('warning'))<div class="tg-alert">{{ session('warning') }}</div>@endif
