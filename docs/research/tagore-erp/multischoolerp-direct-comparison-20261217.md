@@ -59,3 +59,23 @@ The previous browser acceptance run also reported 98 authenticated desktop/mobil
 ## Release decision
 
 This is a **partial direct comparison**, not a claim of complete MultiSchoolERP equivalence. The new audit and cashier changes are on PR #202 and must pass exact-head CI and full acceptance. Do not merge or deploy based only on the prior green run. Continue page mapping and implementation until the P1 gaps are closed and the remaining role/detail-page coverage is explicitly classified.
+
+## 19 December exact-head verification
+
+**Candidate SHA:** `d46059de1852f27c282bd54702199dd36b2b643f`  
+**ERP CI run:** https://github.com/158jeet/gegok12/actions/runs/50469389605  
+**Full acceptance run:** https://github.com/158jeet/gegok12/actions/runs/50469389587
+
+The exact PR head completed both workflows successfully:
+
+- Backend feature/unit suite: **535 passed (4,953 assertions)**.
+- New ERP acceptance slices: **8 passed**.
+- Focused Operations search/status acceptance: **5 passed**.
+- Full authenticated browser suite: **98 passed**, desktop and mobile across Owner, Principal, Coordinator, Teacher, Parent, Student, Accounts, Fee Editor and Cashier.
+- Public login responsive smoke: **2 passed**.
+- All nine role/viewport inventories reported **zero findings, zero browser console errors and zero failed responses**.
+- Production frontend build, Docker build/smoke, deployment-script syntax checks and release-blocking acceptance gate passed.
+
+The role inventory rendered 350 role/viewport HTML page captures per viewport (700 desktop/mobile captures in total), while exercising 66 read-only search interactions. The 403 route probes recorded in the inventory are role-scope denials, not unexpected failures; the audit found no broken in-scope links.
+
+This is strong exact-head implementation and regression evidence. It does **not** by itself close the remaining benchmark parity work: the static/detail route inventory still does not prove every parameterised detail family or every modal/mutating workflow against the benchmark, and visual equivalence still needs a complete matching-screen review. No claim of full parity or production cutover is made from these CI results alone.
