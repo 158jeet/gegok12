@@ -233,9 +233,9 @@ if (app()->environment('testing')) {
             // Exercise both screens with the latest institution-owned batch, only for roles
             // allowed by LegacyStudentMappingController.
             if ($roles->intersect(['OWNER', 'PRINCIPAL', 'ACCOUNTS'])->isNotEmpty()
-                && \\Illuminate\\Support\\Facades\\Schema::hasTable('tagore_fee_import_batches')
-                && \\Illuminate\\Support\\Facades\\Schema::hasColumn('tagore_fee_import_batches', 'institution_id')) {
-                $feeMappingBatchId = \\Illuminate\\Support\\Facades\\DB::table('tagore_fee_import_batches')
+                && \Illuminate\Support\Facades\Schema::hasTable('tagore_fee_import_batches')
+                && \Illuminate\Support\Facades\Schema::hasColumn('tagore_fee_import_batches', 'institution_id')) {
+                $feeMappingBatchId = \Illuminate\Support\Facades\DB::table('tagore_fee_import_batches')
                     ->where('institution_id', $institutionId)
                     ->orderByDesc('id')
                     ->value('id');
