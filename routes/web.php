@@ -140,6 +140,23 @@ if (app()->environment('testing')) {
                     if ($departmentId) {
                         $details->push(['uri' => '/tagore/dashboard/department/' . $departmentId]);
                     }
+
+                    // Exercise a real, institution-scoped employee detail page as well as
+                    // the department detail. Exclude learner/parent accounts and deleted users.
+                    $employeeId = \Illuminate\Support\Facades\DB::table('tagore_user_roles as ur')
+                        ->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+                        ->join('users as employee', 'employee.id', '=', 'ur.user_id')
+                        ->where('ur.institution_id', $institutionId)
+                        ->where('ur.status', 'active')
+                        ->where('r.status', 'active')
+                        ->whereNotIn('r.code', ['STUDENT', 'PARENT'])
+                        ->whereNull('employee.deleted_at')
+                        ->where('employee.id', '!=', $user->id)
+                        ->orderBy('employee.id')
+                        ->value('employee.id');
+                    if ($employeeId) {
+                        $details->push(['uri' => '/tagore/tasks/employee/' . $employeeId]);
+                    }
                 }
             }
         }
