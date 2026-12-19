@@ -40,22 +40,24 @@
   @if($errors->any())<div class="tg-alert danger" role="alert">{{ $errors->first() }}</div>@endif
 
   <section class="tg-hero">
-    <div><span class="tg-eyebrow">Campus life</span><h1>Events & Gallery</h1><p>Manage school event photographs and keep a shared, institution-scoped visual record of campus activities.</p></div>
+    <div><span class="tg-eyebrow">Campus life</span><h1>Events & Gallery</h1><p>{{ $canManageGallery ? 'Manage school event photographs and keep a shared, institution-scoped visual record of campus activities.' : 'Browse school events and photographs from your authorised institution.' }}</p></div>
   </section>
 
   <section class="tg-card">
-    <div class="tg-section-head"><div><h2>Event photo uploads</h2><p>Choose an existing school event and upload up to 20 JPG, PNG or WebP images (5 MB each).</p></div><span class="tg-status success">{{ $events->count() }} events</span></div>
+    <div class="tg-section-head"><div><h2>{{ $canManageGallery ? "Event photo uploads" : "School events" }}</h2><p>{{ $canManageGallery ? "Choose an existing school event and upload up to 20 JPG, PNG or WebP images (5 MB each)." : "Published and scheduled campus events for your institution." }}</p></div><span class="tg-status success">{{ $events->count() }} events</span></div>
     <div class="tg-gallery-events">
       @forelse($events as $event)
         <article class="tg-gallery-event">
           <h3>{{ $event->title }}</h3>
           <p>{{ ucfirst($event->category ?: 'School event') }} · {{ $event->start_date ? \Carbon\Carbon::parse($event->start_date)->format('d M Y') : 'Date not set' }}</p>
           <p>{{ $event->location ?: 'Campus location not specified' }}</p>
-          <form class="tg-gallery-upload" method="POST" enctype="multipart/form-data" action="{{ route('tagore.gallery.events.upload',$event->id) }}">
-            @csrf
-            <input type="file" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple required aria-label="Photos for {{ $event->title }}">
-            <button class="tg-btn primary" type="submit">Upload photos</button>
-          </form>
+          @if($canManageGallery)
+            <form class="tg-gallery-upload" method="POST" enctype="multipart/form-data" action="{{ route('tagore.gallery.events.upload',$event->id) }}">
+              @csrf
+              <input type="file" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple required aria-label="Photos for {{ $event->title }}">
+              <button class="tg-btn primary" type="submit">Upload photos</button>
+            </form>
+          @endif
         </article>
       @empty
         <p>No school events are available for this institution yet. Create an event in the school calendar first.</p>
@@ -72,10 +74,12 @@
           <div class="tg-gallery-image-info">
             <strong>{{ optional($image->event)->title ?: 'School event' }}</strong>
             <span>Added {{ optional($image->created_at)->format('d M Y') ?: '—' }}</span>
-            <form method="POST" action="{{ route('tagore.gallery.images.destroy',$image->id) }}" onsubmit="return confirm('Delete this gallery image?')">
-              @csrf @method('DELETE')
-              <button class="tg-btn" type="submit" style="margin-top:8px">Delete image</button>
-            </form>
+            @if($canManageGallery)
+              <form method="POST" action="{{ route('tagore.gallery.images.destroy',$image->id) }}" onsubmit="return confirm('Delete this gallery image?')">
+                @csrf @method('DELETE')
+                <button class="tg-btn" type="submit" style="margin-top:8px">Delete image</button>
+              </form>
+            @endif
           </div>
         </article>
       @empty
