@@ -13,6 +13,9 @@ class TagoreSchoolDashboardParityContractTest extends TestCase
         $view = File::get(resource_path('views/tagore/dashboard.blade.php'));
 
         $this->assertStringContainsString('aria-label="Full school module directory"', $view);
+        $this->assertStringContainsString('<details class="tg-card tg-details"', $view);
+        $this->assertStringContainsString('Browse all school operations', $view);
+        $this->assertStringContainsString('Complete role-scoped module directory', $view);
         $this->assertStringContainsString('Academics & learning', $view);
         $this->assertStringContainsString('Students, admissions & growth', $view);
         $this->assertStringContainsString('Finance & workforce', $view);

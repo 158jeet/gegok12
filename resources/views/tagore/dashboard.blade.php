@@ -494,7 +494,9 @@
 
   @if(!$roles->contains('STUDENT') && !$roles->contains('PARENT'))
   <section class="tg-section" aria-label="Full school module directory">
-    <div class="tg-section-head">
+    <details class="tg-card tg-details" style="padding:18px">
+      <summary><span>Browse all school operations</span><span class="tg-list-meta">Complete role-scoped module directory</span></summary>
+    <div class="tg-section-head" style="margin-top:16px">
       <div><span class="tg-eyebrow">School workspace · role-scoped</span><h2>All school operations</h2><p>One connected workspace for academics, students, finance, people and campus services. Your active role controls which modules are available.</p></div>
       <span class="tg-status success">Live module directory</span>
     </div>
@@ -617,6 +619,7 @@
         </div>
       </div>
     </div>
+    </details>
   </section>
   @endif
 
