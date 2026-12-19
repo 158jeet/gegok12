@@ -58,6 +58,11 @@ class TagoreGalleryTest extends TestCase
         Storage::assertMissing($image->path);
 
         $teacher=User::query()->where('usergroup_id',5)->whereNull('deleted_at')->orderBy('id')->firstOrFail();
-        $this->actingAs($teacher)->get(route('tagore.gallery.index'))->assertForbidden();
+        $this->actingAs($teacher)->get(route('tagore.gallery.index'))
+            ->assertOk()->assertSee('Gallery acceptance event')->assertDontSee('Upload photos')->assertDontSee('Delete image');
+        $this->actingAs($teacher)->post(route('tagore.gallery.events.upload',$eventId),[
+            'photos'=>[UploadedFile::fake()->image('teacher-upload.jpg',900,600)],
+        ])->assertForbidden();
+        $this->actingAs($teacher)->delete(route('tagore.gallery.images.destroy',999999))->assertForbidden();
     }
 }
