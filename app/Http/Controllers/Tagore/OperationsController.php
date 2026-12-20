@@ -156,11 +156,17 @@ class OperationsController extends Controller
                 ->exists();
             abort_if($alreadyUndone, 422, 'This change has already been undone.');
 
-            $laterChange = DB::table('tagore_audit_events')
-                ->where('entity_type', $event->entity_type)
-                ->where('entity_id', $event->entity_id)
-                ->where('id', '>', $event->id)
-                ->where('action', 'like', 'OPERATIONS_%')
+            $laterChange = DB::table('tagore_audit_events as later')
+                ->where('later.entity_type', $event->entity_type)
+                ->where('later.entity_id', $event->entity_id)
+                ->where('later.id', '>', $event->id)
+                ->where('later.action', 'like', 'OPERATIONS_%')
+                ->whereNotExists(function ($query) {
+                    $query->select(DB::raw(1))
+                        ->from('tagore_audit_events as reversal')
+                        ->where('reversal.entity_type', 'tagore_operations_undo')
+                        ->whereColumn('reversal.entity_id', 'later.id');
+                })
                 ->exists();
             abort_if($laterChange, 422, 'A newer change exists for this record. Undo the latest change first.');
 
