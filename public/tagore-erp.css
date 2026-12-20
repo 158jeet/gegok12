@@ -982,3 +982,20 @@ body.tg-app .tg-grid[aria-label="Institution dashboard summary"]{grid-template-c
 @media(max-width:1100px){body.tg-app .tg-grid[aria-label="Institution dashboard summary"]{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:760px){body.tg-app .tg-grid[aria-label="Institution dashboard summary"]{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:360px){body.tg-app .tg-grid[aria-label="Institution dashboard summary"]{grid-template-columns:1fr}}
+
+/* Keep the first-screen KPI strip compact and stack it like the benchmark on phones. */
+body.tg-app .tg-grid[aria-label="Institution dashboard summary"] .tg-kpi{
+  min-height:0;padding:13px 15px
+}
+body.tg-app .tg-grid[aria-label="Institution dashboard summary"] .tg-kpi-value{margin-top:5px;font-size:25px}
+body.tg-app .tg-hero{padding:19px 24px;margin-bottom:12px;border-radius:16px}
+body.tg-app .tg-hero h1{font-size:clamp(22px,2vw,27px);margin-bottom:4px}
+body.tg-app .tg-hero p{font-size:12px;line-height:1.45}
+body.tg-app .tg-hero-actions{gap:6px;margin-top:10px}
+body.tg-app .tg-hero .tg-btn{padding:7px 10px!important;font-size:11px}
+@media(max-width:460px){
+  body.tg-app .tg-grid[aria-label="Institution dashboard summary"]{grid-template-columns:1fr}
+  body.tg-app .tg-grid[aria-label="Institution dashboard summary"] .tg-kpi{padding:12px 14px}
+  body.tg-app .tg-hero{padding:17px 18px}
+  body.tg-app .tg-hero-actions{margin-top:9px}
+}
