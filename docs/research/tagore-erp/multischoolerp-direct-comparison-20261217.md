@@ -103,3 +103,30 @@ The inventory now expands beyond static pages to representative institution-scop
 A teacher Events & Gallery access defect was fixed in this candidate: teachers can now read their institution's gallery while upload/delete remain restricted to management roles, with a regression test for both permissions. The test-only detail inventory was also extended to discover an approved holistic report-card page for the correct student/institution when the fixture supports it.
 
 **Remaining release blockers:** full matched-screen visual comparison against the live MultiSchoolERP demo, any remaining parameterised page families not represented by seeded fixtures, and browser-level validation of hidden/modal and mutating workflows beyond the current backend acceptance coverage. The green CI proves the tested Tagore behaviours and release smoke checks; it does not certify pixel-level or complete functional equivalence with the benchmark. Keep PR #202 open and do not describe software parity as complete until those benchmark gaps are closed. Production deployment remains separate and requires operational backup/cutover verification.
+
+## 20 December exact-head recheck — fee-import detail audit extension
+
+**PR head:** `ebf64974b676538a9fea9191c4d93f2e98571d74`  
+**GitHub Actions merge candidate used by acceptance:** `f646d458437c5af1e909529bd3a60a5023559d31`  
+**ERP CI:** https://github.com/158jeet/gegok12/actions/runs/50501392537  
+**Full acceptance:** https://github.com/158jeet/gegok12/actions/runs/50501392543
+
+Both workflows completed successfully for the PR head:
+
+- Backend feature/unit suite: **535 passed (4,953 assertions)**.
+- New ERP acceptance slices: **8 passed**.
+- Focused Operations search/status checks: **5 passed** across desktop and mobile.
+- Full authenticated browser suite: **98 passed; zero skipped, flaky or unexpected failures**.
+- Public login responsive smoke: **2 passed**.
+- All 18 role/viewport inventories: **zero findings, zero console errors, zero failed HTTP responses**.
+- Production frontend, Docker and release-blocking checks passed.
+
+The downloaded acceptance artifact was independently inspected. Across the nine roles and two viewports it records **1,602 route visits, 710 HTML screenshots and 66 search interactions**. The 854 access denials are intentional role-scope checks; four optional CCTV responses were classified as unconfigured integration states. No production records were changed.
+
+### Fee-import mapping coverage limitation
+
+The route manifest now knows about the two separate fee-import mapping pages and selects the latest institution-owned import batch when one exists. The current disposable seed database contains no fee-import batch, so neither mapping page appears in the browser inventory. The reconciliation page is also not confirmed as visited in this artifact. These are **not** counted as covered merely because the route-manifest code passed CI. Add a deterministic synthetic import-batch fixture and exercise mapping, suggestions, reconciliation and the safe match-preview workflow before closing this family.
+
+### Current certification boundary
+
+The successful exact-head workflows certify the tested code paths and responsive page inventory on this candidate. They do **not** certify complete MultiSchoolERP equivalence. Remaining work includes fixture-backed coverage for missing parameterised detail routes, browser-level coverage of critical mutating/modal workflows, and a full matched-screen visual comparison against the authenticated demo. No merge, production deployment or live-data cutover has occurred.
