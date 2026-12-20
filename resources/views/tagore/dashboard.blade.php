@@ -67,7 +67,7 @@
   </section>
     <section class="tg-section" aria-label="Family shortcuts">
     <div class="tg-section-head"><div><h2>Family shortcuts</h2><p>Open the most-used services for your linked children and family account.</p></div></div>
-    <div class="tg-module-grid">
+    <div class="tg-module-grid tg-dashboard-launch-grid">
       <a class="tg-module" data-search="Fee wallet payments balance outstanding" href="{{ route('tagore.fees.wallet') }}"><span class="tg-module-icon">?</span><strong>Fee wallet</strong><small>View family fee balances and payments</small></a>
       <a class="tg-module" data-search="Daily diary learning notes" href="{{ route('tagore.diary.index') }}"><span class="tg-module-icon">?</span><strong>Daily diary</strong><small>Class notes and learning updates</small></a>
       <a class="tg-module" data-search="My timetable periods subjects" href="{{ route('tagore.parent.timetable') }}"><span class="tg-module-icon">?</span><strong>My timetable</strong><small>Weekly periods and teachers</small></a>
@@ -84,11 +84,15 @@
     <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Staff</span><span class="tg-kpi-icon">♙</span></div><div class="tg-kpi-value">{{ number_format($erp['staff']) }}</div><div class="tg-kpi-meta">{{ $erp['departments'] }} active departments</div></div>
     <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Fee outstanding</span><span class="tg-kpi-icon">₹</span></div><div class="tg-kpi-value">₹{{ number_format($erp['fee_outstanding'],0) }}</div><div class="tg-kpi-meta">Pending, partial & overdue</div></div>
     <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Active work</span><span class="tg-kpi-icon">✓</span></div><div class="tg-kpi-value">{{ number_format($erp['active_tasks']) }}</div><div class="tg-kpi-meta">{{ $erp['pending_leave'] }} leave requests pending</div></div>
+    @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty())
+    <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Attendance today</span><span class="tg-kpi-icon">✓</span></div><div class="tg-kpi-value">{{ $erp['attendance_rate_today'] === null ? '—' : number_format($erp['attendance_rate_today'],1).'%' }}</div><div class="tg-kpi-meta">{{ number_format($erp['attendance_present_today']) }} present · {{ number_format($erp['attendance_total_today']) }} entries</div></div>
+    @endif
   </section>
 
   @if(!$roles->contains('STUDENT'))
-  <section class="tg-section">
-    <div class="tg-section-head"><div><h2>{{ $roles->contains('PARENT') ? 'Family shortcuts' : 'Go to work' }}</h2><p>{{ $roles->contains('PARENT') ? 'Quick access to your children’s school information.' : 'Common actions arranged around how your team actually works.' }}</p></div></div>
+  <section class="tg-section tg-dashboard-hub">
+    <div class="tg-dashboard-hub-main">
+    <div class="tg-section-head"><div><h2>{{ $roles->contains('PARENT') ? 'Family shortcuts' : 'Ecosystem hub' }}</h2><p>{{ $roles->contains('PARENT') ? 'Quick access to your children’s school information.' : 'Common actions arranged around how your team actually works.' }}</p></div></div>
     <div class="tg-module-grid">
       @if($roles->contains('PARENT'))
       <a class="tg-module" href="{{ route('tagore.parent.dashboard') }}"><div class="tg-module-icon">●</div><b>My children</b><span>Statements, school details and family links</span></a>
@@ -139,6 +143,22 @@
       @endif
 
     </div>
+    </div>
+    @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty())
+    <aside class="tg-card tg-dashboard-activity" aria-label="Recent audit activity">
+      <div class="tg-section-head"><div><h3>Recent activity</h3><p>Latest audit events across your permitted institutions</p></div><a class="tg-kpi-link" href="{{ route('tagore.audits.index') }}">Audit log →</a></div>
+      <div class="tg-list">
+        @forelse($dashboardPanels['recent_activity'] as $event)
+          <div class="tg-list-item">
+            <div><div class="tg-list-title">{{ ucwords(str_replace('_',' ', $event->event_type)) }}</div><div class="tg-list-meta">{{ $event->institution }} · {{ $event->actor ?: 'System' }}</div></div>
+            <span class="tg-status">{{ \Carbon\Carbon::parse($event->occurred_at)->diffForHumans() }}</span>
+          </div>
+        @empty
+          <div class="tg-empty"><strong>No recent audit activity</strong><span>Verified operational events will appear here as staff complete checks and reviews.</span></div>
+        @endforelse
+      </div>
+    </aside>
+    @endif
   </section>
   @endif
 
