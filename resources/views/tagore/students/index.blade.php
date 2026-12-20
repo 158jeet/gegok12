@@ -33,9 +33,10 @@
   <section class="tg-hero">
     <h1>Student directory</h1>
     <p>A single, searchable roster for students in your authorised institutions and assigned classes. Open a student record for fees, attendance, results, documents and school activity.</p>
-    @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR'])->isNotEmpty())
-    <div class="tg-hero-actions"><a class="tg-btn primary" href="{{ route('tagore.admissions.index') }}">New admission ↗</a><a class="tg-btn" href="{{ route('tagore.student-import.index') }}">Import students ↗</a></div>
-    @endif
+    <div class="tg-hero-actions">
+      @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR'])->isNotEmpty())<a class="tg-btn primary" href="{{ route('tagore.admissions.index') }}">New admission ↗</a>@endif
+      @if($roles->intersect(['OWNER','PRINCIPAL'])->isNotEmpty())<a class="tg-btn" href="{{ route('tagore.student-import.index') }}">Import students ↗</a>@endif
+    </div>
   </section>
 
   <section class="tg-grid" aria-label="Student directory summary">
