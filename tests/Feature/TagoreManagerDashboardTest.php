@@ -467,7 +467,7 @@ class TagoreManagerDashboardTest extends TestCase
     {
         $owner = User::query()->where('email','owner@tagore-demo.local')->firstOrFail();
         $response = $this->actingAs($owner)->get(route('tagore.dashboard'));
-        $response->assertOk()->assertSee('Go to work')->assertSee('Fee outstanding')->assertSee('Admissions pipeline');
+        $response->assertOk()->assertSee('Ecosystem hub')->assertSee('Fee outstanding')->assertSee('Admissions pipeline');
     }
 
     public function test_group_control_centre_is_visible_only_to_owner(): void
