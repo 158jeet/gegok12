@@ -28,7 +28,7 @@
   <a class="tg-side-link {{ request()->routeIs('tagore.communication.preferences') ? 'active' : '' }}" href="{{ route('tagore.communication.preferences') }}"><span class="tg-side-icon">◉</span>Communication preferences</a>
   @if($tgDriverRecord)<a class="tg-side-link {{ request()->routeIs('tagore.driver.index') ? 'active' : '' }}" href="{{ route('tagore.driver.index') }}"><span class="tg-side-icon">🚌</span>Driver portal</a>@endif
   <a class="tg-side-link {{ request()->routeIs('tagore.audits.my') ? 'active' : '' }}" href="{{ route('tagore.audits.my') }}"><span class="tg-side-icon">✓</span>My audits</a>
-  @if($tgRoles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER','ACCOUNTS','CASHIER','ADMISSIONS','CRM_MANAGER','TELECALLER','MARKETING'])->isNotEmpty())
+  @if($tgRoles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER','ACCOUNTS','CASHIER'])->isNotEmpty())
     <a class="tg-side-link {{ request()->routeIs('tagore.students.index') || request()->routeIs('tagore.child') ? 'active' : '' }}" href="{{ route('tagore.students.index') }}"><span class="tg-side-icon">●</span>Student directory</a>
   @endif
   @if($tgRoles->intersect(['OWNER','PRINCIPAL','COORDINATOR'])->isNotEmpty())
