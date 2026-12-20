@@ -93,7 +93,7 @@
   <section class="tg-section tg-dashboard-hub">
     <div class="tg-dashboard-hub-main">
     <div class="tg-section-head"><div><h2>{{ $roles->contains('PARENT') ? 'Family shortcuts' : 'Ecosystem hub' }}</h2><p>{{ $roles->contains('PARENT') ? 'Quick access to your children’s school information.' : 'Common actions arranged around how your team actually works.' }}</p></div></div>
-    <div class="tg-module-grid">
+    <div class="tg-module-grid tg-dashboard-launch-grid">
       @if($roles->contains('PARENT'))
       <a class="tg-module" href="{{ route('tagore.parent.dashboard') }}"><div class="tg-module-icon">●</div><b>My children</b><span>Statements, school details and family links</span></a>
       <a class="tg-module" href="{{ route('tagore.fees.wallet') }}"><div class="tg-module-icon">₹</div><b>Fee wallet</b><span>Review balances and available payment options</span></a>
