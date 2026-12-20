@@ -785,7 +785,7 @@ class DashboardController extends Controller
             ->selectRaw('user_id, MAX(id) as academic_id')->groupBy('user_id');
 
         $feeTotals = DB::table('tagore_fee_obligations')->whereIn('institution_id', $institutionIds)
-            ->groupBy('student_id')->selectRaw('student_id, SUM(outstanding_amount) as outstanding');
+            ->groupBy('student_id')->selectRaw('student_id, SUM(net_amount) as assigned, SUM(paid_amount) as paid, SUM(outstanding_amount) as outstanding');
 
         $parentTotals = DB::table('tagore_parent_students')->where('status', 'active')
             ->groupBy('student_id')->selectRaw('student_id, COUNT(DISTINCT parent_user_id) as parent_count');
@@ -845,6 +845,8 @@ class DashboardController extends Controller
         $summary = [
             'students' => (clone $baseQuery)->count(),
             'with_dues' => (clone $baseQuery)->where('fee_totals.outstanding', '>', 0)->count(),
+            'assigned' => round((float) (clone $baseQuery)->sum('fee_totals.assigned'), 2),
+            'paid' => round((float) (clone $baseQuery)->sum('fee_totals.paid'), 2),
             'outstanding' => round((float) (clone $baseQuery)->sum('fee_totals.outstanding'), 2),
         ];
 
@@ -853,8 +855,17 @@ class DashboardController extends Controller
             ->select([
                 'u.id', 'u.name', 'u.registration_number', 'u.mobile_no', 'u.email',
                 'i.display_name as institution', 'st.name as class_name', 'sec.name as section_name',
-                'sa.roll_number', 'fee_totals.outstanding', 'parent_totals.parent_count',
+                'sa.roll_number', 'sa.siblings_count',
+                'fee_totals.assigned', 'fee_totals.paid', 'fee_totals.outstanding', 'parent_totals.parent_count',
             ])
+            ->selectSub(DB::table('tagore_parent_students as ps')
+                ->join('users as p', 'p.id', '=', 'ps.parent_user_id')
+                ->whereColumn('ps.student_id', 'u.id')->where('ps.status', 'active')->whereNull('p.deleted_at')
+                ->orderByDesc('ps.is_primary')->orderBy('p.name')->limit(1)->select('p.name'), 'parent_name')
+            ->selectSub(DB::table('tagore_parent_students as ps')
+                ->join('users as p', 'p.id', '=', 'ps.parent_user_id')
+                ->whereColumn('ps.student_id', 'u.id')->where('ps.status', 'active')->whereNull('p.deleted_at')
+                ->orderByDesc('ps.is_primary')->orderBy('p.name')->limit(1)->select('p.mobile_no'), 'parent_phone')
             ->paginate(25)->withQueryString();
 
         return view('tagore.students.index', compact('roles', 'institutions', 'classes', 'students', 'summary', 'filters'));
