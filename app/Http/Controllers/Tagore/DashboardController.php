@@ -757,7 +757,7 @@ class DashboardController extends Controller
         if ((int) $request->user()->usergroup_id === 7 && !$roles->contains('PARENT')) $roles->push('PARENT');
         if ((int) $request->user()->usergroup_id === 6 && !$roles->contains('STUDENT')) $roles->push('STUDENT');
 
-        $directoryRoles = ['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER', 'ACCOUNTS', 'CASHIER', 'ADMISSIONS', 'CRM_MANAGER', 'TELECALLER', 'MARKETING'];
+        $directoryRoles = ['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER', 'ACCOUNTS', 'CASHIER'];
         abort_unless($roles->intersect($directoryRoles)->isNotEmpty(), 403);
 
         $globalOwner = $this->hasGlobalRoleAssignment($userId, 'OWNER');
