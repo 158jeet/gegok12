@@ -863,6 +863,10 @@ class DashboardController extends Controller
     public function child(Request $request, int $studentId): View
     {
         [$roles, $student, $isParent] = $this->studentProfileContext($request, $studentId);
+        $parents = DB::table('tagore_parent_students as ps')
+            ->join('users as p', 'p.id', '=', 'ps.parent_user_id')
+            ->where('ps.student_id', $studentId)->where('ps.status', 'active')->whereNull('p.deleted_at')
+            ->orderBy('p.name')->get(['p.id', 'p.name', 'p.mobile_no', 'p.email']);
         $fees = DB::table('tagore_fee_obligations')->where('student_id', $studentId)->orderByDesc('due_date')->get();
         $attendance = DB::table('attendances')->where('user_id', $studentId)
             ->selectRaw("count(*) as total, sum(case when status = 1 then 1 else 0 end) as present")->first();
@@ -929,7 +933,7 @@ class DashboardController extends Controller
             : collect();
 
         return view('tagore.child', compact(
-            'student', 'fees', 'attendance', 'attendancePercent', 'results', 'feedback', 'roles',
+            'student', 'parents', 'fees', 'attendance', 'attendancePercent', 'results', 'feedback', 'roles',
             'homework', 'documents', 'lifecycleActions', 'lifecycleEvents', 'hostelAllocation',
             'hostelRollCalls', 'hostelOutpasses', 'emergencyContacts', 'healthRecords', 'canViewHealth', 'canManageHealth'
         ));
@@ -1120,10 +1124,31 @@ class DashboardController extends Controller
             abort(403);
         }
 
-        $student = DB::table('users as u')->join('tagore_institutions as i', 'i.school_id', '=', 'u.school_id')
+        $latestAcademic = DB::table('student_academics')->whereNull('deleted_at')
+            ->selectRaw('user_id, MAX(id) as academic_id')->groupBy('user_id');
+        $student = DB::table('users as u')
+            ->join('tagore_institutions as i', 'i.school_id', '=', 'u.school_id')
+            ->leftJoin('userprofiles as up', function ($join) {
+                $join->on('up.user_id', '=', 'u.id')->whereNull('up.deleted_at');
+            })
+            ->leftJoinSub($latestAcademic, 'latest_sa', fn ($join) => $join->on('latest_sa.user_id', '=', 'u.id'))
+            ->leftJoin('student_academics as sa', 'sa.id', '=', 'latest_sa.academic_id')
+            ->leftJoin('standards_link as sl', function ($join) {
+                $join->on('sl.id', '=', 'sa.standardLink_id')->whereNull('sl.deleted_at');
+            })
+            ->leftJoin('standards as st', 'st.id', '=', 'sl.standard_id')
+            ->leftJoin('sections as sec', 'sec.id', '=', 'sl.section_id')
             ->where('u.id', $studentId)->where('u.usergroup_id', 6)->where('u.status', 'active')->whereNull('u.deleted_at')
             ->where('i.status', 'active')->whereNull('i.deleted_at')
-            ->orderBy('i.id')->first(['u.id', 'u.name', 'u.school_id', 'i.id as institution_id', 'i.display_name as institution']);
+            ->orderBy('i.id')->first([
+                'u.id', 'u.name', 'u.school_id', 'u.mobile_no', 'u.email',
+                DB::raw('COALESCE(u.registration_number, up.registration_number) as registration_number'),
+                'up.date_of_birth', 'up.gender', 'up.blood_group', 'up.address', 'up.pincode',
+                'up.mother_tongue', 'up.birth_place', 'up.native_place', 'up.avatar',
+                'sa.roll_number', 'sa.id_card_number', 'sa.board_registration_number',
+                'st.name as class_name', 'sec.name as section_name',
+                'i.id as institution_id', 'i.display_name as institution',
+            ]);
         abort_unless($student, 404);
         if ($isStaff && !$isOwner && !$isAccounts) {
             $visibleInstitutionIds = $this->institutionIdsForUser($request, $roles, false);
