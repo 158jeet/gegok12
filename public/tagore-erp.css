@@ -974,7 +974,7 @@ body.tg-app .tg-dashboard-activity .tg-list-meta{font-size:10px}
   body.tg-app .tg-dashboard-launch-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
 @media(max-width:460px){
-  body.tg-app .tg-dashboard-launch-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  body.tg-app .tg-dashboard-launch-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
   body.tg-app .tg-dashboard-launch-grid .tg-module{min-height:88px}
 }
 
