@@ -594,16 +594,42 @@ class DashboardController extends Controller
             'recent_activity' => collect(),
         ];
         if (!$isParent && !$isStudent && $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER'])->isNotEmpty() && $institutionIds->isNotEmpty()) {
-            // A role-scoped audit feed gives the dashboard a trustworthy recent-activity
-            // panel without exposing events from institutions outside the user's scope.
-            $dashboardPanels['recent_activity'] = DB::table('tagore_operational_audit_events as e')
+            // Combine real fee collections, admission activity and audit events into
+            // one institution-scoped feed. No synthetic activity is generated.
+            $paymentActivity = DB::table('tagore_payments as p')
+                ->join('users as student', 'student.id', '=', 'p.student_id')
+                ->join('tagore_institutions as i', 'i.id', '=', 'p.institution_id')
+                ->whereIn('p.institution_id', $institutionIds)->where('p.status', 'success')
+                ->whereNotNull('p.paid_at')->orderByDesc('p.paid_at')->limit(6)
+                ->get(['p.amount', 'p.paid_at', 'student.name as student_name', 'i.display_name as institution'])
+                ->map(fn ($row) => (object) [
+                    'event_type' => 'Fee collection', 'occurred_at' => $row->paid_at,
+                    'institution' => $row->institution, 'actor' => $row->student_name,
+                    'summary' => '₹' . number_format((float) $row->amount, 2) . ' received',
+                ]);
+            $admissionActivity = DB::table('tagore_admission_leads as l')
+                ->join('tagore_institutions as i', 'i.id', '=', 'l.institution_id')
+                ->whereIn('l.institution_id', $institutionIds)->whereNull('l.deleted_at')
+                ->orderByDesc('l.created_at')->limit(6)
+                ->get(['l.id', 'l.status', 'l.created_at', 'i.display_name as institution'])
+                ->map(fn ($row) => (object) [
+                    'event_type' => 'Admission enquiry', 'occurred_at' => $row->created_at,
+                    'institution' => $row->institution, 'actor' => 'Admissions',
+                    'summary' => 'Lead #' . $row->id . ' · ' . ucfirst(str_replace('_', ' ', $row->status)),
+                ]);
+            $auditActivity = DB::table('tagore_operational_audit_events as e')
                 ->join('tagore_operational_audit_instances as ai', 'ai.id', '=', 'e.instance_id')
                 ->join('tagore_institutions as i', 'i.id', '=', 'ai.institution_id')
                 ->leftJoin('users as u', 'u.id', '=', 'e.actor_user_id')
-                ->whereIn('ai.institution_id', $institutionIds)
-                ->orderByDesc('e.occurred_at')
-                ->limit(6)
-                ->get(['e.event_type', 'e.occurred_at', 'ai.template_code', 'i.display_name as institution', 'u.name as actor']);
+                ->whereIn('ai.institution_id', $institutionIds)->orderByDesc('e.occurred_at')->limit(6)
+                ->get(['e.event_type', 'e.occurred_at', 'ai.template_code', 'i.display_name as institution', 'u.name as actor'])
+                ->map(fn ($row) => (object) [
+                    'event_type' => ucwords(str_replace('_', ' ', $row->event_type)),
+                    'occurred_at' => $row->occurred_at, 'institution' => $row->institution,
+                    'actor' => $row->actor ?: 'System', 'summary' => $row->template_code ?: 'Operational control check',
+                ]);
+            $dashboardPanels['recent_activity'] = $paymentActivity->concat($admissionActivity)
+                ->concat($auditActivity)->sortByDesc('occurred_at')->take(6)->values();
 
             $classAttendanceQuery = DB::table('attendances as a')
                 ->leftJoin('standards_link as sl', 'sl.id', '=', 'a.standardLink_id')
