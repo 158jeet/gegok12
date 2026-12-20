@@ -591,6 +591,7 @@ class DashboardController extends Controller
             'today_timetable' => collect(),
             'upcoming_events' => collect(),
             'active_trips' => collect(),
+            'recent_activity' => collect(),
         ];
         if (!$isParent && !$isStudent && $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER'])->isNotEmpty() && $institutionIds->isNotEmpty()) {
             // A role-scoped audit feed gives the dashboard a trustworthy recent-activity
