@@ -612,7 +612,7 @@
       <div class="tg-card" style="padding:18px">
         <div class="tg-section-head"><div><h3>Students, admissions & growth</h3><p>Enquiries through enrolment and family engagement</p></div></div>
         <div class="tg-module-grid">
-          @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER','ACCOUNTS','CASHIER','ADMISSIONS','CRM_MANAGER','TELECALLER','MARKETING'])->isNotEmpty())
+          @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER','ACCOUNTS','CASHIER'])->isNotEmpty())
           <a class="tg-module" href="{{ route('tagore.students.index') }}"><b>Student directory</b><span>Search the authorised roster and open complete student profiles</span></a>
           @endif
           @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CASHIER','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty())
