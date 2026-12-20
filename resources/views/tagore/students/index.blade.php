@@ -34,13 +34,14 @@
     <h1>Student directory</h1>
     <p>A single, searchable roster for students in your authorised institutions and assigned classes. Open a student record for fees, attendance, results, documents and school activity.</p>
     @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR'])->isNotEmpty())
-    <div class="tg-hero-actions"><a class="tg-btn primary" href="{{ route('tagore.student-import.index') }}">Import students ↗</a></div>
+    <div class="tg-hero-actions"><a class="tg-btn primary" href="{{ route('tagore.admissions.index') }}">New admission ↗</a><a class="tg-btn" href="{{ route('tagore.student-import.index') }}">Import students ↗</a></div>
     @endif
   </section>
 
   <section class="tg-grid" aria-label="Student directory summary">
     <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Students in scope</span><span class="tg-kpi-icon">●</span></div><div class="tg-kpi-value">{{ number_format($summary['students']) }}</div><div class="tg-kpi-meta">Matching your current filters</div></div>
     <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Students with dues</span><span class="tg-kpi-icon">₹</span></div><div class="tg-kpi-value">{{ number_format($summary['with_dues']) }}</div><div class="tg-kpi-meta">Outstanding fee obligations</div></div>
+    <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Total assigned</span><span class="tg-kpi-icon">₹</span></div><div class="tg-kpi-value">₹{{ number_format($summary['assigned'],0) }}</div><div class="tg-kpi-meta">Published fee obligations</div></div>
     <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Outstanding balance</span><span class="tg-kpi-icon">!</span></div><div class="tg-kpi-value">₹{{ number_format($summary['outstanding'],0) }}</div><div class="tg-kpi-meta">Across the filtered student roster</div></div>
   </section>
 
@@ -59,19 +60,21 @@
     <div class="tg-card" style="padding:14px">
       <div class="tg-table-wrap">
         <table class="tg-table tg-students-table">
-          <thead><tr><th>Student</th><th>Class / section</th><th>Institution</th><th>Parents linked</th><th>Fee outstanding</th><th>Profile</th></tr></thead>
+          <thead><tr><th>Student</th><th>Class / section</th><th>Institution</th><th>Parent / guardian</th><th>Siblings</th><th>Total assigned</th><th>Total due</th><th>Profile</th></tr></thead>
           <tbody>
           @forelse($students as $student)
             <tr>
               <td><div class="tg-student-name">{{ $student->name }}</div><div class="tg-student-sub">{{ $student->registration_number ?: 'No admission number' }} · #{{ $student->id }}</div><div class="tg-student-sub">{{ $student->mobile_no ?: 'No phone recorded' }}{{ $student->email ? ' · '.$student->email : '' }}</div></td>
               <td>{{ $student->class_name ?: 'Not mapped' }}{{ $student->section_name ? ' · '.$student->section_name : '' }}<div class="tg-student-sub">Roll {{ $student->roll_number ?: '—' }}</div></td>
               <td>{{ $student->institution }}</td>
-              <td>{{ number_format((int)($student->parent_count ?? 0)) }}</td>
+              <td><div class="tg-student-name">{{ $student->parent_name ?: 'Not linked' }}</div><div class="tg-student-sub">{{ $student->parent_phone ?: 'No guardian phone' }} · {{ number_format((int)($student->parent_count ?? 0)) }} linked</div></td>
+              <td>{{ number_format((int)($student->siblings_count ?? 0)) }}</td>
+              <td>₹{{ number_format((float)($student->assigned ?? 0),2) }}<div class="tg-student-sub">Paid ₹{{ number_format((float)($student->paid ?? 0),2) }}</div></td>
               <td><strong>₹{{ number_format((float)($student->outstanding ?? 0),2) }}</strong></td>
               <td><a class="tg-btn primary" href="{{ route('tagore.child',$student->id) }}">Open profile ↗</a></td>
             </tr>
           @empty
-            <tr><td colspan="6"><div class="tg-empty"><strong>No students match these filters</strong><span>Clear the filters or check that students are active and mapped to an institution or assigned class.</span></div></td></tr>
+            <tr><td colspan="8"><div class="tg-empty"><strong>No students match these filters</strong><span>Clear the filters or check that students are active and mapped to an institution or assigned class.</span></div></td></tr>
           @endforelse
           </tbody>
         </table>
