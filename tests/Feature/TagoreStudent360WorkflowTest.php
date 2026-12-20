@@ -114,6 +114,21 @@ class TagoreStudent360WorkflowTest extends TestCase
         ])->assertForbidden();
     }
 
+    public function test_staff_student_directory_is_scoped_and_opens_the_complete_student_profile(): void
+    {
+        [$owner, $institution, $student, $parent] = $this->fixture();
+
+        $this->actingAs($owner)->get(route('tagore.students.index'))
+            ->assertOk()->assertSee('Student directory')->assertSee($student->name)
+            ->assertSee($institution->display_name);
+
+        $this->actingAs($owner)->get(route('tagore.child', $student->id))
+            ->assertOk()->assertSee('Personal details')->assertSee('Academic placement')
+            ->assertSee('Parents &amp; guardians')->assertSee($parent->name);
+
+        $this->actingAs($parent)->get(route('tagore.students.index'))->assertForbidden();
+    }
+
     public function test_parent_cannot_open_or_manage_an_unlinked_students_record(): void
     {
         [, $institution, $student, $parent] = $this->fixture();
