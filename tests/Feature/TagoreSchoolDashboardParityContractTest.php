@@ -36,6 +36,11 @@ class TagoreSchoolDashboardParityContractTest extends TestCase
         $this->assertStringContainsString('Student directory', $studentDirectory);
         $this->assertStringContainsString('Students with dues', $studentDirectory);
         $this->assertStringContainsString('Open profile', $studentDirectory);
+        $studentProfile = File::get(resource_path('views/tagore/child.blade.php'));
+        $this->assertStringContainsString('Personal details', $studentProfile);
+        $this->assertStringContainsString('Academic placement', $studentProfile);
+        $this->assertStringContainsString('Parents & guardians', $studentProfile);
+        $this->assertStringContainsString('function students(Request $request): View', File::get(app_path('Http/Controllers/Tagore/DashboardController.php')));
         $this->assertStringContainsString("whereIn('sa.standardLink_id', \$assignedStandardIds)", File::get(app_path('Http/Controllers/Tagore/DashboardController.php')));
         $this->assertStringContainsString("dashboardPanels['recent_activity']", File::get(app_path('Http/Controllers/Tagore/DashboardController.php')));
         $this->assertStringContainsString('Live school operations', $view);
