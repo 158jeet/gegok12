@@ -10,10 +10,19 @@
 .tg-students-filter{display:grid;grid-template-columns:minmax(220px,1.5fr) minmax(180px,1fr) minmax(180px,1fr) auto;gap:10px;align-items:end;padding:14px}
 .tg-students-filter label{display:grid;gap:5px;color:var(--tg-muted);font-size:12px;font-weight:600}
 .tg-students-filter input,.tg-students-filter select{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
-.tg-students-table{min-width:860px;width:100%}
+.tg-students-table{min-width:1120px;width:100%;table-layout:fixed}
 .tg-students-table td{vertical-align:middle}
-.tg-student-name{font-weight:750;color:var(--tg-ink)}
-.tg-student-sub{font-size:11px;color:var(--tg-muted);margin-top:3px}
+.tg-students-table th:nth-child(1),.tg-students-table td:nth-child(1){width:210px}
+.tg-students-table th:nth-child(2),.tg-students-table td:nth-child(2){width:130px}
+.tg-students-table th:nth-child(3),.tg-students-table td:nth-child(3){width:140px}
+.tg-students-table th:nth-child(4),.tg-students-table td:nth-child(4){width:190px}
+.tg-students-table th:nth-child(5),.tg-students-table td:nth-child(5){width:70px}
+.tg-students-table th:nth-child(6),.tg-students-table td:nth-child(6){width:140px}
+.tg-students-table th:nth-child(7),.tg-students-table td:nth-child(7){width:120px}
+.tg-students-table th:last-child,.tg-students-table td:last-child{width:120px;white-space:nowrap}
+.tg-student-name{font-weight:750;color:var(--tg-ink);max-width:200px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.tg-student-sub{font-size:11px;color:var(--tg-muted);margin-top:3px;max-width:200px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tg-students-table td:last-child .tg-btn{min-width:104px;display:inline-flex;justify-content:center;white-space:nowrap;padding-left:9px;padding-right:9px}
 .tg-student-actions{display:flex;gap:6px;flex-wrap:wrap}
 @media(max-width:900px){.tg-students-filter{grid-template-columns:repeat(2,minmax(0,1fr))}.tg-students-filter .tg-filter-actions{grid-column:1/-1}}
 @media(max-width:560px){.tg-students-filter{grid-template-columns:1fr}.tg-students-filter .tg-filter-actions{grid-column:auto}}
