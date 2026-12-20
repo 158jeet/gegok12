@@ -602,6 +602,7 @@
           <a class="tg-module" href="{{ route('tagore.diary.index') }}"><b>Daily diary</b><span>Class updates and parent-facing school communication</span></a>
           @endif
           @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR'])->isNotEmpty())
+          <a class="tg-module" href="{{ route('tagore.students.index') }}"><b>Student directory</b><span>Search the authorised roster and open complete student profiles</span></a>
           <a class="tg-module" href="{{ route('tagore.students.lifecycle.index') }}"><b>Student lifecycle</b><span>Promotion, withdrawal, transfer, re-admission and audited reversal</span></a>
           @endif
           @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty())
