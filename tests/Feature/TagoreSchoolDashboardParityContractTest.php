@@ -35,6 +35,8 @@ class TagoreSchoolDashboardParityContractTest extends TestCase
         $studentDirectory = File::get(resource_path('views/tagore/students/index.blade.php'));
         $this->assertStringContainsString('Student directory', $studentDirectory);
         $this->assertStringContainsString('Students with dues', $studentDirectory);
+        $this->assertStringContainsString('Parent / guardian', $studentDirectory);
+        $this->assertStringContainsString('Total assigned', $studentDirectory);
         $this->assertStringContainsString('Open profile', $studentDirectory);
         $studentProfile = File::get(resource_path('views/tagore/child.blade.php'));
         $this->assertStringContainsString('Personal details', $studentProfile);
