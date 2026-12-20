@@ -74,5 +74,8 @@ class TagoreOperationsUndoCenterTest extends TestCase
 
         $this->actingAs($teacher)->get(route('tagore.operations.undo.index'))
             ->assertForbidden();
+
+        $this->actingAs($teacher)->post(route('tagore.operations.undo', 1))
+            ->assertForbidden();
     }
 }
