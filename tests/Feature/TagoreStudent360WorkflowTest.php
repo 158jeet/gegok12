@@ -120,7 +120,7 @@ class TagoreStudent360WorkflowTest extends TestCase
 
         $this->actingAs($owner)->get(route('tagore.students.index'))
             ->assertOk()->assertSee('Student directory')->assertSee($student->name)
-            ->assertSee($institution->display_name);
+            ->assertSee($institution->display_name)->assertSee($parent->name);
 
         $this->actingAs($owner)->get(route('tagore.child', $student->id))
             ->assertOk()->assertSee('Personal details')->assertSee('Academic placement')
