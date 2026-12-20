@@ -39,7 +39,7 @@ class TagoreSchoolDashboardParityContractTest extends TestCase
         $this->assertStringContainsString('Upcoming campus events', $view);
         $this->assertStringContainsString('Transport trips in progress', $view);
         $quickLaunch = strpos($view, 'Ecosystem hub');
-        $attendance = strpos($view, 'Attendance today');
+        $attendance = strpos($view, 'Class-wise attendance today');
         $this->assertNotFalse($quickLaunch, 'The role-scoped quick-launch module grid must be present.');
         $this->assertNotFalse($attendance, 'The attendance summary must remain present.');
         $this->assertLessThan($attendance, $quickLaunch, 'Quick-launch modules should appear directly after the dashboard KPIs, before analytics.');
