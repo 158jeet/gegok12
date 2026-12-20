@@ -38,7 +38,7 @@ class TagoreSchoolDashboardParityContractTest extends TestCase
         $this->assertStringContainsString('Today\'s timetable', $view);
         $this->assertStringContainsString('Upcoming campus events', $view);
         $this->assertStringContainsString('Transport trips in progress', $view);
-        $quickLaunch = strpos($view, 'Go to work');
+        $quickLaunch = strpos($view, 'Ecosystem hub');
         $attendance = strpos($view, 'Attendance today');
         $this->assertNotFalse($quickLaunch, 'The role-scoped quick-launch module grid must be present.');
         $this->assertNotFalse($attendance, 'The attendance summary must remain present.');
