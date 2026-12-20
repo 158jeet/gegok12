@@ -37,7 +37,7 @@ class TagoreSchoolDashboardParityContractTest extends TestCase
         $this->assertStringContainsString('Students with dues', $studentDirectory);
         $this->assertStringContainsString('Parent / guardian', $studentDirectory);
         $this->assertStringContainsString('Total assigned', $studentDirectory);
-        $this->assertStringContainsString("@if($roles->intersect(['OWNER','PRINCIPAL'])->isNotEmpty())", $studentDirectory);
+        $this->assertStringContainsString("@if(\$roles->intersect(['OWNER','PRINCIPAL'])->isNotEmpty())", $studentDirectory);
         $this->assertStringContainsString('Open profile', $studentDirectory);
         $studentProfile = File::get(resource_path('views/tagore/child.blade.php'));
         $this->assertStringContainsString('Personal details', $studentProfile);
