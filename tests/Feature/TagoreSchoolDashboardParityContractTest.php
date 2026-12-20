@@ -27,6 +27,11 @@ class TagoreSchoolDashboardParityContractTest extends TestCase
         $this->assertStringContainsString('Governance & intelligence', $view);
         $this->assertStringContainsString('Attendance today', $view);
         $this->assertStringContainsString('Attendance trend', $view);
+        $this->assertStringContainsString('Ecosystem hub', $view);
+        $this->assertStringContainsString('tg-dashboard-hub', $view);
+        $this->assertStringContainsString('tg-dashboard-launch-grid', $view);
+        $this->assertStringContainsString('Recent activity', $view);
+        $this->assertStringContainsString("dashboardPanels['recent_activity']", File::get(app_path('Http/Controllers/Tagore/DashboardController.php')));
         $this->assertStringContainsString('Live school operations', $view);
         $this->assertStringContainsString('Class-wise attendance today', $view);
         $this->assertStringContainsString('Top outstanding fee balances', $view);
