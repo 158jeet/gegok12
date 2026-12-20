@@ -79,6 +79,7 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::post('/library/fines/{fineId}/payments', [LibraryCirculationController::class, 'settleFine'])->whereNumber('fineId')->name('tagore.library.fines.pay');
     Route::post('/library/fines/{fineId}/waiver', [LibraryCirculationController::class, 'requestFineWaiver'])->whereNumber('fineId')->name('tagore.library.fines.waiver');
     Route::patch('/library/fines/{fineId}/waiver-decision', [LibraryCirculationController::class, 'decideFineWaiver'])->whereNumber('fineId')->name('tagore.library.fines.waiver-decision');
+    Route::get('/students', [DashboardController::class, 'students'])->name('tagore.students.index');
     Route::get('/admin/student-promotion', [StudentLifecycleController::class, 'index'])->name('tagore.students.promotion.index');
     Route::post('/students/promote', [StudentLifecycleController::class, 'promote'])->name('tagore.students.promote');
     Route::get('/students/lifecycle', [StudentLifecycleActionController::class, 'index'])->name('tagore.students.lifecycle.index');
