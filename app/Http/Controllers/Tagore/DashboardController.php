@@ -746,6 +746,120 @@ class DashboardController extends Controller
         return view('tagore.departments.profile',compact('department','stats','periodStats','employees','followups','trend','analyticsDays'));
     }
 
+    /**
+     * Staff-facing student directory, scoped to the institutions and classes
+     * the signed-in role is authorised to inspect.
+     */
+    public function students(Request $request): View
+    {
+        $userId = (int) $request->user()->id;
+        $roles = $this->roles($userId);
+        if ((int) $request->user()->usergroup_id === 7 && !$roles->contains('PARENT')) $roles->push('PARENT');
+        if ((int) $request->user()->usergroup_id === 6 && !$roles->contains('STUDENT')) $roles->push('STUDENT');
+
+        $directoryRoles = ['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER', 'ACCOUNTS', 'CASHIER', 'ADMISSIONS', 'CRM_MANAGER', 'TELECALLER', 'MARKETING'];
+        abort_unless($roles->intersect($directoryRoles)->isNotEmpty(), 403);
+
+        $globalOwner = $this->hasGlobalRoleAssignment($userId, 'OWNER');
+        $institutionIds = $this->institutionIdsForUser($request, $roles, $globalOwner);
+        abort_unless($institutionIds->isNotEmpty(), 403, 'No active institution is assigned to this account.');
+
+        $institutions = DB::table('tagore_institutions as i')
+            ->join('schools as s', 's.id', '=', 'i.school_id')
+            ->whereIn('i.id', $institutionIds)->where('i.status', 'active')->whereNull('i.deleted_at')
+            ->orderBy('i.display_name')->get(['i.id', 'i.school_id', 'i.display_name']);
+        $schoolIds = $institutions->pluck('school_id')->unique()->values();
+
+        $assignedStandardIds = collect();
+        if ($roles->contains('TEACHER') && $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR'])->isEmpty()) {
+            $assignedStandardIds = DB::table('class_teacher_links')
+                ->whereIn('school_id', $schoolIds)->where('teacher_id', $userId)
+                ->where('status', 1)->whereNull('deleted_at')->pluck('standardLink_id')->unique()->values();
+        }
+
+        $institutionBySchool = DB::table('tagore_institutions')
+            ->whereIn('id', $institutionIds)->where('status', 'active')->whereNull('deleted_at')
+            ->selectRaw('school_id, MIN(id) as institution_id')->groupBy('school_id');
+
+        $latestAcademic = DB::table('student_academics')->whereNull('deleted_at')
+            ->selectRaw('user_id, MAX(id) as academic_id')->groupBy('user_id');
+
+        $feeTotals = DB::table('tagore_fee_obligations')->whereIn('institution_id', $institutionIds)
+            ->groupBy('student_id')->selectRaw('student_id, SUM(outstanding_amount) as outstanding');
+
+        $parentTotals = DB::table('tagore_parent_students')->where('status', 'active')
+            ->groupBy('student_id')->selectRaw('student_id, COUNT(DISTINCT parent_user_id) as parent_count');
+
+        $baseQuery = DB::table('users as u')
+            ->joinSub($institutionBySchool, 'scope', fn ($join) => $join->on('scope.school_id', '=', 'u.school_id'))
+            ->join('tagore_institutions as i', 'i.id', '=', 'scope.institution_id')
+            ->leftJoinSub($latestAcademic, 'latest_sa', fn ($join) => $join->on('latest_sa.user_id', '=', 'u.id'))
+            ->leftJoin('student_academics as sa', 'sa.id', '=', 'latest_sa.academic_id')
+            ->leftJoin('standards_link as sl', function ($join) {
+                $join->on('sl.id', '=', 'sa.standardLink_id')->whereNull('sl.deleted_at');
+            })
+            ->leftJoin('standards as st', 'st.id', '=', 'sl.standard_id')
+            ->leftJoin('sections as sec', 'sec.id', '=', 'sl.section_id')
+            ->leftJoinSub($feeTotals, 'fee_totals', fn ($join) => $join->on('fee_totals.student_id', '=', 'u.id'))
+            ->leftJoinSub($parentTotals, 'parent_totals', fn ($join) => $join->on('parent_totals.student_id', '=', 'u.id'))
+            ->where('u.usergroup_id', 6)->where('u.status', 'active')->whereNull('u.deleted_at')
+            ->where('i.status', 'active')->whereNull('i.deleted_at');
+
+        if ($roles->contains('TEACHER') && $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR'])->isEmpty()) {
+            $baseQuery->whereIn('sa.standardLink_id', $assignedStandardIds);
+        }
+
+        $classesQuery = DB::table('standards_link as sl')
+            ->join('standards as st', 'st.id', '=', 'sl.standard_id')
+            ->leftJoin('sections as sec', 'sec.id', '=', 'sl.section_id')
+            ->whereIn('sl.school_id', $schoolIds)->where('sl.status', 1)->whereNull('sl.deleted_at')
+            ->orderBy('st.order')->orderBy('sec.name');
+        if ($roles->contains('TEACHER') && $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR'])->isEmpty()) {
+            $classesQuery->whereIn('sl.id', $assignedStandardIds);
+        }
+        $classes = $classesQuery->get(['sl.id', 'st.name as class_name', 'sec.name as section_name']);
+
+        $filters = [
+            'q' => trim((string) $request->query('q', '')),
+            'institution_id' => $request->query('institution_id', ''),
+            'class_id' => $request->query('class_id', ''),
+        ];
+        if ($filters['institution_id'] !== '') {
+            abort_unless($institutions->contains(fn ($institution) => (int) $institution->id === (int) $filters['institution_id']), 403);
+            $baseQuery->where('i.id', (int) $filters['institution_id']);
+        }
+        if ($filters['class_id'] !== '') {
+            abort_unless($classes->contains(fn ($class) => (int) $class->id === (int) $filters['class_id']), 403);
+            $baseQuery->where('sa.standardLink_id', (int) $filters['class_id']);
+        }
+        if ($filters['q'] !== '') {
+            $term = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $filters['q']) . '%';
+            $baseQuery->where(function ($query) use ($term) {
+                $query->where('u.name', 'like', $term)
+                    ->orWhere('u.registration_number', 'like', $term)
+                    ->orWhere('u.mobile_no', 'like', $term)
+                    ->orWhere('u.email', 'like', $term);
+            });
+        }
+
+        $summary = [
+            'students' => (clone $baseQuery)->count(),
+            'with_dues' => (clone $baseQuery)->where('fee_totals.outstanding', '>', 0)->count(),
+            'outstanding' => round((float) (clone $baseQuery)->sum('fee_totals.outstanding'), 2),
+        ];
+
+        $students = (clone $baseQuery)
+            ->orderBy('u.name')
+            ->select([
+                'u.id', 'u.name', 'u.registration_number', 'u.mobile_no', 'u.email',
+                'i.display_name as institution', 'st.name as class_name', 'sec.name as section_name',
+                'sa.roll_number', 'fee_totals.outstanding', 'parent_totals.parent_count',
+            ])
+            ->paginate(25)->withQueryString();
+
+        return view('tagore.students.index', compact('roles', 'institutions', 'classes', 'students', 'summary', 'filters'));
+    }
+
     public function child(Request $request, int $studentId): View
     {
         [$roles, $student, $isParent] = $this->studentProfileContext($request, $studentId);
