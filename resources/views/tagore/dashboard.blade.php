@@ -149,7 +149,7 @@
     </div>
     @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty())
     <aside class="tg-card tg-dashboard-activity" aria-label="Recent audit activity">
-      <div class="tg-section-head"><div><h3>Recent activity</h3><p>Latest audit events across your permitted institutions</p></div><a class="tg-kpi-link" href="{{ route('tagore.audits.index') }}">Audit log →</a></div>
+      <div class="tg-section-head"><div><h3>Recent activity</h3><p>Latest fee, admissions and control activity permitted for your role</p></div>@if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR'])->isNotEmpty())<a class="tg-kpi-link" href="{{ route('tagore.audits.index') }}">Audit log →</a>@endif</div>
       <div class="tg-list">
         @forelse($dashboardPanels['recent_activity'] as $event)
           <div class="tg-list-item">
