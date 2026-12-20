@@ -602,7 +602,6 @@
           <a class="tg-module" href="{{ route('tagore.diary.index') }}"><b>Daily diary</b><span>Class updates and parent-facing school communication</span></a>
           @endif
           @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR'])->isNotEmpty())
-          <a class="tg-module" href="{{ route('tagore.students.index') }}"><b>Student directory</b><span>Search the authorised roster and open complete student profiles</span></a>
           <a class="tg-module" href="{{ route('tagore.students.lifecycle.index') }}"><b>Student lifecycle</b><span>Promotion, withdrawal, transfer, re-admission and audited reversal</span></a>
           @endif
           @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty())
@@ -613,6 +612,9 @@
       <div class="tg-card" style="padding:18px">
         <div class="tg-section-head"><div><h3>Students, admissions & growth</h3><p>Enquiries through enrolment and family engagement</p></div></div>
         <div class="tg-module-grid">
+          @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER','ACCOUNTS','CASHIER','ADMISSIONS','CRM_MANAGER','TELECALLER','MARKETING'])->isNotEmpty())
+          <a class="tg-module" href="{{ route('tagore.students.index') }}"><b>Student directory</b><span>Search the authorised roster and open complete student profiles</span></a>
+          @endif
           @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CASHIER','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty())
           <a class="tg-module" href="{{ route('tagore.admissions.index') }}"><b>Admissions pipeline & campus visits</b><span>Lead assignment, follow-ups, visit scheduling, conversion and family linking</span></a>
           @endif
