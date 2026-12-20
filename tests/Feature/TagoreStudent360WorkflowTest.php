@@ -129,6 +129,22 @@ class TagoreStudent360WorkflowTest extends TestCase
         $this->actingAs($parent)->get(route('tagore.students.index'))->assertForbidden();
     }
 
+    public function test_teacher_cannot_open_a_student_outside_an_assigned_class(): void
+    {
+        [, $institution, $student] = $this->fixture();
+        $teacher = User::factory()->create([
+            'school_id' => $institution->school_id, 'usergroup_id' => 5,
+            'name' => 'Unassigned teacher '.Str::uuid(),
+        ]);
+        $teacherRoleId = (int) DB::table('tagore_roles')->where('code', 'TEACHER')->value('id');
+        DB::table('tagore_user_roles')->insert([
+            'user_id' => $teacher->id, 'role_id' => $teacherRoleId, 'institution_id' => $institution->id,
+            'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->actingAs($teacher)->get(route('tagore.child', $student->id))->assertForbidden();
+    }
+
     public function test_parent_cannot_open_or_manage_an_unlinked_students_record(): void
     {
         [, $institution, $student, $parent] = $this->fixture();
