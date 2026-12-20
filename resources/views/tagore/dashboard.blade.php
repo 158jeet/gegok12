@@ -153,7 +153,7 @@
       <div class="tg-list">
         @forelse($dashboardPanels['recent_activity'] as $event)
           <div class="tg-list-item">
-            <div><div class="tg-list-title">{{ ucwords(str_replace('_',' ', $event->event_type)) }}</div><div class="tg-list-meta">{{ $event->institution }} · {{ $event->actor ?: 'System' }}</div></div>
+            <div><div class="tg-list-title">{{ ucwords(str_replace('_',' ', $event->event_type)) }}</div><div class="tg-list-meta">{{ $event->summary }} · {{ $event->institution }} · {{ $event->actor ?: 'System' }}</div></div>
             <span class="tg-status">{{ \Carbon\Carbon::parse($event->occurred_at)->diffForHumans() }}</span>
           </div>
         @empty
