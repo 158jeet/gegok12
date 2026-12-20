@@ -244,6 +244,89 @@ class TagoreDemoAccountsSeeder extends Seeder
                     ['standardLink_id' => $standardLinkId, 'roll_number' => 'TAGORE-DEMO-STUDENT-001', 'updated_at' => $now, 'created_at' => $now]
                 );
             }
+
+            // The browser audit needs real, institution-scoped legacy fee-import
+            // detail records. Keep these fixtures strictly inside the disposable
+            // testing database; they create no fee obligations or financial entries.
+            if (app()->environment('testing') && isset($ids['STUDENT'], $ids['OWNER'])) {
+                $sourceName = 'tagore-e2e-legacy-fee-import.xlsx';
+                $batch = DB::table('tagore_fee_import_batches')
+                    ->where('institution_id', $institutionId)
+                    ->where('source_name', $sourceName)
+                    ->first(['id']);
+
+                $batchValues = [
+                    'academic_year_id' => DB::table('academic_years')->where('school_id', $school->id)->where('status', 1)->orderByDesc('id')->value('id'),
+                    'created_by' => $ids['OWNER'],
+                    'source_type' => 'xlsx',
+                    'import_type' => 'opening_balance',
+                    'status' => 'needs_review',
+                    'row_count' => 2,
+                    'success_count' => 0,
+                    'error_count' => 1,
+                    'mapping_json' => json_encode(['synthetic_test_data' => true, 'matching' => 'manual_review']),
+                    'notes' => 'Synthetic browser-acceptance fixture only. Contains no live fee ledger entries.',
+                    'updated_at' => $now,
+                ];
+
+                if ($batch) {
+                    DB::table('tagore_fee_import_batches')->where('id', $batch->id)->update($batchValues);
+                    $batchId = (int) $batch->id;
+                } else {
+                    $batchId = DB::table('tagore_fee_import_batches')->insertGetId($batchValues + [
+                        'institution_id' => $institutionId,
+                        'source_name' => $sourceName,
+                        'created_at' => $now,
+                    ]);
+                }
+
+                DB::table('tagore_fee_import_rows')->updateOrInsert(
+                    ['batch_id' => $batchId, 'row_number' => 2],
+                    [
+                        'row_type' => 'student_master',
+                        'source_hash' => hash('sha256', 'tagore-e2e-unmatched-student'),
+                        'external_student_key' => 'LEGACY-E2E-UNMATCHED-001',
+                        'student_id' => null,
+                        'gross_amount' => null,
+                        'discount_amount' => null,
+                        'concession_amount' => null,
+                        'paid_amount' => null,
+                        'opening_balance' => 0,
+                        'status' => 'error',
+                        'error_message' => 'Synthetic unmatched student; manual mapping required.',
+                        'raw_json' => json_encode(['data' => [
+                            'STUDENT NAME' => 'Legacy Acceptance Sample',
+                            "FATHER'S NAME" => 'Unmatched Guardian',
+                            'MOBILE' => '0000000000',
+                        ]]),
+                        'updated_at' => $now,
+                        'created_at' => $now,
+                    ]
+                );
+
+                DB::table('tagore_fee_import_rows')->updateOrInsert(
+                    ['batch_id' => $batchId, 'row_number' => 3],
+                    [
+                        'row_type' => 'ledger_reference',
+                        'source_hash' => hash('sha256', 'tagore-e2e-ledger-reference'),
+                        'external_student_key' => 'LEGACY-E2E-REFERENCE-001',
+                        'student_id' => $ids['STUDENT'],
+                        'gross_amount' => 0,
+                        'discount_amount' => 0,
+                        'concession_amount' => 0,
+                        'paid_amount' => 0,
+                        'opening_balance' => 0,
+                        'status' => 'reference',
+                        'error_message' => null,
+                        'raw_json' => json_encode(['data' => [
+                            'STUDENT NAME' => 'Tagore Demo Student',
+                            'BALANCE' => '0.00',
+                        ]]),
+                        'updated_at' => $now,
+                        'created_at' => $now,
+                    ]
+                );
+            }
         }
     }
 }
