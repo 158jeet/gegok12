@@ -593,6 +593,17 @@ class DashboardController extends Controller
             'active_trips' => collect(),
         ];
         if (!$isParent && !$isStudent && $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER'])->isNotEmpty() && $institutionIds->isNotEmpty()) {
+            // A role-scoped audit feed gives the dashboard a trustworthy recent-activity
+            // panel without exposing events from institutions outside the user's scope.
+            $dashboardPanels['recent_activity'] = DB::table('tagore_operational_audit_events as e')
+                ->join('tagore_operational_audit_instances as ai', 'ai.id', '=', 'e.instance_id')
+                ->join('tagore_institutions as i', 'i.id', '=', 'ai.institution_id')
+                ->leftJoin('users as u', 'u.id', '=', 'e.actor_user_id')
+                ->whereIn('ai.institution_id', $institutionIds)
+                ->orderByDesc('e.occurred_at')
+                ->limit(6)
+                ->get(['e.event_type', 'e.occurred_at', 'ai.template_code', 'i.display_name as institution', 'u.name as actor']);
+
             $classAttendanceQuery = DB::table('attendances as a')
                 ->leftJoin('standards_link as sl', 'sl.id', '=', 'a.standardLink_id')
                 ->leftJoin('standards as st', 'st.id', '=', 'sl.standard_id')
