@@ -1145,7 +1145,7 @@ class DashboardController extends Controller
                 DB::raw('COALESCE(u.registration_number, up.registration_number) as registration_number'),
                 'up.date_of_birth', 'up.gender', 'up.blood_group', 'up.address', 'up.pincode',
                 'up.mother_tongue', 'up.birth_place', 'up.native_place', 'up.avatar',
-                'sa.roll_number', 'sa.id_card_number', 'sa.board_registration_number',
+                'sa.standardLink_id as standard_link_id', 'sa.roll_number', 'sa.id_card_number', 'sa.board_registration_number',
                 'st.name as class_name', 'sec.name as section_name',
                 'i.id as institution_id', 'i.display_name as institution',
             ]);
@@ -1153,6 +1153,13 @@ class DashboardController extends Controller
         if ($isStaff && !$isOwner && !$isAccounts) {
             $visibleInstitutionIds = $this->institutionIdsForUser($request, $roles, false);
             abort_unless($visibleInstitutionIds->contains((int) $student->institution_id), 403);
+        }
+        if ($roles->contains('TEACHER') && $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR'])->isEmpty()) {
+            $assignedStandardIds = DB::table('class_teacher_links')
+                ->where('school_id', $student->school_id)->where('teacher_id', $userId)
+                ->where('status', 1)->whereNull('deleted_at')
+                ->pluck('standardLink_id')->map(fn ($id) => (int) $id);
+            abort_unless($student->standard_link_id && $assignedStandardIds->contains((int) $student->standard_link_id), 403);
         }
 
         return [$roles, $student, $isParent, $isStaff, $isOwner];
