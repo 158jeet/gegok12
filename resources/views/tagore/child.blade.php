@@ -11,6 +11,40 @@
 <div class="tg-card tg-kpi"><div class="tg-kpi-label">Attendance</div><div class="tg-kpi-value">{{ $attendancePercent === null ? '—' : $attendancePercent.'%' }}</div><div class="tg-kpi-meta">{{ $attendance && $attendance->total ? ($attendance->present ?: 0).' of '.$attendance->total.' present' : 'No records yet' }}</div></div>
 <div class="tg-card tg-kpi"><div class="tg-kpi-label">Published results</div><div class="tg-kpi-value">{{ $results->count() }}</div><div class="tg-kpi-meta">Available for review</div></div>
 </div>
+<section class="tg-section tg-three" aria-label="Student identity and family details">
+  <div class="tg-card" style="padding:16px">
+    <div class="tg-section-head"><div><h2>Personal details</h2><p>Identity and contact information on the student record</p></div></div>
+    <div class="tg-list">
+      <div class="tg-list-item"><span class="tg-list-meta">Admission number</span><strong>{{ $student->registration_number ?: '—' }}</strong></div>
+      <div class="tg-list-item"><span class="tg-list-meta">Date of birth</span><strong>{{ $student->date_of_birth ? \Carbon\Carbon::parse($student->date_of_birth)->format('d M Y') : '—' }}</strong></div>
+      <div class="tg-list-item"><span class="tg-list-meta">Gender</span><strong>{{ $student->gender ?: '—' }}</strong></div>
+      <div class="tg-list-item"><span class="tg-list-meta">Blood group</span><strong>{{ $student->blood_group ?: '—' }}</strong></div>
+      <div class="tg-list-item"><span class="tg-list-meta">Phone / email</span><strong>{{ $student->mobile_no ?: '—' }}{{ $student->email ? ' · '.$student->email : '' }}</strong></div>
+      <div class="tg-list-item"><span class="tg-list-meta">Address</span><strong>{{ trim(($student->address ?: '').' '.($student->pincode ?: '')) ?: '—' }}</strong></div>
+    </div>
+  </div>
+  <div class="tg-card" style="padding:16px">
+    <div class="tg-section-head"><div><h2>Academic placement</h2><p>Current student academic mapping</p></div></div>
+    <div class="tg-list">
+      <div class="tg-list-item"><span class="tg-list-meta">Institution</span><strong>{{ $student->institution ?: '—' }}</strong></div>
+      <div class="tg-list-item"><span class="tg-list-meta">Class / section</span><strong>{{ $student->class_name ?: 'Not mapped' }}{{ $student->section_name ? ' · '.$student->section_name : '' }}</strong></div>
+      <div class="tg-list-item"><span class="tg-list-meta">Roll number</span><strong>{{ $student->roll_number ?: '—' }}</strong></div>
+      <div class="tg-list-item"><span class="tg-list-meta">ID card number</span><strong>{{ $student->id_card_number ?: '—' }}</strong></div>
+      <div class="tg-list-item"><span class="tg-list-meta">Board registration</span><strong>{{ $student->board_registration_number ?: '—' }}</strong></div>
+      <div class="tg-list-item"><span class="tg-list-meta">Mother tongue</span><strong>{{ $student->mother_tongue ?: '—' }}</strong></div>
+    </div>
+  </div>
+  <div class="tg-card" style="padding:16px">
+    <div class="tg-section-head"><div><h2>Parents & guardians</h2><p>Linked family contacts</p></div><span class="tg-status">{{ $parents->count() }} linked</span></div>
+    @forelse($parents as $parent)
+      <div class="tg-list-item">
+        <div><div class="tg-list-title">{{ $parent->name }}</div><div class="tg-list-meta">{{ $parent->mobile_no ?: 'No phone recorded' }}{{ $parent->email ? ' · '.$parent->email : '' }}</div></div>
+      </div>
+    @empty
+      <div class="tg-empty"><strong>No linked parent account</strong><span>Link a parent account to keep family communication and fee visibility together.</span></div>
+    @endforelse
+  </div>
+</section>
 <section class="tg-section tg-two">
 <div class="tg-card" style="padding:18px"><div class="tg-section-head"><div><h2>Fee activity</h2><p>Current obligations and payment status</p></div></div>
 @if($fees->isEmpty())<div class="tg-empty"><strong>No fee obligations</strong><span>No fee records have been published for this student.</span></div>
