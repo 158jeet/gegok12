@@ -236,9 +236,21 @@ if (app()->environment('testing')) {
             // Select only published/active records visible to the current role; absent records are skipped.
             if (\Illuminate\Support\Facades\Schema::hasTable('tagore_surveys')
                 && $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER'])->isNotEmpty()) {
+                $surveyTitle = 'Tagore E2E survey analytics fixture';
                 $surveyId = \Illuminate\Support\Facades\DB::table('tagore_surveys')
-                    ->where('institution_id', $institutionId)->where('status', 'published')
-                    ->orderByDesc('id')->value('id');
+                    ->where('institution_id', $institutionId)->where('title', $surveyTitle)->value('id');
+                if (!$surveyId) {
+                    $surveyId = \Illuminate\Support\Facades\DB::table('tagore_surveys')->insertGetId([
+                        'institution_id' => $institutionId,
+                        'title' => $surveyTitle,
+                        'questions_json' => json_encode([['id' => 'q1', 'text' => 'How helpful is the learning programme?', 'type' => 'choice', 'options' => ['Very helpful', 'Helpful', 'Needs improvement']]], JSON_UNESCAPED_UNICODE),
+                        'anonymous' => true,
+                        'status' => 'published',
+                        'published_at' => now(),
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
                 if ($surveyId) $details->push(['uri' => '/tagore/learning/surveys/' . (int) $surveyId . '/results']);
             }
 
@@ -248,17 +260,44 @@ if (app()->environment('testing')) {
                 if ((int) $user->usergroup_id === 6 || $roles->contains('STUDENT')) $audiences[] = 'student';
                 if ($roles->intersect(['TEACHER', 'COORDINATOR', 'ACCOUNTS', 'HR', 'CASHIER'])->isNotEmpty()) $audiences[] = 'staff';
                 if ($roles->intersect(['OWNER', 'PRINCIPAL'])->isNotEmpty()) $audiences = array_merge($audiences, ['staff', 'leadership']);
+                $knowledgeTitle = 'Tagore E2E knowledge article fixture';
                 $knowledgeId = \Illuminate\Support\Facades\DB::table('tagore_ai_knowledge_documents')
-                    ->where('institution_id', $institutionId)->where('status', 'published')
-                    ->whereIn('audience', array_values(array_unique($audiences)))
-                    ->orderByDesc('id')->value('id');
-                if ($knowledgeId) $details->push(['uri' => '/tagore/knowledge/' . (int) $knowledgeId]);
+                    ->where('institution_id', $institutionId)->where('title', $knowledgeTitle)->value('id');
+                if (!$knowledgeId
+                    && \Illuminate\Support\Facades\Schema::hasColumn('tagore_ai_knowledge_documents', 'created_by')) {
+                    $knowledgeId = \Illuminate\Support\Facades\DB::table('tagore_ai_knowledge_documents')->insertGetId([
+                        'institution_id' => $institutionId,
+                        'title' => $knowledgeTitle,
+                        'category' => 'e2e',
+                        'audience' => 'public',
+                        'body' => 'Synthetic test-only article for verifying institution-scoped knowledge access and safe rendering.',
+                        'version' => 1,
+                        'status' => 'published',
+                        'created_by' => (int) $user->id,
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
+                if ($knowledgeId && in_array('public', $audiences, true)) $details->push(['uri' => '/tagore/knowledge/' . (int) $knowledgeId]);
             }
 
             if ($roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'ACCOUNTS'])->isNotEmpty()
                 && \Illuminate\Support\Facades\Schema::hasTable('tagore_report_records')) {
+                $reportName = 'Tagore E2E inventory report fixture';
                 $reportId = \Illuminate\Support\Facades\DB::table('tagore_report_records')
-                    ->where('institution_id', $institutionId)->orderByDesc('id')->value('id');
+                    ->where('institution_id', $institutionId)->where('name', $reportName)->value('id');
+                if (!$reportId) {
+                    $reportId = \Illuminate\Support\Facades\DB::table('tagore_report_records')->insertGetId([
+                        'institution_id' => $institutionId,
+                        'name' => $reportName,
+                        'module' => 'inventory',
+                        'definition_json' => json_encode(['source' => 'inventory', 'columns' => ['id', 'name', 'sku', 'category', 'unit', 'quantity', 'reorder_level', 'unit_cost', 'status']], JSON_UNESCAPED_UNICODE),
+                        'format' => 'csv',
+                        'status' => 'active',
+                        'created_at' => now(),
+                        'updated_at' => now(),
+                    ]);
+                }
                 if ($reportId) $details->push(['uri' => '/tagore/reports/' . (int) $reportId . '/export']);
             }
 
