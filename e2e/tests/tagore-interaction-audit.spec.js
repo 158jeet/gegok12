@@ -117,6 +117,13 @@ test.describe('Full page-by-page interaction inventory (disposable CI data)', ()
             allowedRoles: ['owner', 'accounts'],
           },
         };
+        if (/^\/tagore\/reports\/\d+\/export$/.test(path)) {
+          // Saved-report exports default to CSV; exercise the real attachment contract.
+          downloadContracts[path] = {
+            contentType: 'text/csv',
+            allowedRoles: ['owner', 'principal', 'coordinator', 'accounts'],
+          };
+        }
         if (Object.prototype.hasOwnProperty.call(downloadContracts, path)) {
           const contract = downloadContracts[path];
           let downloadError = null;
