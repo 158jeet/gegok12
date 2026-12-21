@@ -229,6 +229,36 @@ if (app()->environment('testing')) {
                 if ($recordId) $details->push(['uri' => sprintf($pattern, (int) $recordId)]);
             }
 
+            // Include institution-owned survey analytics, knowledge articles and saved-report exports.
+            // Select only published/active records visible to the current role; absent records are skipped.
+            if (\Illuminate\Support\Facades\Schema::hasTable('tagore_surveys')
+                && $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER'])->isNotEmpty()) {
+                $surveyId = \Illuminate\Support\Facades\DB::table('tagore_surveys')
+                    ->where('institution_id', $institutionId)->where('status', 'published')
+                    ->orderByDesc('id')->value('id');
+                if ($surveyId) $details->push(['uri' => '/tagore/learning/surveys/' . (int) $surveyId . '/results']);
+            }
+
+            if (\Illuminate\Support\Facades\Schema::hasTable('tagore_ai_knowledge_documents')) {
+                $audiences = ['public'];
+                if ((int) $user->usergroup_id === 7 || $roles->contains('PARENT')) $audiences[] = 'parent';
+                if ((int) $user->usergroup_id === 6 || $roles->contains('STUDENT')) $audiences[] = 'student';
+                if ($roles->intersect(['TEACHER', 'COORDINATOR', 'ACCOUNTS', 'HR', 'CASHIER'])->isNotEmpty()) $audiences[] = 'staff';
+                if ($roles->intersect(['OWNER', 'PRINCIPAL'])->isNotEmpty()) $audiences = array_merge($audiences, ['staff', 'leadership']);
+                $knowledgeId = \Illuminate\Support\Facades\DB::table('tagore_ai_knowledge_documents')
+                    ->where('institution_id', $institutionId)->where('status', 'published')
+                    ->whereIn('audience', array_values(array_unique($audiences)))
+                    ->orderByDesc('id')->value('id');
+                if ($knowledgeId) $details->push(['uri' => '/tagore/knowledge/' . (int) $knowledgeId]);
+            }
+
+            if ($roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'ACCOUNTS'])->isNotEmpty()
+                && \Illuminate\Support\Facades\Schema::hasTable('tagore_report_records')) {
+                $reportId = \Illuminate\Support\Facades\DB::table('tagore_report_records')
+                    ->where('institution_id', $institutionId)->orderByDesc('id')->value('id');
+                if ($reportId) $details->push(['uri' => '/tagore/reports/' . (int) $reportId . '/export']);
+            }
+
             // Seed one deterministic, non-production fee-import fixture so the mapping,
             // suggestion and reconciliation screens are not silently skipped when the
             // generic demo seeder has no imported legacy workbook. The fixture is read-only
