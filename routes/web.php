@@ -268,6 +268,24 @@ if (app()->environment('testing')) {
                             ->orderBy('id')->value('name') ?: 'Tagore E2E Synthetic Student';
                         \\Illuminate\\Support\\Facades\\DB::table('tagore_fee_import_rows')->insert([
                             'batch_id' => $fixtureBatchId,
+                            'row_type' => 'student_master',
+                            'source_hash' => hash('sha256', $fixtureSource . '|master|' . $institutionId),
+                            'row_number' => 0,
+                            'external_student_key' => 'TAGORE-E2E-LEGACY-' . $institutionId,
+                            'student_id' => null,
+                            'gross_amount' => 0,
+                            'discount_amount' => 0,
+                            'concession_amount' => 0,
+                            'paid_amount' => 0,
+                            'opening_balance' => null,
+                            'status' => 'reference',
+                            'error_message' => null,
+                            'raw_json' => json_encode(['sheet' => 'E2E FIXTURE', 'data' => ['STUDENT NAME' => $fixtureStudentName]], JSON_UNESCAPED_UNICODE),
+                            'created_at' => now(),
+                            'updated_at' => now(),
+                        ]);
+                        \\Illuminate\\Support\\Facades\\DB::table('tagore_fee_import_rows')->insert([
+                            'batch_id' => $fixtureBatchId,
                             'row_type' => 'student_fee',
                             'source_hash' => hash('sha256', $fixtureSource . '|' . $institutionId),
                             'row_number' => 1,
