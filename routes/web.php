@@ -256,7 +256,7 @@ if (app()->environment('testing')) {
                             'source_type' => 'csv',
                             'import_type' => 'fee_2026_27',
                             'status' => 'needs_review',
-                            'row_count' => 1,
+                            'row_count' => 2,
                             'success_count' => 0,
                             'error_count' => 1,
                             'mapping_json' => json_encode(['fixture' => true, 'purpose' => 'read-only mapping and reconciliation acceptance'], JSON_UNESCAPED_UNICODE),
