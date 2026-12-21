@@ -234,21 +234,21 @@ if (app()->environment('testing')) {
             // generic demo seeder has no imported legacy workbook. The fixture is read-only
             // during the inventory pass and remains institution-scoped.
             if ($roles->intersect(['OWNER', 'PRINCIPAL', 'ACCOUNTS'])->isNotEmpty()
-                && \\Illuminate\\Support\\Facades\\Schema::hasTable('tagore_fee_import_batches')
-                && \\Illuminate\\Support\\Facades\\Schema::hasTable('tagore_fee_import_rows')
-                && \\Illuminate\\Support\\Facades\\Schema::hasTable('academic_years')) {
-                $fixtureSchoolId = \\Illuminate\\Support\\Facades\\DB::table('tagore_institutions')
+                && \Illuminate\\Support\\Facades\\Schema::hasTable('tagore_fee_import_batches')
+                && \Illuminate\\Support\\Facades\\Schema::hasTable('tagore_fee_import_rows')
+                && \Illuminate\\Support\\Facades\\Schema::hasTable('academic_years')) {
+                $fixtureSchoolId = \Illuminate\\Support\\Facades\\DB::table('tagore_institutions')
                     ->where('id', $institutionId)->value('school_id');
                 $fixtureAcademicYearId = $fixtureSchoolId
-                    ? \\Illuminate\\Support\\Facades\\DB::table('academic_years')
+                    ? \Illuminate\\Support\\Facades\\DB::table('academic_years')
                         ->where('school_id', $fixtureSchoolId)->orderByDesc('start_date')->value('id')
                     : null;
                 if ($fixtureAcademicYearId) {
                     $fixtureSource = 'tagore-e2e-fee-import-mapping-fixture';
-                    $fixtureBatch = \\Illuminate\\Support\\Facades\\DB::table('tagore_fee_import_batches')
+                    $fixtureBatch = \Illuminate\\Support\\Facades\\DB::table('tagore_fee_import_batches')
                         ->where('institution_id', $institutionId)->where('source_name', $fixtureSource)->first();
                     if (!$fixtureBatch) {
-                        $fixtureBatchId = \\Illuminate\\Support\\Facades\\DB::table('tagore_fee_import_batches')->insertGetId([
+                        $fixtureBatchId = \Illuminate\\Support\\Facades\\DB::table('tagore_fee_import_batches')->insertGetId([
                             'institution_id' => $institutionId,
                             'academic_year_id' => $fixtureAcademicYearId,
                             'created_by' => (int) $user->id,
@@ -263,10 +263,10 @@ if (app()->environment('testing')) {
                             'created_at' => now(),
                             'updated_at' => now(),
                         ]);
-                        $fixtureStudentName = \\Illuminate\\Support\\Facades\\DB::table('users')
+                        $fixtureStudentName = \Illuminate\\Support\\Facades\\DB::table('users')
                             ->where('school_id', $fixtureSchoolId)->where('usergroup_id', 6)->whereNull('deleted_at')
                             ->orderBy('id')->value('name') ?: 'Tagore E2E Synthetic Student';
-                        \\Illuminate\\Support\\Facades\\DB::table('tagore_fee_import_rows')->insert([
+                        \Illuminate\\Support\\Facades\\DB::table('tagore_fee_import_rows')->insert([
                             'batch_id' => $fixtureBatchId,
                             'row_type' => 'student_master',
                             'source_hash' => hash('sha256', $fixtureSource . '|master|' . $institutionId),
@@ -284,7 +284,7 @@ if (app()->environment('testing')) {
                             'created_at' => now(),
                             'updated_at' => now(),
                         ]);
-                        \\Illuminate\\Support\\Facades\\DB::table('tagore_fee_import_rows')->insert([
+                        \Illuminate\\Support\\Facades\\DB::table('tagore_fee_import_rows')->insert([
                             'batch_id' => $fixtureBatchId,
                             'row_type' => 'student_fee',
                             'source_hash' => hash('sha256', $fixtureSource . '|' . $institutionId),
@@ -302,7 +302,7 @@ if (app()->environment('testing')) {
                             'created_at' => now(),
                             'updated_at' => now(),
                         ]);
-                        $fixtureBatch = \\Illuminate\\Support\\Facades\\DB::table('tagore_fee_import_batches')->where('id', $fixtureBatchId)->first();
+                        $fixtureBatch = \Illuminate\\Support\\Facades\\DB::table('tagore_fee_import_batches')->where('id', $fixtureBatchId)->first();
                     }
                 }
             }
