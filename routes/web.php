@@ -229,6 +229,66 @@ if (app()->environment('testing')) {
                 if ($recordId) $details->push(['uri' => sprintf($pattern, (int) $recordId)]);
             }
 
+            // Seed one deterministic, non-production fee-import fixture so the mapping,
+            // suggestion and reconciliation screens are not silently skipped when the
+            // generic demo seeder has no imported legacy workbook. The fixture is read-only
+            // during the inventory pass and remains institution-scoped.
+            if ($roles->intersect(['OWNER', 'PRINCIPAL', 'ACCOUNTS'])->isNotEmpty()
+                && \\Illuminate\\Support\\Facades\\Schema::hasTable('tagore_fee_import_batches')
+                && \\Illuminate\\Support\\Facades\\Schema::hasTable('tagore_fee_import_rows')
+                && \\Illuminate\\Support\\Facades\\Schema::hasTable('academic_years')) {
+                $fixtureSchoolId = \\Illuminate\\Support\\Facades\\DB::table('tagore_institutions')
+                    ->where('id', $institutionId)->value('school_id');
+                $fixtureAcademicYearId = $fixtureSchoolId
+                    ? \\Illuminate\\Support\\Facades\\DB::table('academic_years')
+                        ->where('school_id', $fixtureSchoolId)->orderByDesc('start_date')->value('id')
+                    : null;
+                if ($fixtureAcademicYearId) {
+                    $fixtureSource = 'tagore-e2e-fee-import-mapping-fixture';
+                    $fixtureBatch = \\Illuminate\\Support\\Facades\\DB::table('tagore_fee_import_batches')
+                        ->where('institution_id', $institutionId)->where('source_name', $fixtureSource)->first();
+                    if (!$fixtureBatch) {
+                        $fixtureBatchId = \\Illuminate\\Support\\Facades\\DB::table('tagore_fee_import_batches')->insertGetId([
+                            'institution_id' => $institutionId,
+                            'academic_year_id' => $fixtureAcademicYearId,
+                            'created_by' => (int) $user->id,
+                            'source_name' => $fixtureSource,
+                            'source_type' => 'csv',
+                            'import_type' => 'fee_2026_27',
+                            'status' => 'needs_review',
+                            'row_count' => 1,
+                            'success_count' => 0,
+                            'error_count' => 1,
+                            'mapping_json' => json_encode(['fixture' => true, 'purpose' => 'read-only mapping and reconciliation acceptance'], JSON_UNESCAPED_UNICODE),
+                            'created_at' => now(),
+                            'updated_at' => now(),
+                        ]);
+                        $fixtureStudentName = \\Illuminate\\Support\\Facades\\DB::table('users')
+                            ->where('school_id', $fixtureSchoolId)->where('usergroup_id', 6)->whereNull('deleted_at')
+                            ->orderBy('id')->value('name') ?: 'Tagore E2E Synthetic Student';
+                        \\Illuminate\\Support\\Facades\\DB::table('tagore_fee_import_rows')->insert([
+                            'batch_id' => $fixtureBatchId,
+                            'row_type' => 'student_fee',
+                            'source_hash' => hash('sha256', $fixtureSource . '|' . $institutionId),
+                            'row_number' => 1,
+                            'external_student_key' => 'TAGORE-E2E-LEGACY-' . $institutionId,
+                            'student_id' => null,
+                            'gross_amount' => 1000,
+                            'discount_amount' => 0,
+                            'concession_amount' => 0,
+                            'paid_amount' => 0,
+                            'opening_balance' => null,
+                            'status' => 'error',
+                            'error_message' => 'Synthetic acceptance row: explicit student mapping required.',
+                            'raw_json' => json_encode(['sheet' => 'E2E FIXTURE', 'data' => ['STUDENT NAME' => $fixtureStudentName, 'TOTAL' => 1000]], JSON_UNESCAPED_UNICODE),
+                            'created_at' => now(),
+                            'updated_at' => now(),
+                        ]);
+                        $fixtureBatch = \\Illuminate\\Support\\Facades\\DB::table('tagore_fee_import_batches')->where('id', $fixtureBatchId)->first();
+                    }
+                }
+            }
+
             // Fee-import mapping is a separate read-only detail surface from reconciliation.
             // Exercise both screens with the latest institution-owned batch, only for roles
             // allowed by LegacyStudentMappingController.
