@@ -227,6 +227,9 @@ if (app()->environment('testing')) {
                 }
                 $recordId = $query->orderByDesc($key)->value($key);
                 if ($recordId) $details->push(['uri' => sprintf($pattern, (int) $recordId)]);
+                if ($recordId && $table === 'tagore_cbt_exams') {
+                    $details->push(['uri' => '/tagore/cbt/exams/' . (int) $recordId . '/analytics/export']);
+                }
             }
 
             // Include institution-owned survey analytics, knowledge articles and saved-report exports.
