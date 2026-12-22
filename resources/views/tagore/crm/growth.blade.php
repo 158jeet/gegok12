@@ -40,7 +40,7 @@
   <nav class="crm-actions">
     <a class="crm-link" href="{{ route('tagore.dashboard') }}">Dashboard</a>
     <a class="crm-link" href="{{ route('tagore.admissions.index') }}">Admissions leads</a>
-    <a class="crm-link" href="{{ route('tagore.crm.telephony.index') }}">Cloud calling</a>
+    @if(!$roles->contains('BRANCH_ADMIN'))<a class="crm-link" href="{{ route('tagore.crm.telephony.index') }}">Cloud calling</a>@endif
   </nav>
 </header>
 @if(session('success'))<div class="tg-alert success" role="status">{{ session('success') }}</div>@endif
