@@ -58,9 +58,9 @@ class DashboardController extends Controller
             'admissions_trend' => collect(), 'academic_trend' => collect(),
             'syllabus_coverage' => ['units' => 0, 'planned' => 0, 'completed' => 0, 'approved' => 0, 'submitted' => 0, 'percent' => 0],
             'syllabus_by_subject' => collect(),
-            'can_view_finance' => $roles->intersect(['OWNER','PRINCIPAL','ACCOUNTS','CASHIER'])->isNotEmpty(),
-            'can_view_admissions' => $roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty(),
-            'can_view_academics' => $roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty(),
+            'can_view_finance' => $roles->intersect(['OWNER','PRINCIPAL','BRANCH_ADMIN','ACCOUNTS','CASHIER'])->isNotEmpty(),
+            'can_view_admissions' => $roles->intersect(['OWNER','PRINCIPAL','BRANCH_ADMIN','BRANCH_ADMIN','COORDINATOR','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty(),
+            'can_view_academics' => $roles->intersect(['OWNER','PRINCIPAL','BRANCH_ADMIN','BRANCH_ADMIN','COORDINATOR','TEACHER'])->isNotEmpty(),
         ];
         if (!$isParent && !$isStudent && !empty($institutionIds)) {
             $schoolIds = DB::table('tagore_institutions')->whereIn('id',$institutionIds)->pluck('school_id');
@@ -76,12 +76,12 @@ class DashboardController extends Controller
             $erp['departments'] = DB::table('tagore_departments')->whereIn('institution_id',$institutionIds)->where('status','active')->count();
 
             // Attendance is shown only to roles with school-wide or assigned-class visibility.
-            if ($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty()) {
+            if ($roles->intersect(['OWNER','PRINCIPAL','BRANCH_ADMIN','BRANCH_ADMIN','COORDINATOR','TEACHER'])->isNotEmpty()) {
                 $attendanceBase = DB::table('attendances')
                     ->whereIn('school_id', $schoolIds)
                     ->whereNull('deleted_at');
 
-                if ($roles->contains('TEACHER') && $roles->intersect(['OWNER','PRINCIPAL','COORDINATOR'])->isEmpty()) {
+                if ($roles->contains('TEACHER') && $roles->intersect(['OWNER','PRINCIPAL','BRANCH_ADMIN','BRANCH_ADMIN','COORDINATOR'])->isEmpty()) {
                     $assignedStandards = DB::table('class_teacher_links')
                         ->whereIn('school_id', $schoolIds)
                         ->where('teacher_id', $userId)
@@ -158,7 +158,7 @@ class DashboardController extends Controller
                 $syllabusQuery = DB::table('tagore_syllabus_units as u')
                     ->leftJoin('tagore_syllabus_coverage as c', 'c.unit_id', '=', 'u.id')
                     ->whereIn('u.institution_id', $institutionIds)->where('u.status', 'active');
-                if ($roles->contains('TEACHER') && $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR'])->isEmpty()) {
+                if ($roles->contains('TEACHER') && $roles->intersect(['OWNER', 'PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR'])->isEmpty()) {
                     $assignedStandards = DB::table('class_teacher_links')->where('teacher_id', $userId)
                         ->where('status', 1)->whereNull('deleted_at')->pluck('standardLink_id');
                     $syllabusQuery->whereIn('u.standard_link_id', $assignedStandards);
@@ -419,7 +419,7 @@ class DashboardController extends Controller
             'workload_summary' => ['staff_with_active_work' => 0, 'average_active' => 0, 'max_active' => 0],
             'followups' => collect(),
         ];
-        if (!$isParent && $roles->intersect(['OWNER','PRINCIPAL','COORDINATOR'])->isNotEmpty() && !empty($institutionIds)) {
+        if (!$isParent && $roles->intersect(['OWNER','PRINCIPAL','BRANCH_ADMIN','BRANCH_ADMIN','COORDINATOR'])->isNotEmpty() && !empty($institutionIds)) {
             $managerCommand['is_manager'] = true;
             $taskBase = DB::table('tagore_tasks')->whereIn('institution_id', $institutionIds)->whereNotIn('status', ['completed','cancelled']);
             $stats['open_tasks'] = (clone $taskBase)->count();
@@ -593,7 +593,7 @@ class DashboardController extends Controller
             'active_trips' => collect(),
             'recent_activity' => collect(),
         ];
-        if (!$isParent && !$isStudent && $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER'])->isNotEmpty() && $institutionIds->isNotEmpty()) {
+        if (!$isParent && !$isStudent && $roles->intersect(['OWNER', 'PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR', 'TEACHER'])->isNotEmpty() && $institutionIds->isNotEmpty()) {
             // Build the activity feed only from data the current role may already view.
             $activityItems = collect();
             if ($erp['can_view_finance']) {
@@ -625,7 +625,7 @@ class DashboardController extends Controller
                         ])
                 );
             }
-            if ($roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR'])->isNotEmpty()) {
+            if ($roles->intersect(['OWNER', 'PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR'])->isNotEmpty()) {
                 $activityItems = $activityItems->concat(
                     DB::table('tagore_operational_audit_events as e')
                         ->join('tagore_operational_audit_instances as ai', 'ai.id', '=', 'e.instance_id')
@@ -647,7 +647,7 @@ class DashboardController extends Controller
                 ->leftJoin('standards as st', 'st.id', '=', 'sl.standard_id')
                 ->leftJoin('sections as sec', 'sec.id', '=', 'sl.section_id')
                 ->whereIn('a.school_id', $schoolIds)->whereDate('a.date', today())->whereNull('a.deleted_at');
-            if ($roles->contains('TEACHER') && $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR'])->isEmpty()) {
+            if ($roles->contains('TEACHER') && $roles->intersect(['OWNER', 'PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR'])->isEmpty()) {
                 $assignedStandards = DB::table('class_teacher_links')->whereIn('school_id', $schoolIds)
                     ->where('teacher_id', $userId)->where('status', 1)->whereNull('deleted_at')->pluck('standardLink_id');
                 $classAttendanceQuery->whereIn('a.standardLink_id', $assignedStandards);
@@ -689,7 +689,7 @@ class DashboardController extends Controller
                 ->leftJoin('users as teacher', 'teacher.id', '=', 'slot.teacher_id')
                 ->whereIn('slot.institution_id', $institutionIds)->where('slot.status', 'active')
                 ->where('slot.day_of_week', now()->dayOfWeekIso)
-                ->when($roles->contains('TEACHER') && $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR'])->isEmpty(), fn ($q) => $q->where('slot.teacher_id', $userId))
+                ->when($roles->contains('TEACHER') && $roles->intersect(['OWNER', 'PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR'])->isEmpty(), fn ($q) => $q->where('slot.teacher_id', $userId))
                 ->orderBy('slot.starts_at')->limit(10)
                 ->get(['slot.id', 'slot.starts_at', 'slot.ends_at', 'slot.room', 'st.name as class_name', 'sec.name as section_name', 'sub.name as subject_name', 'teacher.name as teacher_name']);
 
@@ -716,7 +716,7 @@ class DashboardController extends Controller
     {
         $userId = (int) $request->user()->id;
         $roles = $this->roles($userId);
-        abort_unless($roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'ACCOUNTS'])->isNotEmpty(), 403);
+        abort_unless($roles->intersect(['OWNER', 'PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR', 'ACCOUNTS'])->isNotEmpty(), 403);
 
         $analyticsDays = (int) $request->input('period', 7);
         if (!in_array($analyticsDays, [7, 30, 90], true)) $analyticsDays = 7;
@@ -794,7 +794,7 @@ class DashboardController extends Controller
         if ((int) $request->user()->usergroup_id === 7 && !$roles->contains('PARENT')) $roles->push('PARENT');
         if ((int) $request->user()->usergroup_id === 6 && !$roles->contains('STUDENT')) $roles->push('STUDENT');
 
-        $directoryRoles = ['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER', 'ACCOUNTS', 'CASHIER'];
+        $directoryRoles = ['OWNER', 'PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR', 'TEACHER', 'ACCOUNTS', 'CASHIER'];
         abort_unless($roles->intersect($directoryRoles)->isNotEmpty(), 403);
 
         $globalOwner = $this->hasGlobalRoleAssignment($userId, 'OWNER');
@@ -808,7 +808,7 @@ class DashboardController extends Controller
         $schoolIds = $institutions->pluck('school_id')->unique()->values();
 
         $assignedStandardIds = collect();
-        if ($roles->contains('TEACHER') && $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR'])->isEmpty()) {
+        if ($roles->contains('TEACHER') && $roles->intersect(['OWNER', 'PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR'])->isEmpty()) {
             $assignedStandardIds = DB::table('class_teacher_links')
                 ->whereIn('school_id', $schoolIds)->where('teacher_id', $userId)
                 ->where('status', 1)->whereNull('deleted_at')->pluck('standardLink_id')->unique()->values();
@@ -842,7 +842,7 @@ class DashboardController extends Controller
             ->where('u.usergroup_id', 6)->where('u.status', 'active')->whereNull('u.deleted_at')
             ->where('i.status', 'active')->whereNull('i.deleted_at');
 
-        if ($roles->contains('TEACHER') && $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR'])->isEmpty()) {
+        if ($roles->contains('TEACHER') && $roles->intersect(['OWNER', 'PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR'])->isEmpty()) {
             $baseQuery->whereIn('sa.standardLink_id', $assignedStandardIds);
         }
 
@@ -851,7 +851,7 @@ class DashboardController extends Controller
             ->leftJoin('sections as sec', 'sec.id', '=', 'sl.section_id')
             ->whereIn('sl.school_id', $schoolIds)->where('sl.status', 1)->whereNull('sl.deleted_at')
             ->orderBy('st.order')->orderBy('sec.name');
-        if ($roles->contains('TEACHER') && $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR'])->isEmpty()) {
+        if ($roles->contains('TEACHER') && $roles->intersect(['OWNER', 'PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR'])->isEmpty()) {
             $classesQuery->whereIn('sl.id', $assignedStandardIds);
         }
         $classes = $classesQuery->get(['sl.id', 'st.name as class_name', 'sec.name as section_name']);
@@ -971,10 +971,10 @@ class DashboardController extends Controller
 
         // Health information is private: expose it only to the student, linked parent,
         // and designated institution leadership/boarding-health roles.
-        $healthViewerRoles = ['OWNER', 'PRINCIPAL', 'COORDINATOR', 'HOSTEL_SUPERINTENDENT', 'WARDEN', 'HEALTH_OFFICER', 'NURSE', 'PARENT', 'STUDENT'];
+        $healthViewerRoles = ['OWNER', 'PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR', 'HOSTEL_SUPERINTENDENT', 'WARDEN', 'HEALTH_OFFICER', 'NURSE', 'PARENT', 'STUDENT'];
         $isStudentViewer = (int) $request->user()->usergroup_id === 6 || $roles->contains('STUDENT');
         $canViewHealth = $isParent || $isStudentViewer || $roles->intersect(array_diff($healthViewerRoles, ['PARENT', 'STUDENT']))->isNotEmpty();
-        $canManageHealth = $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'HOSTEL_SUPERINTENDENT', 'WARDEN', 'HEALTH_OFFICER', 'NURSE'])->isNotEmpty();
+        $canManageHealth = $roles->intersect(['OWNER', 'PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR', 'HOSTEL_SUPERINTENDENT', 'WARDEN', 'HEALTH_OFFICER', 'NURSE'])->isNotEmpty();
         $healthRecords = $canViewHealth
             ? DB::table('tagore_student_health_records')->where('institution_id', $student->institution_id)
                 ->where('student_id', $studentId)->orderByDesc('measured_on')->orderByDesc('id')->limit(50)->get()
@@ -1045,7 +1045,7 @@ class DashboardController extends Controller
     public function storeHealthRecord(Request $request, int $studentId)
     {
         [$roles, $student] = $this->studentProfileContext($request, $studentId);
-        $healthManagers = ['OWNER', 'PRINCIPAL', 'COORDINATOR', 'HOSTEL_SUPERINTENDENT', 'WARDEN', 'HEALTH_OFFICER', 'NURSE'];
+        $healthManagers = ['OWNER', 'PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR', 'HOSTEL_SUPERINTENDENT', 'WARDEN', 'HEALTH_OFFICER', 'NURSE'];
         abort_unless($roles->intersect($healthManagers)->isNotEmpty(), 403);
 
         $data = $request->validate([
@@ -1120,7 +1120,7 @@ class DashboardController extends Controller
         $globalOwner = $this->hasGlobalRoleAssignment($userId, 'OWNER');
         $institutionIds = $this->institutionIdsForUser($request, $roles, $globalOwner);
         $children = $isParent ? $this->childrenForUser($userId, true) : collect();
-        $isStaff = $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER', 'ACCOUNTS', 'CASHIER', 'HR'])->isNotEmpty();
+        $isStaff = $roles->intersect(['OWNER', 'PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR', 'TEACHER', 'ACCOUNTS', 'CASHIER', 'HR'])->isNotEmpty();
         $data = [
             'user_id' => $userId,
             'roles' => $roles->values(),
@@ -1162,7 +1162,7 @@ class DashboardController extends Controller
         $isParent = (int) $request->user()->usergroup_id === 7 || $roles->contains('PARENT');
         $isOwner = $this->hasGlobalRoleAssignment($userId, 'OWNER');
         $isAccounts = $roles->contains('ACCOUNTS');
-        $staffRoles = ['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER', 'ACCOUNTS', 'CASHIER', 'HOSTEL_SUPERINTENDENT', 'WARDEN', 'HEALTH_OFFICER', 'NURSE'];
+        $staffRoles = ['OWNER', 'PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR', 'TEACHER', 'ACCOUNTS', 'CASHIER', 'HOSTEL_SUPERINTENDENT', 'WARDEN', 'HEALTH_OFFICER', 'NURSE'];
         $isStaff = $roles->intersect($staffRoles)->isNotEmpty();
         if ($isParent) {
             abort_unless(DB::table('tagore_parent_students as ps')->join('users as child', 'child.id', '=', 'ps.student_id')
@@ -1202,7 +1202,7 @@ class DashboardController extends Controller
             $visibleInstitutionIds = $this->institutionIdsForUser($request, $roles, false);
             abort_unless($visibleInstitutionIds->contains((int) $student->institution_id), 403);
         }
-        if ($roles->contains('TEACHER') && $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR'])->isEmpty()) {
+        if ($roles->contains('TEACHER') && $roles->intersect(['OWNER', 'PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR'])->isEmpty()) {
             $assignedStandardIds = DB::table('class_teacher_links')
                 ->where('school_id', $student->school_id)->where('teacher_id', $userId)
                 ->where('status', 1)->whereNull('deleted_at')
