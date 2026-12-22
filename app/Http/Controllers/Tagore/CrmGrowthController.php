@@ -181,6 +181,7 @@ class CrmGrowthController extends Controller
             'tasks' => $tasks,
             'cases' => $cases,
             'metrics' => $metrics,
+            'roles' => $roles,
             'canManageAccounts' => $roles->intersect(self::ACCOUNT_ROLES)->isNotEmpty(),
             'canManageContacts' => $roles->intersect(self::CONTACT_ROLES)->isNotEmpty(),
             'canManageOpportunities' => $roles->intersect(self::OPPORTUNITY_ROLES)->isNotEmpty(),
