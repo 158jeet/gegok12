@@ -40,8 +40,8 @@ class BranchAdministrationController extends Controller
     {
         [$institutionIds, $schoolIds, $institutions] = $this->scope($request);
         $staff = DB::table('users as u')->join('schools as s', 's.id', '=', 'u.school_id')
-            ->whereIn('u.school_id', $schoolIds)->whereNull('u.deleted_at')
-            ->whereNotIn('u.usergroup_id', [6, 7])->orderBy('u.name')
+            ->whereIn('u.school_id', $schoolIds)->whereNull('u.deleted_at')->where('u.status', 'active')
+            ->whereNotIn('u.usergroup_id', [3, 4, 6, 7])->orderBy('u.name')
             ->limit(500)->get(['u.id', 'u.name', 'u.email', 'u.mobile_no', 'u.school_id', 's.name as school_name']);
         $assignments = DB::table('tagore_user_roles as ur')
             ->join('users as u', 'u.id', '=', 'ur.user_id')
@@ -68,9 +68,13 @@ class BranchAdministrationController extends Controller
         $institution = DB::table('tagore_institutions')->where('id', $data['institution_id'])
             ->where('status', 'active')->whereNull('deleted_at')->first(['id', 'school_id']);
         abort_unless($institution && in_array((int) $institution->school_id, $schoolIds, true), 403);
-        $user = DB::table('users')->where('id', $data['user_id'])->whereNull('deleted_at')->first(['id', 'school_id', 'usergroup_id']);
+        $user = DB::table('users')->where('id', $data['user_id'])->whereNull('deleted_at')->first(['id', 'school_id', 'usergroup_id', 'status']);
         abort_unless($user && (int) $user->school_id === (int) $institution->school_id, 422, 'Select a staff member belonging to this institution.');
-        abort_unless(!in_array((int) $user->usergroup_id, [3, 4, 6, 7], true), 422, 'This account type cannot be managed by a Branch Admin.');
+        abort_unless((int) $user->id !== (int) $request->user()->id, 422, 'You cannot change your own staff role assignments.');
+        abort_unless($user->status === 'active' && !in_array((int) $user->usergroup_id, [3, 4, 6, 7], true), 422, 'This account type cannot be managed by a Branch Admin.');
+        $protectedAssignment = DB::table('tagore_user_roles as ur')->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+            ->where('ur.user_id', $user->id)->where('ur.status', 'active')->whereIn('r.code', ['OWNER', 'PRINCIPAL', 'BRANCH_ADMIN'])->exists();
+        abort_unless(!$protectedAssignment, 422, 'Owner, Principal and Branch Admin accounts are protected from branch role changes.');
         $role = DB::table('tagore_roles')->where('id', $data['role_id'])->where('status', 'active')->first(['id', 'code']);
         abort_unless($role && in_array($role->code, self::ASSIGNABLE_ROLES, true), 422, 'This role is outside Branch Admin authority.');
         DB::transaction(function () use ($request, $data, $role) {
