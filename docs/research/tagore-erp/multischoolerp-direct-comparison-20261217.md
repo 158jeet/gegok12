@@ -200,3 +200,30 @@ The implementation must therefore:
 - Add a Branch Admin demo fixture and include it in desktop/mobile browser inventories before claiming role parity.
 
 **Release status remains partial.** Branch Admin, remaining parameterised detail/download route families, critical browser-side modal/mutation coverage, and authenticated matched-screen comparison against the benchmark are still open. External provider/hardware integrations remain out of scope as agreed.
+
+## 22 December exact-head verification — Branch Admin CBT analytics authorization
+
+**PR head:** `a9e58e094aad6c7018c73a3c72c9776266ded927`  
+**ERP CI:** https://github.com/158jeet/gegok12/actions/runs/51039581480  
+**Full acceptance:** https://github.com/158jeet/gegok12/actions/runs/51039581427  
+**Windows pilot:** https://github.com/158jeet/gegok12/actions/runs/51039581346
+
+All three workflows completed successfully on the exact PR head.
+
+- Full acceptance: 104 expected browser tests; zero skipped, unexpected or flaky tests.
+- The downloaded acceptance artifact was independently inspected. Ten role fixtures (Owner, Principal, Branch Admin, Coordinator, Teacher, Accounts, Cashier, Fee Editor, Parent and Student) were exercised at desktop and mobile sizes.
+- Across 20 role/viewport inventories: **1,878 route visits and 832 HTML screenshots**. No page inventory recorded a finding, browser console error or failed HTTP response.
+- ERP CI backend, browser E2E, frontend production build, production Docker/HTTPS smoke and release-blocking acceptance gate passed.
+- Windows pilot image/package validation passed.
+- Branch Admin CBT analytics and CSV export now use an endpoint-specific role allowlist, allowing institution-scoped analytics without expanding general CBT management access.
+
+### Remaining parity work — not certified complete
+
+The successful run proves the tested Tagore code paths and release checks, not complete MultiSchoolERP equivalence. The following remain open and must be closed or explicitly classified with evidence:
+
+1. **Branch-scoped administration:** provide Branch Admin with a safe institution-scoped staff/user administration and membership workflow where required by the benchmark. Do not expose global Owner user/role management. Add audit history and tests for assigned, unassigned, inactive and expired institution memberships.
+2. **Dynamic detail/download route families:** add deterministic disposable fixtures and browser coverage, or document a security/route classification, for security incident evidence and gate-pass tokens; protected/student document downloads; payroll payslip downloads; driver trip detail; Olympiad exam/player/result and parent result routes; CBT attempt player/results; homework attachments; student fee-vault details; signed website preview/public pages; and other binary/token-gated endpoints.
+3. **Critical modal and mutation workflows:** browser-test confirmation, validation, success and failure states for the high-impact actions, using disposable records only. Backend feature tests alone do not establish the complete browser interaction.
+4. **Matched benchmark visual comparison:** compare corresponding authenticated MultiSchoolERP and Tagore pages at desktop and mobile. The current acceptance artifact contains Tagore screenshots only. The authenticated benchmark dashboard/screens are not included, so pixel/layout parity remains unverified.
+
+**Release decision:** PR #202 remains open and unmerged. No production deployment or live-data cutover has occurred. External provider/hardware integrations remain deferred as agreed. Do not mark software parity complete until the four remaining areas above have evidence-based closure.
