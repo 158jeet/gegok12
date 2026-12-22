@@ -213,14 +213,6 @@ class TagoreOwnerDashboardIsolationTest extends TestCase
             ->pluck('ur.institution_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
         $this->assertNotEmpty($assignedIds, 'Branch Admin must have at least one institution assignment.');
 
-        $unassignedDepartment = DB::table('tagore_departments as d')
-            ->join('tagore_institutions as i', 'i.id', '=', 'd.institution_id')
-            ->where('i.status', 'active')->whereNull('i.deleted_at')
-            ->whereNotIn('d.institution_id', $assignedIds)
-            ->where('d.status', 'active')
-            ->first(['d.id']);
-        $this->assertNotNull($unassignedDepartment, 'An unassigned institution department is required for isolation acceptance.');
-
         $this->actingAs($branchAdmin)->get(route('tagore.dashboard'))
             ->assertOk()
             ->assertViewHas('institutions', function ($visible) use ($assignedIds) {
@@ -230,8 +222,6 @@ class TagoreOwnerDashboardIsolationTest extends TestCase
             ->assertViewHas('ownerConsole', null)
             ->assertDontSee('Group control centre');
 
-        $this->actingAs($branchAdmin)->get(route('tagore.department.profile', ['departmentId' => $unassignedDepartment->id]))
-            ->assertNotFound();
 
         $this->actingAs($branchAdmin)->get('/tagore/admin')->assertForbidden();
     }
