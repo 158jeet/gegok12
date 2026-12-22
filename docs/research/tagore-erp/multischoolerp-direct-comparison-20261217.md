@@ -161,3 +161,12 @@ This run certifies the above code paths, role/viewport route inventories and rel
 The route manifest has fixture-backed coverage for the newly added survey analytics, public knowledge article, saved inventory report CSV, CBT analytics CSV, fee-import mapping/reconciliation and other representative parameterised pages. However, the source route file contains additional dynamic GET families that still need explicit safe fixture coverage or documented classification, including token/signed URLs, protected evidence/document downloads, homework attachments, student fee-vault, driver-trip detail, and several Olympiad/CBT player/result paths. Do not count a route as covered solely because its route definition or controller test exists.
 
 **Release decision:** PR #202 remains open and unmerged. No production deployment or live-data cutover has occurred. Continue the remaining dynamic-route classification, modal/mutating workflow browser checks and authenticated benchmark matched-screen comparison before declaring software parity complete.
+
+
+## Newly confirmed role-parity gap — Branch Admin
+
+The public MultiSchoolERP v3.8 login page advertises a distinct **Branch Admin** quick-demo role alongside Platform Owner, School Admin, Teacher, Accountant and Student/Parent. Tagore's current `TagorePrototypeSeeder` role catalogue and the nine-account browser fixture do not define or test a `BRANCH_ADMIN` role. Coordinator is not evidence of Branch Admin equivalence: the benchmark describes Branch Admin as a head-office role spanning multiple schools.
+
+This is an additional in-scope role gap, not an external integration. Implement a first-class, explicitly scoped Branch Admin role with multi-institution visibility, appropriate school-level administration permissions, role-specific navigation, and cross-institution isolation tests. Add it to the desktop/mobile authenticated inventory. Do not silently alias it to the global OWNER role or grant access to institutions outside its assigned branch scope.
+
+Reference: MultiSchoolERP v3.8 login and quick-demo role list: https://demo.multischoolerp.com/login
