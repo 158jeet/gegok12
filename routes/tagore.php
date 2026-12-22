@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\Tagore\AcademicStructureController;
 use App\Http\Controllers\Tagore\AdministrationController;
+use App\Http\Controllers\Tagore\BranchAdministrationController;
 use App\Http\Controllers\Tagore\AdmissionsController;
 use App\Http\Controllers\Tagore\GalleryController;
 use App\Http\Controllers\Tagore\CrmTelephonyController;
@@ -139,6 +140,9 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::patch('/olympiad/questions/{questionId}/approve', [\App\Http\Controllers\Tagore\OlympiadController::class, 'approveQuestion'])->whereNumber('questionId')->name('tagore.olympiad.questions.approve');
     Route::patch('/olympiad/{olympiadId}/publish', [\App\Http\Controllers\Tagore\OlympiadController::class, 'publish'])->whereNumber('olympiadId')->name('tagore.olympiad.publish');
     Route::get('/admin', [AdministrationController::class, 'index'])->name('tagore.admin');
+    Route::get('/branch-admin/staff', [BranchAdministrationController::class, 'index'])->name('tagore.branch-admin.staff');
+    Route::post('/branch-admin/staff/role', [BranchAdministrationController::class, 'assignRole'])->name('tagore.branch-admin.staff.role');
+    Route::delete('/branch-admin/staff/role/{assignmentId}', [BranchAdministrationController::class, 'revokeRole'])->whereNumber('assignmentId')->name('tagore.branch-admin.staff.role.revoke');
     Route::post('/admin/users', [AdministrationController::class, 'storeUser'])->name('tagore.admin.users.store');
     Route::post('/admin/users/{userId}/password', [AdministrationController::class, 'resetUserPassword'])->whereNumber('userId')->name('tagore.admin.users.password');
     Route::patch('/admin/users/{userId}/status', [AdministrationController::class, 'updateUserStatus'])->whereNumber('userId')->name('tagore.admin.users.status');
