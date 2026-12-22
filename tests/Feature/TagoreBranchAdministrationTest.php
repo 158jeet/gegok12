@@ -84,7 +84,7 @@ class TagoreBranchAdministrationTest extends TestCase
 
         $this->actingAs($admin)->post(route('tagore.branch-admin.staff.role'), [
             'user_id' => $teacher->id, 'institution_id' => $institution->id, 'role_id' => $ownerRoleId,
-        ])->assertSessionHasErrors();
+        ])->assertStatus(422);
 
         if ($otherInstitution) {
             $this->actingAs($admin)->post(route('tagore.branch-admin.staff.role'), [
