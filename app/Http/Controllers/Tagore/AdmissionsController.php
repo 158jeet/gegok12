@@ -186,7 +186,7 @@ class AdmissionsController extends Controller
             ->whereIn('r.code',['OWNER','PRINCIPAL','BRANCH_ADMIN','COORDINATOR','TEACHER','CASHIER','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])
             ->whereNull('u.deleted_at')->select('u.id','u.name')->distinct()->orderBy('u.name')->get();
         $hasAgent=TagoreCrmTelephonyAgent::where('institution_id',$lead->institution_id)->where('user_id',$userId)->where('is_active',true)->whereHas('account',fn($query)=>$query->where('is_active',true))->exists();
-        $canAccessTelephony = $roles->intersect(['OWNER','PRINCIPAL','BRANCH_ADMIN','COORDINATOR','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty();
+        $canAccessTelephony = $roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty();
         return view('tagore.admissions.show',compact('lead','staff','classOptions','conversion','calls','hasAgent','canAccessTelephony'));
     }
 
