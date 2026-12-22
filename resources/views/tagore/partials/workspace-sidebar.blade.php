@@ -126,6 +126,10 @@
     <a class="tg-side-link {{ request()->routeIs('tagore.meetings.*') ? 'active' : '' }}" href="{{ route('tagore.meetings.index') }}"><span class="tg-side-icon">◷</span>Parent–teacher meetings</a>
   @endif
   <a class="tg-side-link {{ request()->routeIs('tagore.inbox.*') ? 'active' : '' }}" href="{{ route('tagore.inbox.index') }}"><span class="tg-side-icon">✉</span>Inbox &amp; notifications</a>
+  @if($tgRoles->contains('BRANCH_ADMIN'))
+    <div class="tg-side-label">Branch administration</div>
+    <a class="tg-side-link {{ request()->routeIs('tagore.branch-admin.*') ? 'active' : '' }}" href="{{ route('tagore.branch-admin.staff') }}"><span class="tg-side-icon">♙</span>Staff &amp; role access</a>
+  @endif
   @if($tgIsOwner)
     <div class="tg-side-label">Administration</div>
     <a class="tg-side-link {{ request()->routeIs('tagore.admin') ? 'active' : '' }}" href="{{ route('tagore.admin') }}"><span class="tg-side-icon">⚙</span>Administration</a>
