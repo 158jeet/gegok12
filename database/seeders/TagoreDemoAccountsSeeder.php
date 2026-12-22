@@ -70,6 +70,7 @@ class TagoreDemoAccountsSeeder extends Seeder
         $accounts = [
             ['owner@tagore-demo.local','Tagore Demo Owner',3,'OWNER'],
             ['principal@tagore-demo.local','Tagore Demo Principal',4,'PRINCIPAL'],
+            ['branch-admin@tagore-demo.local','Tagore Demo Branch Admin',13,'BRANCH_ADMIN'],
             ['coordinator@tagore-demo.local','Tagore Demo Coordinator',13,'COORDINATOR'],
             ['teacher@tagore-demo.local','Tagore Demo Teacher',5,'TEACHER'],
             ['accounts@tagore-demo.local','Tagore Demo Accounts',11,'ACCOUNTS'],
