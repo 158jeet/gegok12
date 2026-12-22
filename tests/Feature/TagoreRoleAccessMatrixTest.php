@@ -35,6 +35,10 @@ class TagoreRoleAccessMatrixTest extends TestCase
                 'has' => ['dashboard.view', 'fee.manage', 'report.export', 'result.publish'],
                 'lacks' => ['user.manage', 'scope.manage'],
             ],
+            'BRANCH_ADMIN' => [
+                'has' => ['dashboard.view', 'fee.manage', 'report.export', 'result.publish', 'admission.manage', 'hostel.manage', 'transport.manage'],
+                'lacks' => ['user.manage', 'scope.manage', 'payroll.manage', 'payment.refund'],
+            ],
             'COORDINATOR' => [
                 'has' => ['dashboard.view', 'attendance.manage', 'result.manage', 'task.manage'],
                 'lacks' => ['fee.manage', 'user.manage'],
@@ -103,6 +107,7 @@ class TagoreRoleAccessMatrixTest extends TestCase
         $expected = [
             'owner@tagore-demo.local' => 'OWNER',
             'principal@tagore-demo.local' => 'PRINCIPAL',
+            'branch-admin@tagore-demo.local' => 'BRANCH_ADMIN',
             'coordinator@tagore-demo.local' => 'COORDINATOR',
             'teacher@tagore-demo.local' => 'TEACHER',
             'accounts@tagore-demo.local' => 'ACCOUNTS',
