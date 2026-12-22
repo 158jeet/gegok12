@@ -1,6 +1,6 @@
 const { test, expect } = require('@playwright/test');
 
-const roles = ['owner', 'principal', 'coordinator', 'teacher', 'parent', 'student', 'accounts', 'fee-editor', 'cashier'];
+const roles = ['owner', 'principal', 'branch-admin', 'coordinator', 'teacher', 'parent', 'student', 'accounts', 'fee-editor', 'cashier'];
 const baseDir = 'benchmark-output/tagore-interaction-audit';
 
 async function signInFixture(page, role) {
@@ -109,7 +109,7 @@ test.describe('Full page-by-page interaction inventory (disposable CI data)', ()
         const downloadContracts = {
           '/tagore/olympiad/question-template': {
             contentType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-            allowedRoles: ['owner', 'principal', 'coordinator', 'teacher'],
+            allowedRoles: ['owner', 'principal', 'branch-admin', 'coordinator', 'teacher'],
           },
           '/tagore/cashier/export': { contentType: 'text/csv', allowedRoles: ['owner', 'principal', 'accounts', 'cashier'] },
           '/tagore/parity-workflows/finance/tally-export': {
@@ -120,14 +120,14 @@ test.describe('Full page-by-page interaction inventory (disposable CI data)', ()
         if (/^\/tagore\/cbt\/exams\/\d+\/analytics\/export$/.test(path)) {
           downloadContracts[path] = {
             contentType: 'text/csv',
-            allowedRoles: ['owner', 'principal', 'coordinator', 'teacher'],
+            allowedRoles: ['owner', 'principal', 'branch-admin', 'coordinator', 'teacher'],
           };
         }
         if (/^\/tagore\/reports\/\d+\/export$/.test(path)) {
           // Saved-report exports default to CSV; exercise the real attachment contract.
           downloadContracts[path] = {
             contentType: 'text/csv',
-            allowedRoles: ['owner', 'principal', 'coordinator', 'accounts'],
+            allowedRoles: ['owner', 'principal', 'branch-admin', 'coordinator', 'accounts'],
           };
         }
         if (Object.prototype.hasOwnProperty.call(downloadContracts, path)) {
