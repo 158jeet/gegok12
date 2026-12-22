@@ -193,4 +193,39 @@ class TagoreOwnerDashboardIsolationTest extends TestCase
             ->assertViewHas('institutions', fn ($visible) => $visible->pluck('id')->contains($institution->id))
             ->assertDontSee('Group control centre');
     }
+
+    public function test_branch_admin_is_limited_to_assigned_institutions_and_cannot_open_group_admin(): void
+    {
+        $branchAdmin = User::query()->where('email', 'branch-admin@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
+        $assignedIds = DB::table('tagore_user_roles as ur')
+            ->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+            ->where('ur.user_id', $branchAdmin->id)->where('ur.status', 'active')
+            ->where('r.code', 'BRANCH_ADMIN')->whereNotNull('ur.institution_id')
+            ->pluck('ur.institution_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
+        $this->assertNotEmpty($assignedIds, 'Branch Admin must have at least one institution assignment.');
+
+        $unassignedDepartment = DB::table('tagore_departments as d')
+            ->join('tagore_institutions as i', 'i.id', '=', 'd.institution_id')
+            ->where('i.status', 'active')->whereNull('i.deleted_at')
+            ->whereNotIn('d.institution_id', $assignedIds)
+            ->where('d.status', 'active')
+            ->first(['d.id']);
+        $this->assertNotNull($unassignedDepartment, 'An unassigned institution department is required for isolation acceptance.');
+
+        $this->actingAs($branchAdmin)->get(route('tagore.dashboard'))
+            ->assertOk()
+            ->assertViewHas('institutions', function ($visible) use ($assignedIds) {
+                return $visible->pluck('id')->map(fn ($id) => (int) $id)->sort()->values()->all()
+                    === collect($assignedIds)->sort()->values()->all();
+            })
+            ->assertViewHas('ownerConsole', null)
+            ->assertDontSee('Group control centre');
+
+        $this->actingAs($branchAdmin)->get(route('tagore.department.profile', ['departmentId' => $unassignedDepartment->id]))
+            ->assertNotFound();
+
+        $this->actingAs($branchAdmin)->get('/tagore/admin')->assertForbidden();
+    }
+
+
 }
