@@ -9,7 +9,7 @@
 <div class="tg-shell">
 <header class="tg-topbar">
 <a class="tg-brand" href="{{ route('tagore.dashboard') }}" style="text-decoration:none"><img class="tg-logo" src="{{ asset('uploads/tgi-logo.webp') }}" alt="Tagore Group"><div><strong>Tagore ERP</strong><span>Finance · Fee management</span></div></a>
-<div class="tg-top-actions"><div class="tg-user"><div class="tg-avatar">{{ strtoupper(substr(auth()->user()->name ?? 'T',0,1)) }}</div><span>{{ auth()->user()->name ?? 'User' }}</span></div><a class="tg-btn" href="{{ route('tagore.fees.accounts') }}">Accounts</a><a class="tg-btn" href="{{ route('tagore.dashboard') }}">← Dashboard</a></div>
+<div class="tg-top-actions"><div class="tg-user"><div class="tg-avatar">{{ strtoupper(substr(auth()->user()->name ?? 'T',0,1)) }}</div><span>{{ auth()->user()->name ?? 'User' }}</span></div>@if(!$roles->contains('BRANCH_ADMIN'))<a class="tg-btn" href="{{ route('tagore.fees.accounts') }}">Accounts</a>@endif<a class="tg-btn" href="{{ route('tagore.dashboard') }}">← Dashboard</a></div>
 </header>
 <div class="tg-layout">
 @include('tagore.partials.workspace-sidebar')
