@@ -75,7 +75,7 @@
   @endif  @if($tgRoles->contains('FEE_EDITOR'))
     <a class="tg-side-link {{ request()->routeIs('tagore.fees.editor') ? 'active' : '' }}" href="{{ route('tagore.fees.editor') }}"><span class="tg-side-icon">₹</span>Fee editor</a>
   @endif
-  @if($tgRoles->intersect(['OWNER','PRINCIPAL','BRANCH_ADMIN','COORDINATOR','ACCOUNTS','CASHIER'])->isNotEmpty())
+  @if($tgRoles->intersect(['OWNER','PRINCIPAL','COORDINATOR','ACCOUNTS','CASHIER'])->isNotEmpty())
     <a class="tg-side-link {{ request()->routeIs('tagore.fees.accounts') ? 'active' : '' }}" href="{{ route('tagore.fees.accounts') }}"><span class="tg-side-icon">▤</span>Accounts</a>
   @endif
   @if($tgRoles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER','ACCOUNTS'])->isNotEmpty())
