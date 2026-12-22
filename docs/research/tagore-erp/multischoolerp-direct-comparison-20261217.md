@@ -130,3 +130,34 @@ The route manifest now knows about the two separate fee-import mapping pages and
 ### Current certification boundary
 
 The successful exact-head workflows certify the tested code paths and responsive page inventory on this candidate. They do **not** certify complete MultiSchoolERP equivalence. Remaining work includes fixture-backed coverage for missing parameterised detail routes, browser-level coverage of critical mutating/modal workflows, and a full matched-screen visual comparison against the authenticated demo. No merge, production deployment or live-data cutover has occurred.
+
+
+## 22 December exact-head verification — CSV, knowledge and survey access fixes
+
+**PR head:** `53234013376e64e44df4274120816bbafbd22059`  
+**ERP CI:** https://github.com/158jeet/gegok12/actions/runs/50957174148  
+**Full acceptance:** https://github.com/158jeet/gegok12/actions/runs/50957174177  
+**Windows pilot:** https://github.com/158jeet/gegok12/actions/runs/50957174184
+
+All three exact-head workflows completed successfully.
+
+- Backend feature/unit suite: **540 passed (5,011 assertions)**.
+- Full authenticated Playwright suite: **98 passed; 0 skipped, 0 flaky, 0 unexpected**.
+- Public login responsive smoke: **2 passed**.
+- All 18 role/viewport inventories (nine roles × desktop/mobile): **1,694 route visits, 770 HTML screenshots and 82 successful search interactions**.
+- Every role/viewport inventory reported **zero findings, zero browser console errors and zero failed HTTP responses**. The 854 role-scope denials are intentional access-control checks; four optional CCTV status responses were classified as an unavailable/unconfigured integration state.
+- Frontend production build, production Docker/HTTPS smoke, release-blocking acceptance gate and Windows pilot image/package validation passed.
+- The full acceptance artifact was downloaded and independently inspected: Playwright JSON records 98 expected, 98 passed, zero skipped, zero unexpected and zero flaky tests.
+
+The fixes in this candidate:
+1. Corrected the streamed CSV response class used by saved-report exports.
+2. Allowed cashier and fee-editor roles to read public knowledge articles while retaining audience/institution scoping.
+3. Hid private survey analytics links from finance-only roles rather than expanding access to survey responses.
+
+### Certification boundary after this run
+
+This run certifies the above code paths, role/viewport route inventories and release smoke checks on the exact candidate. It does **not** prove complete equivalence with MultiSchoolERP. The browser artifact contains Tagore screenshots and route inventories; it is not a matched-screen capture set from the authenticated MultiSchoolERP dashboard. The current direct visual comparison therefore remains incomplete.
+
+The route manifest has fixture-backed coverage for the newly added survey analytics, public knowledge article, saved inventory report CSV, CBT analytics CSV, fee-import mapping/reconciliation and other representative parameterised pages. However, the source route file contains additional dynamic GET families that still need explicit safe fixture coverage or documented classification, including token/signed URLs, protected evidence/document downloads, homework attachments, student fee-vault, driver-trip detail, and several Olympiad/CBT player/result paths. Do not count a route as covered solely because its route definition or controller test exists.
+
+**Release decision:** PR #202 remains open and unmerged. No production deployment or live-data cutover has occurred. Continue the remaining dynamic-route classification, modal/mutating workflow browser checks and authenticated benchmark matched-screen comparison before declaring software parity complete.
