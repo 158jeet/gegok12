@@ -15,15 +15,15 @@ use Illuminate\Support\Str;
 
 class AdmissionsController extends Controller
 {
-    private const STAFF_ROLES = ['OWNER','PRINCIPAL','COORDINATOR','CASHIER','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'];
+    private const STAFF_ROLES = ['OWNER','PRINCIPAL','BRANCH_ADMIN','COORDINATOR','CASHIER','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'];
 
     public function index(Request $request, CrmLeadScoringService $scoring): View
     {
         $userId=(int)$request->user()->id; $roles=$this->roles($userId);
         abort_unless($roles->intersect(self::STAFF_ROLES)->isNotEmpty(),403);
         $ids=$this->institutionIds($userId,$roles);
-        $canAccessCrm = $roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty();
-        $canAccessTelephony = $roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty();
+        $canAccessCrm = $roles->intersect(['OWNER','PRINCIPAL','BRANCH_ADMIN','COORDINATOR','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty();
+        $canAccessTelephony = $roles->intersect(['OWNER','PRINCIPAL','BRANCH_ADMIN','COORDINATOR','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty();
 
         $query=TagoreAdmissionLead::query()->withCount(['activities','calls'])->whereIn('institution_id',$ids)
             ->orderByRaw("case when status='new' then 0 when status='follow_up' then 1 else 2 end")
@@ -52,7 +52,7 @@ class AdmissionsController extends Controller
             ->where(function($query) use ($ids) { $query->whereIn('ur.institution_id',$ids)->orWhere(fn($global)=>$global->whereNull('ur.institution_id')->where('r.code','OWNER')); })
             ->where('ur.status','active')->where(fn($query)=>$query->whereNull('ur.start_date')->orWhereDate('ur.start_date','<=',today()))
             ->where(fn($query)=>$query->whereNull('ur.end_date')->orWhereDate('ur.end_date','>=',today()))
-            ->whereIn('r.code',['OWNER','PRINCIPAL','COORDINATOR','TEACHER','CASHIER','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])
+            ->whereIn('r.code',['OWNER','PRINCIPAL','BRANCH_ADMIN','COORDINATOR','TEACHER','CASHIER','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])
             ->whereNull('u.deleted_at')->select('u.id','u.name')->distinct()->orderBy('u.name')->get();
         $sources=(clone $base)->whereNotNull('source')->select('source',DB::raw('count(*) as total'))->groupBy('source')->orderByDesc('total')->limit(10)->get();
         $campaigns=(clone $base)->whereNotNull('campaign')->select('campaign',DB::raw('count(*) as total'))->groupBy('campaign')->orderByDesc('total')->limit(10)->get();
@@ -98,7 +98,7 @@ class AdmissionsController extends Controller
             ->where(function($query) use ($ids) { $query->whereIn('ur.institution_id',$ids)->orWhere(fn($global)=>$global->whereNull('ur.institution_id')->where('r.code','OWNER')); })
             ->where('ur.status','active')->where(fn($query)=>$query->whereNull('ur.start_date')->orWhereDate('ur.start_date','<=',today()))
             ->where(fn($query)=>$query->whereNull('ur.end_date')->orWhereDate('ur.end_date','>=',today()))
-            ->whereIn('r.code',['OWNER','PRINCIPAL','COORDINATOR','TEACHER','CASHIER','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])
+            ->whereIn('r.code',['OWNER','PRINCIPAL','BRANCH_ADMIN','COORDINATOR','TEACHER','CASHIER','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])
             ->whereNull('u.deleted_at')->select('u.id','u.name')->distinct()->orderBy('u.name')->get();
         return view('tagore.admissions.create',compact('institutions','staff'));
     }
@@ -183,10 +183,10 @@ class AdmissionsController extends Controller
             ->where(function($query) use ($lead) { $query->where('ur.institution_id',$lead->institution_id)->orWhere(fn($global)=>$global->whereNull('ur.institution_id')->where('r.code','OWNER')); })
             ->where('ur.status','active')->where(fn($query)=>$query->whereNull('ur.start_date')->orWhereDate('ur.start_date','<=',today()))
             ->where(fn($query)=>$query->whereNull('ur.end_date')->orWhereDate('ur.end_date','>=',today()))
-            ->whereIn('r.code',['OWNER','PRINCIPAL','COORDINATOR','TEACHER','CASHIER','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])
+            ->whereIn('r.code',['OWNER','PRINCIPAL','BRANCH_ADMIN','COORDINATOR','TEACHER','CASHIER','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])
             ->whereNull('u.deleted_at')->select('u.id','u.name')->distinct()->orderBy('u.name')->get();
         $hasAgent=TagoreCrmTelephonyAgent::where('institution_id',$lead->institution_id)->where('user_id',$userId)->where('is_active',true)->whereHas('account',fn($query)=>$query->where('is_active',true))->exists();
-        $canAccessTelephony = $roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty();
+        $canAccessTelephony = $roles->intersect(['OWNER','PRINCIPAL','BRANCH_ADMIN','COORDINATOR','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty();
         return view('tagore.admissions.show',compact('lead','staff','classOptions','conversion','calls','hasAgent','canAccessTelephony'));
     }
 
@@ -415,7 +415,7 @@ class AdmissionsController extends Controller
             'lost_reason'=>['nullable','string','max:120'],
         ]);
         if ($data['type']==='visit') {
-            abort_unless($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty(),403);
+            abort_unless($roles->intersect(['OWNER','PRINCIPAL','BRANCH_ADMIN','COORDINATOR','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty(),403);
         }
         if ($data['type']==='visit' && empty($data['scheduled_at']) && empty($data['completed_at'])) {
             return back()->withErrors(['scheduled_at'=>'Enter a date and time for the campus visit.'])->withInput();
@@ -445,7 +445,7 @@ class AdmissionsController extends Controller
     {
         $userId=(int)$request->user()->id;
         $roles=$this->roles($userId);
-        abort_unless($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty(),403);
+        abort_unless($roles->intersect(['OWNER','PRINCIPAL','BRANCH_ADMIN','COORDINATOR','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty(),403);
         $lead=TagoreAdmissionLead::findOrFail($leadId);
         abort_unless(in_array((int)$lead->institution_id,$this->institutionIds($userId,$roles),true),403);
 
