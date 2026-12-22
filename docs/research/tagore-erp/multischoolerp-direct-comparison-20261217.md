@@ -170,3 +170,33 @@ The public MultiSchoolERP v3.8 login page advertises a distinct **Branch Admin**
 This is an additional in-scope role gap, not an external integration. Implement a first-class, explicitly scoped Branch Admin role with multi-institution visibility, appropriate school-level administration permissions, role-specific navigation, and cross-institution isolation tests. Add it to the desktop/mobile authenticated inventory. Do not silently alias it to the global OWNER role or grant access to institutions outside its assigned branch scope.
 
 Reference: MultiSchoolERP v3.8 login and quick-demo role list: https://demo.multischoolerp.com/login
+
+## 22 December exact-head revalidation and Branch Admin authorization audit
+
+**Exact PR head:** `7598078e0d67a325fa375945bb3cf1bed8c39eff`
+
+The latest documentation-only update was revalidated on its exact PR head. All release workflows completed successfully:
+
+- ERP CI run [50967373113](https://github.com/158jeet/gegok12/actions/runs/50967373113): backend, browser E2E, frontend, production Docker smoke and release-blocking acceptance gate all successful.
+- Full acceptance run [50967373023](https://github.com/158jeet/gegok12/actions/runs/50967373023): successful.
+- Windows pilot package run [50967373001](https://github.com/158jeet/gegok12/actions/runs/50967373001): successful.
+
+This is a revalidation of the current head. The preceding code candidate `53234013376e64e44df4274120816bbafbd22059` had already passed the full acceptance suite (98 browser tests and 540 backend tests / 5,011 assertions). A green revalidation does not close the outstanding parity items below.
+
+### Branch Admin: authorization implementation requirements
+
+The role catalogue and demo account fixtures currently do not define `BRANCH_ADMIN`. The existing authorization architecture has two relevant properties:
+
+1. `tagore_user_roles` supports multiple institution-specific role assignments for one user. Dashboard institution resolution derives the accessible institution IDs from those active assignments; it does not need a global-owner bypass.
+2. Several controllers and views independently test explicit role-code allowlists. A Branch Admin role added only to the role seeder or dashboard would therefore produce inconsistent navigation and 403s, while granting `OWNER` would incorrectly expose group-wide administration and all institutions.
+
+The implementation must therefore:
+- Introduce a first-class `BRANCH_ADMIN` role with a deliberately defined school-administration permission set, not the Owner permission set.
+- Permit multiple institution assignments for the same Branch Admin identity and derive all data queries from those active assigned institutions.
+- Add a safe Owner-managed assignment workflow for adding/removing institution memberships, with audit history and effective-date/status handling.
+- Audit and update each explicit role gate, navigation entry, dashboard capability flag, and institution-scoped query that should accept Branch Admin.
+- Keep group-wide settings, global user administration, and unassigned institutions inaccessible.
+- Add cross-institution isolation tests: assigned institution A and B are visible; unassigned institution C is denied for both list and detail routes; inactive/expired assignments stop granting access.
+- Add a Branch Admin demo fixture and include it in desktop/mobile browser inventories before claiming role parity.
+
+**Release status remains partial.** Branch Admin, remaining parameterised detail/download route families, critical browser-side modal/mutation coverage, and authenticated matched-screen comparison against the benchmark are still open. External provider/hardware integrations remain out of scope as agreed.
