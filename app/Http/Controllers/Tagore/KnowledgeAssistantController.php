@@ -107,7 +107,7 @@ class KnowledgeAssistantController extends Controller
         $audiences = ['public'];
         if ($usergroupId === 7 || $roles->contains('PARENT')) $audiences[] = 'parent';
         if ($usergroupId === 6 || $roles->contains('STUDENT')) $audiences[] = 'student';
-        if ($roles->intersect(['TEACHER', 'COORDINATOR', 'ACCOUNTS', 'HR', 'CASHIER', 'FEE_EDITOR'])->isNotEmpty()) $audiences[] = 'staff';
+        if ($roles->intersect(['TEACHER', 'COORDINATOR', 'BRANCH_ADMIN', 'ACCOUNTS', 'HR', 'CASHIER', 'FEE_EDITOR'])->isNotEmpty()) $audiences[] = 'staff';
         if ($roles->intersect(['OWNER', 'PRINCIPAL'])->isNotEmpty()) $audiences = array_merge($audiences, ['staff', 'leadership']);
         return array_values(array_unique($audiences));
     }
