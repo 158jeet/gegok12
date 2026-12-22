@@ -15,7 +15,7 @@ class KnowledgeAssistantController extends Controller
     {
         [$roles, $institutionIds] = $this->context($request);
         $usergroupId = (int) $request->user()->usergroup_id;
-        abort_unless($roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER', 'ACCOUNTS', 'CASHIER', 'FEE_EDITOR'])->isNotEmpty()
+        abort_unless($roles->intersect(['OWNER', 'PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR', 'TEACHER', 'ACCOUNTS', 'CASHIER', 'FEE_EDITOR'])->isNotEmpty()
             || in_array($usergroupId, [6, 7], true), 403);
         $institutionId = (int) $request->query('institution_id', $institutionIds[0] ?? 0);
         abort_unless(in_array($institutionId, $institutionIds, true), 403);
