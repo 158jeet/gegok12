@@ -73,6 +73,7 @@ if (app()->environment('testing') && filter_var(env('TAGORE_E2E_ENABLED', false)
         $accounts = [
             'owner' => 'owner@tagore-demo.local',
             'principal' => 'principal@tagore-demo.local',
+            'branch-admin' => 'branch-admin@tagore-demo.local',
             'coordinator' => 'coordinator@tagore-demo.local',
             'teacher' => 'teacher@tagore-demo.local',
             'parent' => 'parent@tagore-demo.local',
@@ -86,7 +87,7 @@ if (app()->environment('testing') && filter_var(env('TAGORE_E2E_ENABLED', false)
         \Illuminate\Support\Facades\Auth::login($user);
         $request->session()->regenerate();
         return redirect()->route('tagore.dashboard');
-    })->where('role', 'owner|principal|coordinator|teacher|parent|student|accounts|fee-editor|cashier');
+    })->where('role', 'owner|principal|branch-admin|coordinator|teacher|parent|student|accounts|fee-editor|cashier');
 
     \Illuminate\Support\Facades\Route::get('/__e2e/routes', function () {
         return response()->json(
