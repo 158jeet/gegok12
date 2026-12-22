@@ -174,7 +174,8 @@ class FeeManagementController extends Controller
     private function authorizeClassScope(int $userId,int $standardLinkId,$roles):void{if($roles->contains('OWNER')||$roles->contains('PRINCIPAL')||$roles->contains('BRANCH_ADMIN')||$roles->contains('ACCOUNTS'))return;$has=DB::table('tagore_user_scopes')->where('user_id',$userId)->whereIn('scope_type',['standard_link','class','CLASS'])->exists();if($has)abort_unless(DB::table('tagore_user_scopes')->where('user_id',$userId)->whereIn('scope_type',['standard_link','class','CLASS'])->where('scope_id',$standardLinkId)->exists(),403);}
     private function assertAssignmentAccess(int $userId, $roles): void
     {
-        if ($roles->intersect(self::MANAGE_ROLES)->isNotEmpty()) return;
+        // Branch Admin can manage fee structures in its assigned institution, but the cashier assignment desk is a separate counter workflow.
+        if ($roles->intersect(['OWNER', 'PRINCIPAL', 'ACCOUNTS'])->isNotEmpty()) return;
 
         $allowed = $roles->contains('CASHIER') && DB::table('tagore_user_roles as ur')
             ->join('tagore_role_permissions as rp', 'rp.role_id', '=', 'ur.role_id')
