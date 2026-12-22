@@ -482,8 +482,8 @@ if (app()->environment('testing')) {
             // Add a completed parent Olympiad result only when a published event and
             // submitted child registration already exist in the selected institution.
             if ($studentId && $roles->contains('PARENT')
-                && \\Illuminate\\Support\\Facades\\Schema::hasTable('tagore_olympiad_registrations')) {
-                $resultEventId = \\Illuminate\\Support\\Facades\\DB::table('tagore_olympiad_registrations as r')
+                && \Illuminate\Support\Facades\Schema::hasTable('tagore_olympiad_registrations')) {
+                $resultEventId = \Illuminate\Support\Facades\DB::table('tagore_olympiad_registrations as r')
                     ->join('tagore_olympiads as o', 'o.id', '=', 'r.olympiad_id')
                     ->where('r.student_user_id', $studentId)
                     ->whereIn('r.status', ['submitted', 'submitted_late'])
@@ -498,13 +498,13 @@ if (app()->environment('testing')) {
             // Student document downloads are included only for an active, institution-
             // owned document whose private object actually exists.
             if ($studentId && $roles->intersect(['PARENT', 'STUDENT'])->isNotEmpty()
-                && \\Illuminate\\Support\\Facades\\Schema::hasTable('tagore_document_records')) {
-                $studentDocument = \\Illuminate\\Support\\Facades\\DB::table('tagore_document_records')
+                && \Illuminate\Support\Facades\Schema::hasTable('tagore_document_records')) {
+                $studentDocument = \Illuminate\Support\Facades\DB::table('tagore_document_records')
                     ->where('institution_id', $institutionId)->where('owner_id', $studentId)
                     ->where('status', 'active')
                     ->where(fn ($q) => $q->whereNull('owner_type')->orWhereIn('owner_type', ['student', 'student_profile', 'student_record']))
                     ->orderByDesc('id')->first(['id', 'path']);
-                if ($studentDocument && \\Illuminate\\Support\\Facades\\Storage::disk('private')->exists($studentDocument->path)) {
+                if ($studentDocument && \Illuminate\Support\Facades\Storage::disk('private')->exists($studentDocument->path)) {
                     $details->push(['uri' => '/tagore/child/' . (int) $studentId . '/documents/' . (int) $studentDocument->id . '/download']);
                 }
             }
@@ -512,21 +512,21 @@ if (app()->environment('testing')) {
             // Security evidence is tested only when both the institution-scoped
             // incident record and its stored evidence object are present.
             if ($roles->intersect(['OWNER', 'PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR'])->isNotEmpty()
-                && \\Illuminate\\Support\\Facades\\Schema::hasTable('tagore_security_incidents')
-                && \\Illuminate\\Support\\Facades\\Schema::hasTable('tagore_security_incident_evidence')) {
-                $evidence = \\Illuminate\\Support\\Facades\\DB::table('tagore_security_incident_evidence as e')
+                && \Illuminate\Support\Facades\Schema::hasTable('tagore_security_incidents')
+                && \Illuminate\Support\Facades\Schema::hasTable('tagore_security_incident_evidence')) {
+                $evidence = \Illuminate\Support\Facades\DB::table('tagore_security_incident_evidence as e')
                     ->join('tagore_security_incidents as si', 'si.id', '=', 'e.incident_id')
                     ->where('si.institution_id', $institutionId)->orderByDesc('e.id')
                     ->first(['e.id as evidence_id', 'si.id as incident_id', 'e.storage_path']);
-                if ($evidence && \\Illuminate\\Support\\Facades\\Storage::disk('local')->exists($evidence->storage_path)) {
+                if ($evidence && \Illuminate\Support\Facades\Storage::disk('local')->exists($evidence->storage_path)) {
                     $details->push(['uri' => '/tagore/security/incidents/' . (int) $evidence->incident_id . '/evidence/' . (int) $evidence->evidence_id]);
                 }
             }
 
             // Employees may download only their own payslip from the staff self-service route.
-            if (\\Illuminate\\Support\\Facades\\Schema::hasTable('tagore_payroll_items')
-                && \\Illuminate\\Support\\Facades\\Schema::hasColumn('tagore_payroll_items', 'user_id')) {
-                $ownPayslipId = \\Illuminate\\Support\\Facades\\DB::table('tagore_payroll_items')
+            if (\Illuminate\Support\Facades\Schema::hasTable('tagore_payroll_items')
+                && \Illuminate\Support\Facades\Schema::hasColumn('tagore_payroll_items', 'user_id')) {
+                $ownPayslipId = \Illuminate\Support\Facades\DB::table('tagore_payroll_items')
                     ->where('user_id', (int) $user->id)->orderByDesc('id')->value('id');
                 if ($ownPayslipId) {
                     $details->push(['uri' => '/tagore/payroll/my-payslips/' . (int) $ownPayslipId . '/download']);
