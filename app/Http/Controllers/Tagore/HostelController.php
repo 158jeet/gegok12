@@ -15,7 +15,7 @@ class HostelController extends Controller
     public function index(Request $request): View
     {
         [$roles, $ids] = $this->context($request);
-        $this->authorizeRoles($roles, ['PRINCIPAL', ...self::HOSTEL_ROLES]);
+        $this->authorizeRoles($roles, ['PRINCIPAL', 'BRANCH_ADMIN', ...self::HOSTEL_ROLES]);
 
         $institutions = DB::table('tagore_institutions')
             ->whereIn('id', $ids)->where('status', 'active')
@@ -106,7 +106,7 @@ class HostelController extends Controller
     public function storeRoom(Request $request)
     {
         [$roles, $ids] = $this->context($request);
-        $this->authorizeRoles($roles, ['PRINCIPAL', 'HOSTEL', 'HOSTEL_SUPERINTENDENT', 'WARDEN']);
+        $this->authorizeRoles($roles, ['PRINCIPAL', 'BRANCH_ADMIN', 'HOSTEL', 'HOSTEL_SUPERINTENDENT', 'WARDEN']);
         $data = $request->validate([
             'institution_id' => 'required|integer',
             'hostel_name' => 'required|string|max:100',
@@ -133,7 +133,7 @@ class HostelController extends Controller
     public function allocate(Request $request)
     {
         [$roles, $ids] = $this->context($request);
-        $this->authorizeRoles($roles, ['PRINCIPAL', 'HOSTEL', 'HOSTEL_SUPERINTENDENT', 'WARDEN']);
+        $this->authorizeRoles($roles, ['PRINCIPAL', 'BRANCH_ADMIN', 'HOSTEL', 'HOSTEL_SUPERINTENDENT', 'WARDEN']);
         $data = $request->validate([
             'room_id' => 'required|integer',
             'student_id' => 'required|integer',
@@ -180,7 +180,7 @@ class HostelController extends Controller
     public function checkout(Request $request, int $allocationId)
     {
         [$roles, $ids] = $this->context($request);
-        $this->authorizeRoles($roles, ['PRINCIPAL', 'HOSTEL', 'HOSTEL_SUPERINTENDENT', 'WARDEN']);
+        $this->authorizeRoles($roles, ['PRINCIPAL', 'BRANCH_ADMIN', 'HOSTEL', 'HOSTEL_SUPERINTENDENT', 'WARDEN']);
         $allocation = DB::table('tagore_hostel_allocations as a')
             ->join('tagore_hostel_rooms as r', 'r.id', '=', 'a.room_id')
             ->where('a.id', $allocationId)->whereIn('r.institution_id', $ids)
@@ -200,7 +200,7 @@ class HostelController extends Controller
     public function rollCall(Request $request)
     {
         [$roles, $ids] = $this->context($request);
-        $this->authorizeRoles($roles, ['PRINCIPAL', 'HOSTEL', 'HOSTEL_SUPERINTENDENT', 'WARDEN']);
+        $this->authorizeRoles($roles, ['PRINCIPAL', 'BRANCH_ADMIN', 'HOSTEL', 'HOSTEL_SUPERINTENDENT', 'WARDEN']);
         $data = $request->validate([
             'institution_id' => 'required|integer',
             'student_id' => 'required|integer',
@@ -240,7 +240,7 @@ class HostelController extends Controller
     public function storeOutpass(Request $request)
     {
         [$roles, $ids] = $this->context($request);
-        $this->authorizeRoles($roles, ['PRINCIPAL', 'HOSTEL', 'HOSTEL_SUPERINTENDENT', 'WARDEN']);
+        $this->authorizeRoles($roles, ['PRINCIPAL', 'BRANCH_ADMIN', 'HOSTEL', 'HOSTEL_SUPERINTENDENT', 'WARDEN']);
         $data = $request->validate([
             'institution_id' => 'required|integer',
             'student_id' => 'required|integer',
@@ -269,7 +269,7 @@ class HostelController extends Controller
     public function decideOutpass(Request $request, int $outpassId)
     {
         [$roles, $ids] = $this->context($request);
-        $this->authorizeRoles($roles, ['PRINCIPAL', 'HOSTEL_SUPERINTENDENT', 'WARDEN']);
+        $this->authorizeRoles($roles, ['PRINCIPAL', 'BRANCH_ADMIN', 'HOSTEL_SUPERINTENDENT', 'WARDEN']);
         $data = $request->validate([
             'decision' => 'required|in:approved,rejected',
             'decision_notes' => 'nullable|string|max:1000',
@@ -295,7 +295,7 @@ class HostelController extends Controller
     public function saveMessMenu(Request $request)
     {
         [$roles, $ids] = $this->context($request);
-        $this->authorizeRoles($roles, ['PRINCIPAL', 'MESS_INCHARGE']);
+        $this->authorizeRoles($roles, ['PRINCIPAL', 'BRANCH_ADMIN', 'MESS_INCHARGE']);
         $data = $request->validate([
             'institution_id' => 'required|integer',
             'menu_date' => 'required|date',
@@ -318,7 +318,7 @@ class HostelController extends Controller
     public function recordMeal(Request $request)
     {
         [$roles, $ids] = $this->context($request);
-        $this->authorizeRoles($roles, ['PRINCIPAL', 'MESS_INCHARGE', 'HOSTEL_SUPERINTENDENT', 'WARDEN']);
+        $this->authorizeRoles($roles, ['PRINCIPAL', 'BRANCH_ADMIN', 'MESS_INCHARGE', 'HOSTEL_SUPERINTENDENT', 'WARDEN']);
         $data = $request->validate([
             'institution_id' => 'required|integer',
             'student_id' => 'required|integer',
@@ -346,7 +346,7 @@ class HostelController extends Controller
     public function storeLaundry(Request $request)
     {
         [$roles, $ids] = $this->context($request);
-        $this->authorizeRoles($roles, ['PRINCIPAL', 'HOSTEL', 'HOSTEL_SUPERINTENDENT', 'WARDEN']);
+        $this->authorizeRoles($roles, ['PRINCIPAL', 'BRANCH_ADMIN', 'HOSTEL', 'HOSTEL_SUPERINTENDENT', 'WARDEN']);
         $data = $request->validate([
             'institution_id' => 'required|integer',
             'student_id' => 'required|integer',
@@ -374,7 +374,7 @@ class HostelController extends Controller
     public function updateLaundry(Request $request, int $ticketId)
     {
         [$roles, $ids] = $this->context($request);
-        $this->authorizeRoles($roles, ['PRINCIPAL', 'HOSTEL', 'HOSTEL_SUPERINTENDENT', 'WARDEN']);
+        $this->authorizeRoles($roles, ['PRINCIPAL', 'BRANCH_ADMIN', 'HOSTEL', 'HOSTEL_SUPERINTENDENT', 'WARDEN']);
         $data = $request->validate(['status' => 'required|in:collected,washing,ready,returned,lost']);
         $ticket = DB::table('tagore_hostel_laundry_tickets')->where('id', $ticketId)->whereIn('institution_id', $ids)->first();
         abort_unless($ticket, 404);
@@ -392,7 +392,7 @@ class HostelController extends Controller
     public function storeIncident(Request $request)
     {
         [$roles, $ids] = $this->context($request);
-        $this->authorizeRoles($roles, ['PRINCIPAL', 'HOSTEL', 'HOSTEL_SUPERINTENDENT', 'WARDEN']);
+        $this->authorizeRoles($roles, ['PRINCIPAL', 'BRANCH_ADMIN', 'HOSTEL', 'HOSTEL_SUPERINTENDENT', 'WARDEN']);
         $data = $request->validate([
             'institution_id' => 'required|integer',
             'student_id' => 'nullable|integer',
@@ -422,7 +422,7 @@ class HostelController extends Controller
     public function updateIncident(Request $request, int $incidentId)
     {
         [$roles, $ids] = $this->context($request);
-        $this->authorizeRoles($roles, ['PRINCIPAL', 'HOSTEL_SUPERINTENDENT', 'WARDEN']);
+        $this->authorizeRoles($roles, ['PRINCIPAL', 'BRANCH_ADMIN', 'HOSTEL_SUPERINTENDENT', 'WARDEN']);
         $data = $request->validate([
             'status' => 'required|in:open,investigating,resolved,closed',
             'action_taken' => 'nullable|string|max:5000',
@@ -445,7 +445,7 @@ class HostelController extends Controller
     public function storeMaintenance(Request $request)
     {
         [$roles, $ids] = $this->context($request);
-        $this->authorizeRoles($roles, ['PRINCIPAL', 'HOSTEL', 'HOSTEL_SUPERINTENDENT', 'WARDEN']);
+        $this->authorizeRoles($roles, ['PRINCIPAL', 'BRANCH_ADMIN', 'HOSTEL', 'HOSTEL_SUPERINTENDENT', 'WARDEN']);
         $data = $request->validate([
             'institution_id' => 'required|integer',
             'room_id' => 'nullable|integer',
@@ -475,7 +475,7 @@ class HostelController extends Controller
     public function updateMaintenance(Request $request, int $requestId)
     {
         [$roles, $ids] = $this->context($request);
-        $this->authorizeRoles($roles, ['PRINCIPAL', 'HOSTEL', 'HOSTEL_SUPERINTENDENT', 'WARDEN']);
+        $this->authorizeRoles($roles, ['PRINCIPAL', 'BRANCH_ADMIN', 'HOSTEL', 'HOSTEL_SUPERINTENDENT', 'WARDEN']);
         $data = $request->validate(['status' => 'required|in:open,in_progress,blocked,completed,cancelled']);
         $item = DB::table('tagore_hostel_maintenance')->where('id', $requestId)->whereIn('institution_id', $ids)->first();
         abort_unless($item, 404);
