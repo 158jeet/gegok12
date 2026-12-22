@@ -31,7 +31,7 @@ class ReportController extends Controller
         abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','BRANCH_ADMIN','COORDINATOR','ACCOUNTS'])->isNotEmpty(),403);
         $institutions=DB::table('tagore_institutions')->whereIn('id',$ids)->where('status','active')->orderBy('display_name')->get(['id','display_name']);
         $reports=DB::table('tagore_report_records')->whereIn('institution_id',$ids)->orderByDesc('id')->limit(100)->get();
-        return view('tagore.reports.index',compact('institutions','reports'));
+        return view('tagore.reports.index',compact('institutions','reports','roles'));
     }
 
     public function save(Request $request)
