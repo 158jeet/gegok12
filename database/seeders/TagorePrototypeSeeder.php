@@ -174,7 +174,7 @@ class TagorePrototypeSeeder extends Seeder
             $departmentCode = match ($membership->role_code) {
                 'TEACHER' => 'ACADEMIC',
                 'ACCOUNTS' => 'ACCOUNTS',
-                'OWNER', 'PRINCIPAL', 'COORDINATOR' => 'ADMINISTRATION',
+                'OWNER', 'PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR' => 'ADMINISTRATION',
                 'CRM_MANAGER', 'ADMISSIONS', 'TELECALLER', 'MARKETING' => 'ADMISSIONS',
                 default => null,
             };
