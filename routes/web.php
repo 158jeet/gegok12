@@ -523,6 +523,87 @@ if (app()->environment('testing')) {
                 }
             }
 
+            // Exercise an actual homework attachment download for the selected student,
+            // but only when a published assignment and a stored attachment already exist.
+            if ($studentId && $roles->intersect(['PARENT', 'STUDENT'])->isNotEmpty()
+                && \\Illuminate\\Support\\Facades\\Schema::hasTable('student_homework')
+                && \\Illuminate\\Support\\Facades\\Schema::hasTable('homeworks')) {
+                $submissions = \\Illuminate\\Support\\Facades\\DB::table('student_homework as sh')
+                    ->join('homeworks as h', 'h.id', '=', 'sh.homework_id')
+                    ->where('sh.user_id', $studentId)
+                    ->where('h.school_id', $student->school_id)
+                    ->where('h.status', 'publish')
+                    ->whereNull('h.deleted_at')
+                    ->orderByDesc('sh.id')
+                    ->get(['sh.id', 'sh.attachment']);
+                foreach ($submissions as $submission) {
+                    $attachments = json_decode((string) $submission->attachment, true) ?: [];
+                    foreach ($attachments as $index => $path) {
+                        if (is_string($path) && str_starts_with($path, 'homework-submissions/')
+                            && \\Illuminate\\Support\\Facades\\Storage::disk('local')->exists($path)) {
+                            $details->push(['uri' => '/tagore/homework/submissions/' . (int) $submission->id . '/attachments/' . (int) $index]);
+                            break 2;
+                        }
+                    }
+                }
+            }
+
+            // Exercise staff-accessible institution document downloads separately from
+            // the student-profile document route above.
+            if ($roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER', 'HR', 'ACCOUNTS'])->isNotEmpty()
+                && \\Illuminate\\Support\\Facades\\Schema::hasTable('tagore_document_records')) {
+                $institutionDocument = \\Illuminate\\Support\\Facades\\DB::table('tagore_document_records')
+                    ->where('institution_id', $institutionId)->where('status', 'active')
+                    ->where(fn ($q) => $q->whereNull('owner_type')->orWhere('owner_type', 'institution'))
+                    ->orderByDesc('id')->first(['id', 'path']);
+                if ($institutionDocument && \\Illuminate\\Support\\Facades\\Storage::disk('private')->exists($institutionDocument->path)) {
+                    $details->push(['uri' => '/tagore/documents/' . (int) $institutionDocument->id . '/download']);
+                }
+            }
+
+            // Test the one-time gate-pass verification endpoint with a disposable,
+            // approved token. This mutation is confined to the testing database and
+            // deliberately runs only in the Owner inventory.
+            if ($roles->contains('OWNER') && $studentId
+                && \\Illuminate\\Support\\Facades\\Schema::hasTable('tagore_security_gatepasses')) {
+                $gatepassToken = \\Illuminate\\Support\\Str::random(64);
+                $gatepassId = \\Illuminate\\Support\\Facades\\DB::table('tagore_security_gatepasses')->insertGetId([
+                    'institution_id' => $institutionId,
+                    'student_id' => $studentId,
+                    'pass_type' => 'E2E route verification',
+                    'reason' => 'Disposable acceptance fixture; no real-world access granted.',
+                    'valid_from' => now()->subMinute(),
+                    'valid_until' => now()->addMinutes(10),
+                    'token_hash' => hash('sha256', $gatepassToken),
+                    'status' => 'approved',
+                    'approved_by' => (int) $user->id,
+                    'verified_at' => null,
+                    'created_at' => now(),
+                    'updated_at' => now(),
+                ]);
+                if ($gatepassId) {
+                    $details->push(['uri' => '/tagore/security/gatepass/verify/' . $gatepassToken]);
+                }
+            }
+
+            // A signed website preview is included only when the institution has a
+            // real page and the corresponding website site record.
+            if ($roles->intersect(['OWNER', 'PRINCIPAL'])->isNotEmpty()
+                && \\Illuminate\\Support\\Facades\\Schema::hasTable('tagore_cms_pages')
+                && \\Illuminate\\Support\\Facades\\Schema::hasTable('tagore_website_sites')) {
+                $previewPageId = \\Illuminate\\Support\\Facades\\DB::table('tagore_cms_pages as p')
+                    ->join('tagore_website_sites as s', 's.institution_id', '=', 'p.institution_id')
+                    ->where('p.institution_id', $institutionId)
+                    ->where('s.status', 'active')
+                    ->orderByDesc('p.id')->value('p.id');
+                if ($previewPageId) {
+                    $signedPreview = \\Illuminate\\Support\\Facades\\URL::temporarySignedRoute(
+                        'tagore.website.preview', now()->addMinutes(10), ['pageId' => (int) $previewPageId]
+                    );
+                    $details->push(['uri' => parse_url($signedPreview, PHP_URL_PATH) . '?' . parse_url($signedPreview, PHP_URL_QUERY)]);
+                }
+            }
+
             // Employees may download only their own payslip from the staff self-service route.
             if (\Illuminate\Support\Facades\Schema::hasTable('tagore_payroll_items')
                 && \Illuminate\Support\Facades\Schema::hasColumn('tagore_payroll_items', 'user_id')) {
