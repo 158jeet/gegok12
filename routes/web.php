@@ -594,7 +594,6 @@ if (app()->environment('testing')) {
                 $previewPageId = \Illuminate\Support\Facades\DB::table('tagore_cms_pages as p')
                     ->join('tagore_website_sites as s', 's.institution_id', '=', 'p.institution_id')
                     ->where('p.institution_id', $institutionId)
-                    ->where('s.status', 'active')
                     ->orderByDesc('p.id')->value('p.id');
                 if ($previewPageId) {
                     $signedPreview = \Illuminate\Support\Facades\URL::temporarySignedRoute(
