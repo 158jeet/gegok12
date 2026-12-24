@@ -286,6 +286,51 @@ class ParentDashboardController extends Controller
         return view('tagore.parent-calendar', compact('events'));
     }
 
+
+    public function studyCenter(Request $request): View
+    {
+        $userId = (int) $request->user()->id;
+        abort_unless($this->roles($userId)->contains('PARENT'), 403);
+
+        $children = DB::table('tagore_parent_students as ps')
+            ->join('users as child', 'child.id', '=', 'ps.student_id')
+            ->where('ps.parent_user_id', $userId)->where('ps.status', 'active')
+            ->where('child.status', 'active')->whereNull('child.deleted_at')
+            ->orderBy('child.name')
+            ->get(['child.id as student_id', 'child.name as student_name', 'child.school_id']);
+
+        $institutions = DB::table('tagore_institutions')
+            ->whereIn('school_id', $children->pluck('school_id')->unique())
+            ->where('status', 'active')->whereNull('deleted_at')
+            ->get(['id', 'school_id', 'display_name']);
+
+        $courses = $institutions->isEmpty() ? collect() : DB::table('tagore_course_records as c')
+            ->join('tagore_institutions as i', 'i.id', '=', 'c.institution_id')
+            ->whereIn('c.institution_id', $institutions->pluck('id'))
+            ->where('c.status', 'active')->where('i.status', 'active')->whereNull('i.deleted_at')
+            ->orderBy('c.title')
+            ->get(['c.id', 'c.institution_id', 'c.title', 'c.code', 'c.description', 'c.grade_range', 'c.fee', 'i.display_name as institution']);
+
+        $studentIds = $children->pluck('student_id');
+        $enrollments = $studentIds->isEmpty() ? collect() : DB::table('tagore_course_enrollments as ce')
+            ->join('tagore_course_records as c', 'c.id', '=', 'ce.course_id')
+            ->join('users as child', 'child.id', '=', 'ce.student_id')
+            ->whereIn('ce.student_id', $studentIds)->where('ce.status', 'active')
+            ->where('c.status', 'active')
+            ->get(['ce.course_id', 'ce.student_id', 'ce.progress', 'ce.enrolled_at', 'child.name as student_name'])
+            ->groupBy('course_id');
+
+        $content = $institutions->isEmpty() ? collect() : DB::table('tagore_content_records as cr')
+            ->join('tagore_institutions as i', 'i.id', '=', 'cr.institution_id')
+            ->whereIn('cr.institution_id', $institutions->pluck('id'))
+            ->where('cr.status', 'published')->where('i.status', 'active')->whereNull('i.deleted_at')
+            ->orderByDesc('cr.id')
+            ->limit(100)
+            ->get(['cr.id', 'cr.institution_id', 'cr.title', 'cr.content_type', 'cr.path', 'cr.grade_range', 'cr.subject', 'i.display_name as institution']);
+
+        return view('tagore.parent-study-center', compact('children', 'courses', 'enrollments', 'content'));
+    }
+
     private function roles(int $userId)
     {
         return DB::table('tagore_user_roles as ur')
