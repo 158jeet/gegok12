@@ -24,8 +24,19 @@ async function inspectPage(page, role, index, findings, viewportName) {
     overflowElements: [...document.querySelectorAll('body *')].map(el => {
       const r = el.getBoundingClientRect();
       const style = getComputedStyle(el);
-      return {tag:el.tagName.toLowerCase(),id:el.id||'',className:typeof el.className==='string'?el.className.slice(0,120):'',left:Math.round(r.left*100)/100,right:Math.round(r.right*100)/100,width:Math.round(r.width*100)/100,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth,overflowX:style.overflowX,display:style.display,position:style.position};
-    }).filter(el => el.right > innerWidth + 1 || el.scrollWidth > el.clientWidth + 2).slice(0,30),
+      const isHorizontalScroller = ['auto','scroll'].includes(style.overflowX) && el.scrollWidth > el.clientWidth + 2;
+      let ancestor = el.parentElement;
+      let insideHorizontalScroller = false;
+      while (ancestor && ancestor !== document.body) {
+        const ancestorStyle = getComputedStyle(ancestor);
+        if (['auto','scroll'].includes(ancestorStyle.overflowX) && ancestor.scrollWidth > ancestor.clientWidth + 2) {
+          insideHorizontalScroller = true;
+          break;
+        }
+        ancestor = ancestor.parentElement;
+      }
+      return {tag:el.tagName.toLowerCase(),id:el.id||'',className:typeof el.className==='string'?el.className.slice(0,120):'',left:Math.round(r.left*100)/100,right:Math.round(r.right*100)/100,width:Math.round(r.width*100)/100,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth,overflowX:style.overflowX,display:style.display,position:style.position,isHorizontalScroller,insideHorizontalScroller};
+    }).filter(el => (!el.insideHorizontalScroller && el.right > innerWidth + 1) || (!el.insideHorizontalScroller && !el.isHorizontalScroller && el.scrollWidth > el.clientWidth + 2)).slice(0,30),
     title: document.title,
     headings: [...document.querySelectorAll('h1,h2,h3,h4')].map(el => ({level:el.tagName.toLowerCase(),text:(el.innerText||'').trim()})).filter(x=>x.text),
     navigation: [...document.querySelectorAll('nav,aside,[role=navigation]')].map(el=>(el.innerText||'').replace(/\s+/g,' ').trim().slice(0,1600)).filter(Boolean),
