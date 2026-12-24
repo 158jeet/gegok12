@@ -287,6 +287,55 @@ class ParentDashboardController extends Controller
     }
 
 
+
+    public function gallery(Request $request): View
+    {
+        $userId = (int) $request->user()->id;
+        abort_unless($this->roles($userId)->contains('PARENT'), 403);
+
+        $scopes = DB::table('tagore_parent_students as ps')
+            ->join('users as child', 'child.id', '=', 'ps.student_id')
+            ->leftJoin('student_academics as sa', function ($join) {
+                $join->on('sa.user_id', '=', 'child.id')->on('sa.school_id', '=', 'child.school_id')
+                    ->whereNull('sa.deleted_at');
+            })
+            ->leftJoin('academic_years as ay', function ($join) {
+                $join->on('ay.id', '=', 'sa.academic_year_id')->where('ay.status', 1)->whereNull('ay.deleted_at');
+            })
+            ->join('tagore_institutions as i', 'i.school_id', '=', 'child.school_id')
+            ->where('ps.parent_user_id', $userId)->where('ps.status', 'active')
+            ->where('child.status', 'active')->whereNull('child.deleted_at')
+            ->where('i.status', 'active')->whereNull('i.deleted_at')
+            ->select('child.id as student_id', 'child.school_id', 'sa.academic_year_id',
+                'sa.standardLink_id as standard_id', 'i.display_name as institution')
+            ->distinct()->get();
+
+        $photos = $scopes->isEmpty() ? collect() : DB::table('event_galleries as g')
+            ->join('events as e', 'e.id', '=', 'g.event_id')
+            ->whereIn('g.school_id', $scopes->pluck('school_id')->unique())
+            ->where('e.status', 'active')->whereNull('e.deleted_at')
+            ->where(function ($query) use ($scopes) {
+                foreach ($scopes as $scope) {
+                    $query->orWhere(function ($match) use ($scope) {
+                        $match->where('e.school_id', $scope->school_id)
+                            ->where(function ($audience) use ($scope) {
+                                $audience->where('e.select_type', 'school')
+                                    ->orWhere(function ($class) use ($scope) {
+                                        $class->where('e.select_type', 'class')
+                                            ->where('e.academic_year_id', $scope->academic_year_id)
+                                            ->where('e.standard_id', $scope->standard_id);
+                                    });
+                            });
+                    });
+                }
+            })
+            ->orderByDesc('g.id')
+            ->paginate(48)
+            ->withQueryString();
+
+        return view('tagore.parent-gallery', compact('photos'));
+    }
+
     public function studyCenter(Request $request): View
     {
         $userId = (int) $request->user()->id;
