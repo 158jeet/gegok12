@@ -234,16 +234,17 @@ class ParentDashboardController extends Controller
         // Resolve only active academic scopes for this parent's currently linked children.
         $scopes = DB::table('tagore_parent_students as ps')
             ->join('users as child', 'child.id', '=', 'ps.student_id')
-            ->join('student_academics as sa', function ($join) {
-                $join->on('sa.user_id', '=', 'child.id')->on('sa.school_id', '=', 'child.school_id');
+            ->leftJoin('student_academics as sa', function ($join) {
+                $join->on('sa.user_id', '=', 'child.id')->on('sa.school_id', '=', 'child.school_id')
+                    ->whereNull('sa.deleted_at');
             })
-            ->join('academic_years as ay', 'ay.id', '=', 'sa.academic_year_id')
+            ->leftJoin('academic_years as ay', function ($join) {
+                $join->on('ay.id', '=', 'sa.academic_year_id')->where('ay.status', 1)->whereNull('ay.deleted_at');
+            })
             ->join('tagore_institutions as i', 'i.school_id', '=', 'child.school_id')
             ->where('ps.parent_user_id', $userId)->where('ps.status', 'active')
             ->where('child.status', 'active')->whereNull('child.deleted_at')
-            ->whereNull('sa.deleted_at')->where('ay.status', 1)->whereNull('ay.deleted_at')
             ->where('i.status', 'active')->whereNull('i.deleted_at')
-            ->whereNotNull('sa.standardLink_id')
             ->select('child.id as student_id', 'child.name as student_name', 'child.school_id',
                 'sa.academic_year_id', 'sa.standardLink_id as standard_id', 'i.display_name as institution')
             ->distinct()->get();
