@@ -26,7 +26,7 @@ class TagoreParentGalleryTest extends TestCase
             'school_id' => $schoolId, 'academic_year_id' => $academic->academic_year_id,
             'standard_id' => null, 'batch' => 'Parent gallery QA', 'select_type' => 'school',
             'title' => 'Parent QA Annual Day', 'description' => 'Gallery fixture',
-            'category' => 'cultural', 'location' => 'Auditorium', 'color' => '#315b8a',
+            'category' => 'culturals', 'location' => 'Auditorium', 'color' => '#315b8a',
             'start_date' => now()->subDay(), 'end_date' => now()->subDay()->addHour(),
             'allDay' => 0, 'status' => 'active', 'created_by' => $owner->id,
             'updated_by' => $owner->id, 'created_at' => now(), 'updated_at' => now(),
