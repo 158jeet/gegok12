@@ -814,8 +814,28 @@
       } else {
         item.style.setProperty('display', 'none', 'important');
       }
-      if (matched && query) matches++;
+      if (matched && query) {
+        matches++;
+        // A result inside a compacted dashboard panel must become visible.
+        // Only reopen panels that this filter itself closed; preserve panels
+        // the user had already opened manually.
+        let ancestor = item.parentElement;
+        while (ancestor) {
+          if (ancestor.tagName === 'DETAILS' && !ancestor.open) {
+            ancestor.dataset.searchOpenedByFilter = '1';
+            ancestor.open = true;
+          }
+          ancestor = ancestor.parentElement;
+        }
+      }
     });
+
+    if (!query) {
+      document.querySelectorAll('details[data-search-opened-by-filter="1"]').forEach(details => {
+        details.open = false;
+        delete details.dataset.searchOpenedByFilter;
+      });
+    }
 
     groups.forEach(group => {
       const items = Array.from(group.querySelectorAll('.tg-module, .tg-list-item, .tg-kpi, .tg-side-link'));
