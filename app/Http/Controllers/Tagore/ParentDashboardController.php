@@ -336,6 +336,48 @@ class ParentDashboardController extends Controller
         return view('tagore.parent-gallery', compact('photos'));
     }
 
+    public function documents(Request $request): View
+    {
+        $userId = (int) $request->user()->id;
+        $roles = $this->roles($userId);
+        abort_unless($roles->contains('PARENT'), 403);
+
+        $children = DB::table('tagore_parent_students as ps')
+            ->join('users as child', 'child.id', '=', 'ps.student_id')
+            ->where('ps.parent_user_id', $userId)->where('ps.status', 'active')
+            ->where('child.status', 'active')->whereNull('child.deleted_at')
+            ->orderBy('child.name')
+            ->get(['child.id as student_id', 'child.name as student_name', 'child.school_id']);
+
+        $institutions = DB::table('tagore_institutions')
+            ->whereIn('school_id', $children->pluck('school_id')->unique())
+            ->where('status', 'active')->whereNull('deleted_at')
+            ->get(['id', 'school_id', 'display_name']);
+
+        $documents = $children->isEmpty() || $institutions->isEmpty()
+            ? collect()
+            : DB::table('tagore_document_records as d')
+                ->join('users as child', 'child.id', '=', 'd.owner_id')
+                ->join('tagore_institutions as i', 'i.id', '=', 'd.institution_id')
+                ->whereIn('d.owner_id', $children->pluck('student_id'))
+                ->whereIn('d.institution_id', $institutions->pluck('id'))
+                ->where(fn ($query) => $query->whereNull('d.owner_type')
+                    ->orWhereIn('d.owner_type', ['student', 'student_profile', 'student_record']))
+                ->where('d.status', 'active')->where('child.status', 'active')
+                ->whereNull('child.deleted_at')->where('i.status', 'active')->whereNull('i.deleted_at')
+                ->orderByDesc('d.updated_at')
+                ->limit(200)
+                ->get(['d.id', 'd.owner_id', 'd.title', 'd.document_type', 'd.version',
+                    'd.access_json', 'd.updated_at', 'child.name as student_name',
+                    'i.display_name as institution'])
+                ->filter(function ($document) use ($roles) {
+                    $access = json_decode((string) $document->access_json, true) ?: [];
+                    return empty($access['roles']) || $roles->intersect((array) $access['roles'])->isNotEmpty();
+                })->values();
+
+        return view('tagore.parent-documents', compact('children', 'documents'));
+    }
+
     public function studyCenter(Request $request): View
     {
         $userId = (int) $request->user()->id;
