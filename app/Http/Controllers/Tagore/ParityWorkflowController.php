@@ -937,22 +937,113 @@ class ParityWorkflowController extends Controller
         return back()->with('success','Timetable slot saved after teacher, room and class-period conflict checks.');
     }
 
+    public function suggestSubstitutions(Request $request)
+    {
+        [$roles, $ids] = $this->scope($request);
+        $this->allow($roles, ['OWNER', 'PRINCIPAL', 'COORDINATOR']);
+        $data = $request->validate([
+            'slot_id' => ['required', 'integer'],
+            'substitution_date' => ['required', 'date', 'after_or_equal:today'],
+        ]);
+        $slot = DB::table('tagore_timetable_slots')->where('id', $data['slot_id'])
+            ->whereIn('institution_id', $ids)->where('status', 'active')->first();
+        abort_unless($slot, 404);
+        abort_unless((int) $slot->day_of_week === (int) Carbon::parse($data['substitution_date'])->dayOfWeekIso, 422,
+            'The selected date does not match this timetable slot day.');
+        abort_if(DB::table('tagore_timetable_substitutions')->where('slot_id', $slot->id)
+            ->where('substitution_date', $data['substitution_date'])->whereIn('status', ['pending', 'approved'])->exists(),
+            409, 'A pending or approved substitute is already recorded for this slot and date.');
+
+        $institution = DB::table('tagore_institutions')->where('id', $slot->institution_id)->first(['school_id']);
+        abort_unless($institution, 404);
+
+        $candidates = DB::table('tagore_user_roles as ur')
+            ->join('tagore_roles as role', 'role.id', '=', 'ur.role_id')
+            ->join('users as u', 'u.id', '=', 'ur.user_id')
+            ->where('ur.institution_id', $slot->institution_id)
+            ->where('ur.status', 'active')->where('role.code', 'TEACHER')->where('role.status', 'active')
+            ->where('u.status', 'active')->whereNull('u.deleted_at')
+            ->where('u.id', '!=', $slot->teacher_id)
+            ->where(fn ($query) => $query->whereNull('ur.start_date')->orWhereDate('ur.start_date', '<=', $data['substitution_date']))
+            ->where(fn ($query) => $query->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', $data['substitution_date']))
+            ->whereNotExists(function ($query) use ($slot) {
+                $query->selectRaw('1')->from('tagore_timetable_slots as busy')
+                    ->whereColumn('busy.teacher_id', 'u.id')
+                    ->where('busy.institution_id', $slot->institution_id)
+                    ->where('busy.academic_year_id', $slot->academic_year_id)
+                    ->where('busy.day_of_week', $slot->day_of_week)
+                    ->where('busy.status', 'active')
+                    ->where('busy.starts_at', '<', $slot->ends_at)
+                    ->where('busy.ends_at', '>', $slot->starts_at);
+            })
+            ->whereNotExists(function ($query) use ($slot, $data) {
+                $query->selectRaw('1')->from('tagore_timetable_substitutions as busy_sub')
+                    ->join('tagore_timetable_slots as busy_slot', 'busy_slot.id', '=', 'busy_sub.slot_id')
+                    ->whereColumn('busy_sub.substitute_teacher_id', 'u.id')
+                    ->where('busy_sub.institution_id', $slot->institution_id)
+                    ->where('busy_sub.substitution_date', $data['substitution_date'])
+                    ->whereIn('busy_sub.status', ['pending', 'approved'])
+                    ->where('busy_slot.starts_at', '<', $slot->ends_at)
+                    ->where('busy_slot.ends_at', '>', $slot->starts_at);
+            })
+            ->whereNotExists(function ($query) use ($institution, $data) {
+                $query->selectRaw('1')->from('teacher_leave_applications as leave')
+                    ->whereColumn('leave.user_id', 'u.id')
+                    ->where('leave.school_id', $institution->school_id)
+                    ->whereNull('leave.deleted_at')->where('leave.status', 'approved')
+                    ->whereDate('leave.from_date', '<=', $data['substitution_date'])
+                    ->whereDate('leave.to_date', '>=', $data['substitution_date']);
+            })
+            ->select('u.id', 'u.name')
+            ->selectSub(function ($query) use ($slot) {
+                $query->from('tagore_timetable_slots as workload')->selectRaw('COUNT(*)')
+                    ->whereColumn('workload.teacher_id', 'u.id')
+                    ->where('workload.institution_id', $slot->institution_id)
+                    ->where('workload.academic_year_id', $slot->academic_year_id)
+                    ->where('workload.status', 'active');
+            }, 'weekly_load')
+            ->selectSub(function ($query) use ($slot) {
+                $query->from('tagore_timetable_slots as subject_load')->selectRaw('COUNT(*)')
+                    ->whereColumn('subject_load.teacher_id', 'u.id')
+                    ->where('subject_load.institution_id', $slot->institution_id)
+                    ->where('subject_load.academic_year_id', $slot->academic_year_id)
+                    ->where('subject_load.subject_id', $slot->subject_id)
+                    ->where('subject_load.status', 'active');
+            }, 'subject_matches')
+            ->distinct()->orderByDesc('subject_matches')->orderBy('weekly_load')->orderBy('u.name')
+            ->limit(25)->get();
+
+        return response()->json([
+            'slot' => ['id' => (int) $slot->id, 'starts_at' => $slot->starts_at, 'ends_at' => $slot->ends_at],
+            'suggestions' => $candidates->map(fn ($teacher) => [
+                'id' => (int) $teacher->id,
+                'name' => $teacher->name,
+                'weekly_load' => (int) $teacher->weekly_load,
+                'subject_matches' => (int) $teacher->subject_matches,
+                'reason' => (int) $teacher->subject_matches > 0 ? 'Subject experience' : 'Free period',
+            ])->values(),
+        ]);
+    }
+
     public function requestSubstitution(Request $request)
     {
         [$roles,$ids]=$this->scope($request); $this->allow($roles,['OWNER','PRINCIPAL','COORDINATOR']);
-        $d=$request->validate(['slot_id'=>'required|integer','substitute_teacher_id'=>'required|integer','substitution_date'=>'required|date','reason'=>'required|string|max:500']);
+        $d=$request->validate(['slot_id'=>'required|integer','substitute_teacher_id'=>'required|integer','substitution_date'=>'required|date|after_or_equal:today','reason'=>'required|string|max:500']);
         $slot=DB::table('tagore_timetable_slots')->where('id',$d['slot_id'])->whereIn('institution_id',$ids)->where('status','active')->first();
         abort_unless($slot,404);
         abort_unless($this->hasRole((int)$d['substitute_teacher_id'],'TEACHER',(int)$slot->institution_id),422,'Substitute must be an active teacher in the same institution.');
         abort_if((int)$slot->teacher_id===(int)$d['substitute_teacher_id'],422,'Substitute teacher must differ from the original teacher.');
         abort_unless((int)$slot->day_of_week === (int) Carbon::parse($d['substitution_date'])->dayOfWeekIso,422,'The selected date does not match this timetable slot day.');
+        abort_if(DB::table('tagore_timetable_substitutions')->where('slot_id',$slot->id)->where('substitution_date',$d['substitution_date'])->whereIn('status',['pending','approved'])->exists(),409,'A pending or approved substitute is already recorded for this slot and date.');
+        $schoolId=(int)DB::table('tagore_institutions')->where('id',$slot->institution_id)->value('school_id');
+        abort_if(DB::table('teacher_leave_applications')->where('user_id',$d['substitute_teacher_id'])->where('school_id',$schoolId)->whereNull('deleted_at')->where('status','approved')->whereDate('from_date','<=',$d['substitution_date'])->whereDate('to_date','>=',$d['substitution_date'])->exists(),422,'Substitute teacher is on approved leave for this date.');
         $regularConflict=DB::table('tagore_timetable_slots')->where('institution_id',$slot->institution_id)->where('academic_year_id',$slot->academic_year_id)
             ->where('teacher_id',$d['substitute_teacher_id'])->where('day_of_week',$slot->day_of_week)->where('status','active')
             ->where('starts_at','<',$slot->ends_at)->where('ends_at','>',$slot->starts_at)->exists();
         abort_if($regularConflict,422,'Substitute teacher already has a regular class during this period.');
         $conflict=DB::table('tagore_timetable_substitutions as s')->join('tagore_timetable_slots as t','t.id','=','s.slot_id')
             ->where('s.institution_id',$slot->institution_id)->where('s.substitution_date',$d['substitution_date'])
-            ->where('s.substitute_teacher_id',$d['substitute_teacher_id'])->where('s.status','approved')
+            ->where('s.substitute_teacher_id',$d['substitute_teacher_id'])->whereIn('s.status',['pending','approved'])
             ->where('t.starts_at','<',$slot->ends_at)->where('t.ends_at','>',$slot->starts_at)->exists();
         abort_if($conflict,422,'Substitute teacher already has an approved overlapping class on this date.');
         DB::table('tagore_timetable_substitutions')->insert([
@@ -978,9 +1069,12 @@ class ParityWorkflowController extends Controller
                     ->where('teacher_id',$s->substitute_teacher_id)->where('day_of_week',$slot->day_of_week)->where('status','active')
                     ->where('starts_at','<',$slot->ends_at)->where('ends_at','>',$slot->starts_at)->exists();
                 abort_if($regularConflict,422,'Substitute teacher has a regular timetable conflict.');
+                $schoolId=(int)DB::table('tagore_institutions')->where('id',$s->institution_id)->value('school_id');
+                abort_if(DB::table('teacher_leave_applications')->where('user_id',$s->substitute_teacher_id)->where('school_id',$schoolId)->whereNull('deleted_at')->where('status','approved')->whereDate('from_date','<=',$s->substitution_date)->whereDate('to_date','>=',$s->substitution_date)->exists(),422,'Substitute teacher is on approved leave for this date.');
+                abort_if(DB::table('tagore_timetable_substitutions')->where('slot_id',$s->slot_id)->where('substitution_date',$s->substitution_date)->where('status','approved')->where('id','!=',$s->id)->exists(),409,'Another substitute is already approved for this slot and date.');
                 $conflict=DB::table('tagore_timetable_substitutions as other')->join('tagore_timetable_slots as t','t.id','=','other.slot_id')
                     ->where('other.institution_id',$s->institution_id)->where('other.substitution_date',$s->substitution_date)
-                    ->where('other.substitute_teacher_id',$s->substitute_teacher_id)->where('other.status','approved')->where('other.id','!=',$s->id)
+                    ->where('other.substitute_teacher_id',$s->substitute_teacher_id)->whereIn('other.status',['pending','approved'])->where('other.id','!=',$s->id)
                     ->where('t.starts_at','<',$slot->ends_at)->where('t.ends_at','>',$slot->starts_at)->exists();
                 abort_if($conflict,422,'Substitute teacher has an overlapping approved class.');
             }

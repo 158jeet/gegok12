@@ -315,6 +315,7 @@ Route::post('/cashier/refund-requests/{refundRequestId}/decision', [CashierContr
     Route::patch('/parity-workflows/mess/purchase-orders/{id}/approve', [ParityWorkflowController::class, 'approveMessPurchaseOrder'])->whereNumber('id')->name('tagore.parity-workflows.mess.purchase-orders.approve');
     Route::patch('/parity-workflows/mess/purchase-orders/{id}/receive', [ParityWorkflowController::class, 'receiveMessPurchaseOrder'])->whereNumber('id')->name('tagore.parity-workflows.mess.purchase-orders.receive');
     Route::post('/parity-workflows/timetable/slots', [ParityWorkflowController::class, 'storeTimetableSlot'])->name('tagore.parity-workflows.timetable.slots.store');
+    Route::get('/parity-workflows/timetable/substitutions/suggestions', [ParityWorkflowController::class, 'suggestSubstitutions'])->name('tagore.parity-workflows.timetable.substitutions.suggestions');
     Route::post('/parity-workflows/timetable/substitutions', [ParityWorkflowController::class, 'requestSubstitution'])->name('tagore.parity-workflows.timetable.substitutions.store');
     Route::patch('/parity-workflows/timetable/substitutions/{substitutionId}/decision', [ParityWorkflowController::class, 'decideSubstitution'])->whereNumber('substitutionId')->name('tagore.parity-workflows.timetable.substitutions.decision');
     Route::post('/parity-workflows/library/reservations', [ParityWorkflowController::class, 'reserveBook'])->name('tagore.parity-workflows.library.reservations.store');
@@ -388,6 +389,8 @@ Route::post('/cashier/refund-requests/{refundRequestId}/decision', [CashierContr
     Route::patch('/hostel/outpasses/{outpassId}/decision', [HostelController::class, 'decideOutpass'])->whereNumber('outpassId')->name('tagore.hostel.outpasses.decision');
     Route::post('/hostel/mess/menu', [HostelController::class, 'saveMessMenu'])->name('tagore.hostel.mess.menu');
     Route::post('/hostel/mess/attendance', [HostelController::class, 'recordMeal'])->name('tagore.hostel.mess.attendance');
+    Route::post('/hostel/welfare-checkins', [HostelController::class, 'storeWelfareCheckin'])->name('tagore.hostel.welfare.store');
+    Route::patch('/hostel/welfare-checkins/{checkinId}', [HostelController::class, 'updateWelfareFollowup'])->whereNumber('checkinId')->name('tagore.hostel.welfare.update');
     Route::post('/hostel/laundry', [HostelController::class, 'storeLaundry'])->name('tagore.hostel.laundry.store');
     Route::patch('/hostel/laundry/{ticketId}', [HostelController::class, 'updateLaundry'])->whereNumber('ticketId')->name('tagore.hostel.laundry.update');
     Route::post('/hostel/incidents', [HostelController::class, 'storeIncident'])->name('tagore.hostel.incidents.store');

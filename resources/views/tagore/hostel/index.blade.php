@@ -54,6 +54,7 @@
     <div class="tg-card tg-kpi"><div class="tg-hostel-stat"><strong>{{ number_format($stats['occupied']) }} / {{ number_format($stats['beds']) }}</strong><span>Occupied beds</span></div></div>
     <div class="tg-card tg-kpi"><div class="tg-hostel-stat"><strong>{{ number_format($stats['pending_outpasses']) }}</strong><span>Outpasses awaiting decision</span></div></div>
     <div class="tg-card tg-kpi"><div class="tg-hostel-stat"><strong>{{ number_format($stats['open_incidents'] + $stats['open_maintenance']) }}</strong><span>Open incidents & maintenance</span></div></div>
+    <div class="tg-card tg-kpi"><div class="tg-hostel-stat"><strong>{{ number_format($stats['open_welfare_followups']) }}</strong><span>Resident wellbeing follow-ups</span></div></div>
   </section>
 
   <section class="tg-section">
@@ -197,6 +198,52 @@
     </div>
     @endif
   </section>
+
+  @if($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','HOSTEL','HOSTEL_SUPERINTENDENT','WARDEN'])->isNotEmpty())
+  <section class="tg-section tg-two">
+    <div class="tg-card tg-hostel-form">
+      <h3>Resident wellbeing check-in</h3>
+      <p class="tg-list-meta">Record a brief morale check-in. Low or distressed ratings automatically create a follow-up for the hostel team.</p>
+      <form method="POST" action="{{ route('tagore.hostel.welfare.store') }}" class="tg-form">@csrf
+        <input type="hidden" name="institution_id" value="{{ $institutionId }}">
+        <div class="tg-grid">
+          <label class="tg-field"><span>Resident</span><select name="student_id" required>@foreach($allocations as $a)<option value="{{ $a->student_id }}">{{ $a->student_name }} · {{ $a->hostel_name }}/{{ $a->room_no }}</option>@endforeach</select></label>
+          <label class="tg-field"><span>Check-in date</span><input type="date" name="checkin_date" value="{{ today()->toDateString() }}" max="{{ today()->toDateString() }}" required></label>
+          <label class="tg-field"><span>How is the resident feeling?</span><select name="mood" required><option value="positive">Positive</option><option value="stable" selected>Stable</option><option value="low">Low</option><option value="distressed">Distressed</option></select></label>
+          <label class="tg-field"><span>Wellbeing score (1–5)</span><input type="number" name="score" min="1" max="5" value="3" required></label>
+          <label class="tg-field"><span>Notes / support requested</span><textarea name="notes" maxlength="2000" placeholder="Brief, factual notes for the authorised hostel team"></textarea></label>
+          <label class="tg-field"><span>Follow-up</span><select name="follow_up_required"><option value="0">Not required</option><option value="1">Please follow up</option></select></label>
+        </div>
+        <button class="tg-btn primary">Save wellbeing check-in</button>
+      </form>
+    </div>
+    <div class="tg-card tg-hostel-table-wrap" style="padding:16px">
+      <h3>Resident wellbeing & follow-up register</h3>
+      <table class="tg-hostel-table"><thead><tr><th>Date / resident</th><th>Mood</th><th>Score</th><th>Notes</th><th>Follow-up</th><th>Action</th></tr></thead><tbody>
+      @forelse($welfareCheckins as $checkin)
+        <tr>
+          <td>{{ $checkin->checkin_date }}<div class="tg-list-meta">{{ $checkin->student_name }}</div></td>
+          <td><span class="tg-status {{ $checkin->mood === 'positive' ? 'success' : (in_array($checkin->mood, ['low','distressed'], true) ? 'danger' : 'warning') }}">{{ ucfirst($checkin->mood) }}</span></td>
+          <td>{{ $checkin->score }} / 5</td>
+          <td>{{ $checkin->notes ?: '—' }}</td>
+          <td>{{ ucfirst(str_replace('_', ' ', $checkin->follow_up_status)) }}@if($checkin->follow_up_note)<div class="tg-list-meta">{{ $checkin->follow_up_note }}</div>@endif</td>
+          <td>
+            @if($checkin->follow_up_required && $checkin->follow_up_status !== 'resolved')
+              <form method="POST" action="{{ route('tagore.hostel.welfare.update', $checkin->id) }}" class="tg-form">@csrf @method('PATCH')
+                <select name="follow_up_status"><option value="open" @selected($checkin->follow_up_status === 'open')>Open</option><option value="in_progress" @selected($checkin->follow_up_status === 'in_progress')>In progress</option><option value="resolved">Resolved</option></select>
+                <input name="follow_up_note" maxlength="2000" placeholder="Action / follow-up note" value="{{ $checkin->follow_up_note }}">
+                <button class="tg-btn">Update</button>
+              </form>
+            @else
+              <span class="tg-list-meta">{{ $checkin->reviewer_name ?: $checkin->recorder_name }}</span>
+            @endif
+          </td>
+        </tr>
+      @empty<tr><td colspan="6" class="tg-hostel-empty">No wellbeing check-ins recorded for this institution.</td></tr>@endforelse
+      </tbody></table>
+    </div>
+  </section>
+  @endif
 
   <section class="tg-section">
     @if($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','HOSTEL','HOSTEL_SUPERINTENDENT','WARDEN'])->isNotEmpty())
