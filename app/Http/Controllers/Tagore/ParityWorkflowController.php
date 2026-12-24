@@ -1011,7 +1011,7 @@ class ParityWorkflowController extends Controller
                     ->where('subject_load.status', 'active');
             }, 'subject_matches')
             ->distinct()->orderByDesc('subject_matches')->orderBy('weekly_load')->orderBy('u.name')
-            ->limit(25)->get();
+            ->limit(100)->get();
 
         return response()->json([
             'slot' => ['id' => (int) $slot->id, 'starts_at' => $slot->starts_at, 'ends_at' => $slot->ends_at],
