@@ -12,8 +12,8 @@
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:14px">
         @foreach($photos as $photo)
           <figure style="margin:0;min-width:0">
-            <a href="{{ \Illuminate\Support\Facades\Storage::url($photo->path) }}" target="_blank" rel="noopener"><img src="{{ \Illuminate\Support\Facades\Storage::url($photo->path) }}" alt="{{ $photo->event_title }}" loading="lazy" style="width:100%;height:170px;object-fit:cover;border-radius:12px"></a>
-            <figcaption style="padding:8px 2px"><strong>{{ $photo->event_title }}</strong><small style="display:block">{{ $photo->start_date ? \Carbon\Carbon::parse($photo->start_date)->format('d M Y') : 'School event' }} · {{ $photo->location ?: 'School campus' }}</small></figcaption>
+            <a href="{{ \Illuminate\Support\Facades\Storage::url($photo->path) }}" target="_blank" rel="noopener"><img src="{{ \Illuminate\Support\Facades\Storage::url($photo->path) }}" alt="{{ $photo->title }}" loading="lazy" style="width:100%;height:170px;object-fit:cover;border-radius:12px"></a>
+            <figcaption style="padding:8px 2px"><strong>{{ $photo->title }}</strong><small style="display:block">{{ $photo->start_date ? \Carbon\Carbon::parse($photo->start_date)->format('d M Y') : 'School event' }} · {{ $photo->location ?: 'School campus' }}</small></figcaption>
           </figure>
         @endforeach
       </div>
