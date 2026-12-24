@@ -115,6 +115,7 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::get('/parent/calendar', [ParentDashboardController::class, 'calendar'])->name('tagore.parent.calendar');
     Route::get('/parent/gallery', [ParentDashboardController::class, 'gallery'])->name('tagore.parent.gallery');
     Route::get('/parent/study-center', [ParentDashboardController::class, 'studyCenter'])->name('tagore.parent.study-center');
+    Route::get('/parent/documents', [ParentDashboardController::class, 'documents'])->name('tagore.parent.documents');
     Route::get('/inbox', [\App\Http\Controllers\Tagore\InboxController::class, 'index'])->name('tagore.inbox.index');
     Route::patch('/inbox/{notificationId}/read', [\App\Http\Controllers\Tagore\InboxController::class, 'markRead'])->where('notificationId', '[A-Fa-f0-9-]{36}')->name('tagore.inbox.read');
     Route::post('/inbox/read-all', [\App\Http\Controllers\Tagore\InboxController::class, 'markAllRead'])->name('tagore.inbox.read-all');
