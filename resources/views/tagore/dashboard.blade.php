@@ -469,7 +469,7 @@
       <summary><span>View live operational details</span><span class="tg-list-meta">Attendance, fee follow-ups, timetable, events and transport</span></summary>
     <div class="tg-two" style="margin-top:14px">
       <div class="tg-card" style="padding:18px">
-        <div class="tg-section-head"><div><h3>Class-wise attendance today</h3><p>Present and absent entries recorded in the attendance register</p></div><a class="tg-kpi-link" href="{{ route('tagore.attendance.corrections.index') }}">Attendance →</a></div>
+        <div class="tg-section-head"><div><h3>Class-wise attendance today</h3><p>Present and absent entries recorded in the attendance register</p></div>@if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR'])->isNotEmpty())<a class="tg-kpi-link" href="{{ route('tagore.attendance.corrections.index') }}">Attendance corrections →</a>@endif</div>
         @forelse($dashboardPanels['class_attendance'] as $class)
           <div class="tg-list-item">
             <div style="min-width:110px"><div class="tg-list-title">{{ $class->class_name ?: 'Unassigned class' }} {{ $class->section_name }}</div><div class="tg-list-meta">{{ $class->present }} present · {{ $class->absent }} absent</div></div>
