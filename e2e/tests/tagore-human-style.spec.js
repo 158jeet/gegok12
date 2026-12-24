@@ -663,6 +663,20 @@ test.describe('Tagore ERP human-style authenticated UI', () => {
     await expect(page.getByRole('heading', { name: 'AI test-plan studio' })).toBeVisible();
   });
 
+  test('dashboard search opens collapsed owner panels and restores their default state', async ({ page }) => {
+    await authenticate(page, 'owner');
+    await page.goto('/tagore/dashboard', { waitUntil: 'domcontentloaded' });
+    const panel = page.locator('details[aria-label="Detailed group insights"]');
+    const search = page.locator('#tg-dashboard-search');
+    await expect(panel).toBeVisible();
+    await expect(panel).not.toHaveAttribute('open', '');
+    await search.fill('Platform services');
+    await expect(panel).toHaveAttribute('open', '');
+    await expect(panel).toContainText('Platform services');
+    await search.fill('');
+    await expect(panel).not.toHaveAttribute('open', '');
+  });
+
   test('CCTV connector is restricted to owner/principal and safely reports unconfigured status', async ({ page }) => {
     await authenticate(page, 'owner');
     await page.goto('/tagore/platform', { waitUntil: 'domcontentloaded' });
