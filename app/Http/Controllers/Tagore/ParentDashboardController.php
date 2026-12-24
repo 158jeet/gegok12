@@ -249,7 +249,7 @@ class ParentDashboardController extends Controller
                 'sa.academic_year_id', 'sa.standardLink_id as standard_id', 'i.display_name as institution')
             ->distinct()->get();
 
-        $events = DB::table('events as e')
+        $events = $scopes->isEmpty() ? collect() : DB::table('events as e')
             ->where('e.status', 'active')->whereNull('e.deleted_at')
             ->where(function ($query) use ($scopes) {
                 foreach ($scopes as $scope) {
