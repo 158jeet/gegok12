@@ -226,6 +226,65 @@ class ParentDashboardController extends Controller
         return view('tagore.parent-timetable', compact('children'));
     }
 
+    public function calendar(Request $request): View
+    {
+        $userId = (int) $request->user()->id;
+        abort_unless($this->roles($userId)->contains('PARENT'), 403);
+
+        // Resolve only active academic scopes for this parent's currently linked children.
+        $scopes = DB::table('tagore_parent_students as ps')
+            ->join('users as child', 'child.id', '=', 'ps.student_id')
+            ->join('student_academics as sa', function ($join) {
+                $join->on('sa.user_id', '=', 'child.id')->on('sa.school_id', '=', 'child.school_id');
+            })
+            ->join('academic_years as ay', 'ay.id', '=', 'sa.academic_year_id')
+            ->join('tagore_institutions as i', 'i.school_id', '=', 'child.school_id')
+            ->where('ps.parent_user_id', $userId)->where('ps.status', 'active')
+            ->where('child.status', 'active')->whereNull('child.deleted_at')
+            ->whereNull('sa.deleted_at')->where('ay.status', 1)->whereNull('ay.deleted_at')
+            ->where('i.status', 'active')->whereNull('i.deleted_at')
+            ->whereNotNull('sa.standardLink_id')
+            ->select('child.id as student_id', 'child.name as student_name', 'child.school_id',
+                'sa.academic_year_id', 'sa.standardLink_id as standard_id', 'i.display_name as institution')
+            ->distinct()->get();
+
+        $events = DB::table('events as e')
+            ->where('e.status', 'active')->whereNull('e.deleted_at')
+            ->where(function ($query) use ($scopes) {
+                foreach ($scopes as $scope) {
+                    $query->orWhere(function ($match) use ($scope) {
+                        $match->where('e.school_id', $scope->school_id)
+                            ->where(function ($audience) use ($scope) {
+                                $audience->where('e.select_type', 'school')
+                                    ->orWhere(function ($class) use ($scope) {
+                                        $class->where('e.select_type', 'class')
+                                            ->where('e.academic_year_id', $scope->academic_year_id)
+                                            ->where('e.standard_id', $scope->standard_id);
+                                    });
+                            });
+                    });
+                }
+            })
+            ->orderBy('e.start_date')->orderBy('e.title')
+            ->get(['e.id', 'e.school_id', 'e.title', 'e.description', 'e.category', 'e.location',
+                'e.start_date', 'e.end_date', 'e.allDay', 'e.image', 'e.select_type']);
+
+        $images = DB::table('event_galleries as g')
+            ->join('events as e', 'e.id', '=', 'g.event_id')
+            ->whereIn('g.event_id', $events->pluck('id'))
+            ->whereIn('g.school_id', $scopes->pluck('school_id')->unique())
+            ->where('e.status', 'active')->whereNull('e.deleted_at')
+            ->orderByDesc('g.id')
+            ->get(['g.id', 'g.event_id', 'g.path', 'e.title as event_title']);
+
+        $events->each(function ($event) use ($images, $scopes) {
+            $event->institution = $scopes->firstWhere('school_id', $event->school_id)->institution ?? 'School';
+            $event->photos = $images->where('event_id', $event->id)->values();
+        });
+
+        return view('tagore.parent-calendar', compact('events'));
+    }
+
     private function roles(int $userId)
     {
         return DB::table('tagore_user_roles as ur')
