@@ -307,6 +307,8 @@
         @endforeach
       </div>
     </details>
+    <details class="tg-card tg-details" style="padding:18px;margin-top:14px" aria-label="Detailed group insights">
+      <summary><span>More group insights</span><span class="tg-list-meta">Institution portfolio, runtime health, assurance, alerts and activity</span></summary>
     <div class="tg-two">
       <div class="tg-card" style="padding:18px">
         <div class="tg-section-head"><div><h3>Institution portfolio</h3><p>Live operating signals by school and institution</p></div><span class="tg-status success">Group view</span></div>
@@ -453,6 +455,7 @@
         </div>
       </div>
     </div>
+    </details>
   </section>
   @endif
 
@@ -462,7 +465,9 @@
       <div><h2>Live school operations</h2><p>Today's attendance, fee follow-ups, timetable and campus activity from your permitted institutions.</p></div>
       <span class="tg-status">Updated {{ now()->format('h:i A') }}</span>
     </div>
-    <div class="tg-two">
+    <details class="tg-card tg-details" style="padding:18px" aria-label="Detailed live school operations">
+      <summary><span>View live operational details</span><span class="tg-list-meta">Attendance, fee follow-ups, timetable, events and transport</span></summary>
+    <div class="tg-two" style="margin-top:14px">
       <div class="tg-card" style="padding:18px">
         <div class="tg-section-head"><div><h3>Class-wise attendance today</h3><p>Present and absent entries recorded in the attendance register</p></div><a class="tg-kpi-link" href="{{ route('tagore.attendance.corrections.index') }}">Attendance →</a></div>
         @forelse($dashboardPanels['class_attendance'] as $class)
@@ -521,6 +526,7 @@
       </div>
       @endif
     </div>
+    </details>
   </section>
   @endif
 
@@ -749,7 +755,9 @@
   </section>
   @endif
 <section class="tg-section" aria-label="Additional campus workflows">
-  <div class="tg-module-grid">
+  <details class="tg-card tg-details" style="padding:18px">
+    <summary><span>More campus shortcuts</span><span class="tg-list-meta">Meetings, knowledge and attendance tools</span></summary>
+  <div class="tg-module-grid" style="margin-top:14px">
     @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER','PARENT'])->isNotEmpty())
     <a class="tg-module" href="{{ route('tagore.meetings.index') }}"><b>Parent–teacher meetings</b><span>Schedule conferences, book family slots and record meeting outcomes</span></a>
     @endif
@@ -760,6 +768,7 @@
     <a class="tg-module" href="{{ route('tagore.attendance.qr.index') }}"><b>Attendance pass & scanner</b><span>Issue a single-use pass and verify attendance at the school desk</span></a>
     @endif
   </div>
+  </details>
 </section>
 </main>
 </div>
