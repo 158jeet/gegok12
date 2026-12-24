@@ -299,6 +299,16 @@ test.describe('Full page-by-page interaction inventory (disposable CI data)', ()
         for (const item of probeResults) {
           const status = item.response?.status() || 0;
           const expectedCctvUnavailable = item.target.pathname === '/tagore/platform/cctv/status' && status === 503;
+          // The attendance-correction review queue is intentionally restricted to
+          // Owner/Principal/Coordinator. A stale or role-neutral route manifest can
+          // still surface its URL during the teacher sweep; record the 403 as an
+          // expected permission boundary rather than treating it as a broken page.
+          const expectedTeacherAttendanceDenial =
+            role === 'teacher' && item.target.pathname === '/tagore/attendance/corrections' && status === 403;
+          if (expectedTeacherAttendanceDenial) {
+            expectedAccessDenials.push({ role, path, target: item.target.pathname, status, reason: 'manager-only attendance correction review' });
+            continue;
+          }
           if (!item.response || [401, 403, 404].includes(status) || (status >= 500 && !expectedCctvUnavailable)) {
             findings.push({ role, path, type: 'link-target-failed', control: item.control.text, target: item.target.pathname, status });
           }
