@@ -8,7 +8,7 @@
             <h1>Documents for your children</h1>
             <p>Secure school records shared with your linked parent account.</p>
         </div>
-        <a class="tg-btn" href="{{ route('tagore.parent') }}">Back to parent dashboard</a>
+        <a class="tg-btn" href="{{ route('tagore.parent.dashboard') }}">Back to parent dashboard</a>
     </header>
 
     @if($documents->isEmpty())
