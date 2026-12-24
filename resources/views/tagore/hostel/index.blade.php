@@ -13,6 +13,8 @@
 .tg-hostel-form input,.tg-hostel-form select,.tg-hostel-form textarea{width:100%;min-width:0}
 .tg-hostel-form textarea{min-height:72px}
 .tg-hostel-table{width:100%;border-collapse:collapse;font-size:12px}
+.tg-hostel-table-wrap{width:100%;max-width:100%;min-width:0;overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tg-section.tg-two>*{min-width:0}
 .tg-hostel-table th,.tg-hostel-table td{padding:10px;border-bottom:1px solid var(--tg-line);text-align:left;vertical-align:top}
 .tg-hostel-table th{color:var(--tg-muted);font-size:10px;text-transform:uppercase;letter-spacing:.05em}
 .tg-hostel-inline{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
