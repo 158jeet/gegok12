@@ -1,7 +1,17 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="csrf-token" content="{{ csrf_token() }}"><title>CBT Management · Tagore ERP</title><link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261214-visual-system1' }}">
-<style>body{font:15px system-ui;background:#f3f6fb;color:#172033;margin:0}.shell{max-width:1100px;margin:auto;padding:22px 16px}.panel{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:18px;margin:12px 0}input,select,textarea{display:block;width:100%;box-sizing:border-box;padding:10px;margin:6px 0 12px;border:1px solid #cbd5e1;border-radius:7px}button{background:#173b69;color:#fff;border:0;border-radius:7px;padding:10px 14px;cursor:pointer}.muted{color:#64748b}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.item{padding:10px;border-bottom:1px solid #e2e8f0}@media(max-width:700px){.grid{grid-template-columns:1fr}}</style><link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261217-sidebar1' }}"></head>
+<style>body{font:15px system-ui;background:#f3f6fb;color:#172033;margin:0}.shell{max-width:1100px;margin:auto;padding:22px 16px}.panel{background:#fff;border:1px solid #e2e8f0;border-radius:12px;padding:18px;margin:12px 0}input,select,textarea{display:block;width:100%;box-sizing:border-box;padding:10px;margin:6px 0 12px;border:1px solid #cbd5e1;border-radius:7px}button{background:#173b69;color:#fff;border:0;border-radius:7px;padding:10px 14px;cursor:pointer}.muted{color:#64748b}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.item{padding:10px;border-bottom:1px solid #e2e8f0}@media(max-width:700px){.grid{grid-template-columns:1fr}}</style><link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261217-sidebar1' }}">
+<style>
+body.tg-app.tg-standalone-module{background:#f3f6fb!important;color:#172033!important}
+body.tg-app.tg-standalone-module .panel{background:#fff!important;color:#172033!important;border:1px solid #e2e8f0!important;box-shadow:0 8px 20px rgba(15,23,42,.06)!important}
+body.tg-app.tg-standalone-module .panel h1,body.tg-app.tg-standalone-module .panel h2,body.tg-app.tg-standalone-module .panel h3,body.tg-app.tg-standalone-module .panel p,body.tg-app.tg-standalone-module .panel label,body.tg-app.tg-standalone-module .panel strong,body.tg-app.tg-standalone-module .panel td,body.tg-app.tg-standalone-module .panel th,body.tg-app.tg-standalone-module .panel summary{color:#172033!important}
+body.tg-app.tg-standalone-module .panel .muted{color:#64748b!important}
+body.tg-app.tg-standalone-module .panel .item{background:#f8fafc!important;color:#334155!important;border-color:#e2e8f0!important}
+body.tg-app.tg-standalone-module .panel input,body.tg-app.tg-standalone-module .panel select,body.tg-app.tg-standalone-module .panel textarea{background:#fff!important;color:#172033!important;border:1px solid #cbd5e1!important}
+body.tg-app.tg-standalone-module .panel table th{background:#f8fafc!important;color:#475569!important}
+body.tg-app.tg-standalone-module .panel table td{color:#172033!important}
+</style></head>
 <body class="tg-app tg-standalone-module">
 <div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div><main class="shell"><header class="panel"><h1>JEE / NEET CBT Management</h1><a href="{{ route('tagore.dashboard') }}">Back to dashboard</a></header>
 <div id="notice" class="panel muted">Create a question bank, add or import questions, then assemble and publish an exam. Publishing locks the exam questions.</div>
