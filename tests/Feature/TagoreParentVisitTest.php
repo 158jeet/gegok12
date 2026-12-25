@@ -57,6 +57,44 @@ class TagoreParentVisitTest extends TestCase
         $this->assertDatabaseCount('tagore_parent_visit_requests', 0);
     }
 
+    public function test_branch_admin_visit_queue_and_decisions_are_limited_to_assigned_institutions(): void
+    {
+        $admin = User::query()->where('email', 'branch-admin@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
+        $institution = DB::table('tagore_user_roles as ur')->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+            ->join('tagore_institutions as i', 'i.id', '=', 'ur.institution_id')
+            ->where('ur.user_id', $admin->id)->where('r.code', 'BRANCH_ADMIN')->where('ur.status', 'active')
+            ->where('i.status', 'active')->whereNull('i.deleted_at')
+            ->where(fn ($q) => $q->whereNull('ur.start_date')->orWhereDate('ur.start_date', '<=', today()))
+            ->where(fn ($q) => $q->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', today()))
+            ->first(['i.id', 'i.school_id']);
+        $this->assertNotNull($institution);
+        $other = DB::table('tagore_institutions')->where('status', 'active')->whereNull('deleted_at')
+            ->whereNotIn('id', DB::table('tagore_user_roles')->where('user_id', $admin->id)->where('status', 'active')->whereNotNull('institution_id')->select('institution_id'))
+            ->first(['id']);
+        if (!$other) $this->markTestSkipped('No unassigned institution fixture is available.');
+
+        $parent = User::query()->where('email', 'parent@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
+        $student = User::factory()->create(['school_id' => $institution->school_id, 'usergroup_id' => 6]);
+        $makeVisit = function (int $institutionId, string $notes) use ($parent, $student): int {
+            return DB::table('tagore_parent_visit_requests')->insertGetId([
+                'institution_id' => $institutionId, 'parent_user_id' => $parent->id, 'student_id' => $student->id,
+                'requested_for' => now()->addDays(3), 'visitor_count' => 1, 'purpose' => 'meeting',
+                'notes' => $notes, 'status' => 'pending', 'created_at' => now(), 'updated_at' => now(),
+            ]);
+        };
+        $allowedId = $makeVisit((int) $institution->id, 'Branch scope allowed request');
+        $deniedId = $makeVisit((int) $other->id, 'Branch scope forbidden request');
+
+        $this->actingAs($admin)->get(route('tagore.parent.visits'))->assertOk()
+            ->assertSee('Branch scope allowed request')->assertDontSee('Branch scope forbidden request');
+        $this->actingAs($admin)->patch(route('tagore.parent.visits.decision', $deniedId), ['decision' => 'approved'])
+            ->assertForbidden();
+        $this->actingAs($admin)->patch(route('tagore.parent.visits.decision', $allowedId), ['decision' => 'approved'])
+            ->assertRedirect();
+        $this->assertDatabaseHas('tagore_parent_visit_requests', ['id' => $allowedId, 'status' => 'approved']);
+        $this->assertDatabaseHas('tagore_parent_visit_requests', ['id' => $deniedId, 'status' => 'pending']);
+    }
+
     public function test_owner_can_approve_a_parent_visit_and_non_parent_cannot_open_family_page(): void
     {
         [$parent, $student, $institutionId] = $this->parentContext();
