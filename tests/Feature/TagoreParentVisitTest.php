@@ -35,6 +35,7 @@ class TagoreParentVisitTest extends TestCase
         ];
 
         $this->actingAs($parent)->get(route('tagore.parent.visits'))->assertOk()->assertSee('Plan a campus visit');
+        $this->actingAs($parent)->get(route('tagore.parent.attendance'))->assertOk();
         $this->actingAs($parent)->post(route('tagore.parent.visits.store'), $payload)->assertRedirect();
         $visit = DB::table('tagore_parent_visit_requests')->where('parent_user_id', $parent->id)->first();
         $this->assertNotNull($visit);
