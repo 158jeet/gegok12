@@ -30,7 +30,7 @@ class ParentVisitController extends Controller
                 ->where('status', 'active')->whereNull('deleted_at')->pluck('id')->map(fn ($id) => (int) $id)->all()
             : $this->managerInstitutionIds($userId, $roles);
 
-        abort_unless($institutionIds !== [], 403);
+        abort_unless($isParent || $institutionIds !== [], 403);
 
         $query = DB::table('tagore_parent_visit_requests as v')
             ->join('tagore_institutions as i', 'i.id', '=', 'v.institution_id')
