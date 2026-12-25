@@ -63,6 +63,14 @@ class TagoreParentVisitTest extends TestCase
             'visitor_count' => 1, 'purpose' => 'meeting',
         ];
         $this->actingAs($parent)->post(route('tagore.parent.visits.store'), $payload)->assertForbidden();
+
+        $foreignInstitution = DB::table('tagore_institutions')->where('status', 'active')->whereNull('deleted_at')
+            ->where('school_id', '!=', $student->school_id)->first(['id']);
+        $this->assertNotNull($foreignInstitution, 'The demo database must include a school outside the linked child institution.');
+        $payload['student_id'] = $student->id;
+        $payload['institution_id'] = $foreignInstitution->id;
+        $this->actingAs($parent)->post(route('tagore.parent.visits.store'), $payload)->assertForbidden();
+
         $this->assertDatabaseCount('tagore_parent_visit_requests', 0);
     }
 
