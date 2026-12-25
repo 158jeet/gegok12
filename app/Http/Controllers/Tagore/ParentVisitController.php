@@ -142,9 +142,7 @@ class ParentVisitController extends Controller
     private function roles(int $userId)
     {
         return DB::table('tagore_user_roles as ur')->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
-            ->join('tagore_institutions as i', 'i.id', '=', 'ur.institution_id')
             ->where('ur.user_id', $userId)->where('ur.status', 'active')->where('r.status', 'active')
-            ->where('i.status', 'active')->whereNull('i.deleted_at')
             ->where(fn ($q) => $q->whereNull('ur.start_date')->orWhereDate('ur.start_date', '<=', today()))
             ->where(fn ($q) => $q->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', today()))
             ->pluck('r.code')->unique()->values();
@@ -163,7 +161,9 @@ class ParentVisitController extends Controller
             ->whereNull('deleted_at')->pluck('id')->map(fn ($id) => (int) $id)->all();
 
         return DB::table('tagore_user_roles as ur')->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+            ->join('tagore_institutions as i', 'i.id', '=', 'ur.institution_id')
             ->where('ur.user_id', $userId)->where('ur.status', 'active')->where('r.status', 'active')
+            ->where('i.status', 'active')->whereNull('i.deleted_at')
             ->whereIn('r.code', ['PRINCIPAL', 'COORDINATOR', 'BRANCH_ADMIN'])->whereNotNull('ur.institution_id')
             ->where(fn ($q) => $q->whereNull('ur.start_date')->orWhereDate('ur.start_date', '<=', today()))
             ->where(fn ($q) => $q->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', today()))
