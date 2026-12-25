@@ -227,3 +227,38 @@ The successful run proves the tested Tagore code paths and release checks, not c
 4. **Matched benchmark visual comparison:** compare corresponding authenticated MultiSchoolERP and Tagore pages at desktop and mobile. The current acceptance artifact contains Tagore screenshots only. The authenticated benchmark dashboard/screens are not included, so pixel/layout parity remains unverified.
 
 **Release decision:** PR #202 remains open and unmerged. No production deployment or live-data cutover has occurred. External provider/hardware integrations remain deferred as agreed. Do not mark software parity complete until the four remaining areas above have evidence-based closure.
+
+
+## 25 December continuation — parent workflows and calendar parity
+
+**Candidate head:** \`7803c35cbff94fc4a75a67105b86df849973f7e1\`  
+**PR:** #202 — still open and unmerged.
+
+### Additional in-scope work
+
+- Added a parent campus-visit workflow with linked-child and institution validation, pending-request cancellation, and approval/decline actions for Owner, Principal, Coordinator and Branch Admin. Manager queries are limited to active assigned institutions; parents cannot approve their own requests.
+- Added the dedicated parent attendance-history route, reusing the existing attendance register and correction-request workflow.
+- Reworked the parent calendar from an events-only table into a monthly date grid with previous/next month navigation, selected-day events and a list view. The full published-event/photo list remains available.
+- Moved linked-child profile cards (attendance, outstanding fees and latest result) above the parent service shortcuts and exposed Campus Visit in Family Services.
+- Added backend coverage for linked-child restrictions, foreign-institution denial, cancellation, owner approval, Branch Admin institution isolation and the no-linked-child empty state.
+
+### Exact-head verification
+
+On \`7803c35\`:
+- Backend: **561 tests passed (5,164 assertions)**.
+- Frontend production build: passed.
+- Production Docker smoke, including migration, backup/restore, Laravel caches and HTTPS smoke: passed.
+- Windows pilot package: passed.
+- Browser E2E and full acceptance were still running when this note was prepared; the new parent-visit browser tests are part of the subsequent candidate.
+- The expanded public MultiSchoolERP audit (500-page cap per role) was still running on its audit candidate. It is read-only and must be reviewed before final parity claims.
+
+### Remaining certification work
+
+1. Finish exact-head desktop/mobile browser acceptance for the parent calendar, visit navigation, visit booking/cancellation and school approval.
+2. Inspect the expanded benchmark artifact and close or explicitly classify the remaining parameterised families: protected evidence/document downloads, homework attachments, student fee-vault detail, driver-trip detail, Olympiad/CBT player routes, and signed website preview/public pages.
+3. Complete matched-screen visual comparisons for school/owner dashboard, parent dashboard/calendar, fees and cashier at desktop and mobile. Tagore-only screenshots are not proof of benchmark visual equivalence.
+4. Exercise critical modal/mutating workflows in browser tests with disposable data; backend tests alone do not establish the full browser interaction.
+
+Branch Admin is now a first-class seeded/tested role rather than an Owner alias; the new campus-visit approval test specifically verifies assigned-institution visibility and denial outside the Branch Admin scope. External provider/hardware integrations remain deferred as agreed.
+
+**Release decision:** still partial. Do not merge, deploy or claim full MultiSchoolERP parity until the remaining benchmark and exact-head browser gates are closed. No production data or deployment has been changed.
