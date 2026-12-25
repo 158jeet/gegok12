@@ -18,6 +18,7 @@ use App\Http\Controllers\Tagore\LegacyFeeReconciliationController;
 use App\Http\Controllers\Tagore\OnlinePaymentController;
 use App\Http\Controllers\Tagore\FamilyOnlinePaymentController;
 use App\Http\Controllers\Tagore\ParentDashboardController;
+use App\Http\Controllers\Tagore\ParentVisitController;
 use App\Http\Controllers\Tagore\StudentParentMigrationController;
 use App\Http\Controllers\Tagore\StudentLifecycleController;
 use App\Http\Controllers\Tagore\StudentImportController;
