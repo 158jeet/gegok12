@@ -54,7 +54,7 @@
 .parent-calendar-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
 .parent-calendar-month{display:flex;align-items:center;gap:12px}
 .parent-calendar-month h2{margin:0;min-width:160px;text-align:center;font-size:20px}
-.parent-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));min-width:760px;border-top:1px solid var(--tg-line);border-left:1px solid var(--tg-line);border-radius:12px;overflow:hidden}
+.parent-calendar-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}.parent-calendar-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));min-width:760px;border-top:1px solid var(--tg-line);border-left:1px solid var(--tg-line);border-radius:12px;overflow:hidden}
 .parent-calendar-weekday{padding:10px 8px;background:#f5f7fb;color:#68778e;font-size:10px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;text-align:center;border-right:1px solid var(--tg-line);border-bottom:1px solid var(--tg-line)}
 .parent-calendar-day{min-height:112px;padding:8px;background:#fff;border-right:1px solid var(--tg-line);border-bottom:1px solid var(--tg-line);min-width:0}
 .parent-calendar-day.outside{background:#f8fafc;color:#9aa5b5}
@@ -89,18 +89,18 @@
       </div>
     </div>
     <div class="parent-calendar-month-view" data-calendar-month-view>
-      <div class="parent-calendar-grid">
+      <div class="parent-calendar-scroll"><div class="parent-calendar-grid">
         @foreach(['Sun','Mon','Tue','Wed','Thu','Fri','Sat'] as $weekday)<div class="parent-calendar-weekday">{{ $weekday }}</div>@endforeach
         @foreach($calendarDays as $day)
           <div class="parent-calendar-day {{ $day->in_month ? '' : 'outside' }} {{ $day->is_today ? 'today' : '' }} {{ $day->is_selected ? 'selected' : '' }}">
             <a class="parent-calendar-day-number" href="{{ route('tagore.parent.calendar',['month'=>$calendarMonth->format('Y-m'),'date'=>$day->date->toDateString()]) }}" aria-label="Show events for {{ $day->date->format('d F Y') }}">{{ $day->date->day }}</a>
             @foreach($day->events->take(2) as $event)
-              <a class="parent-calendar-event" href="#event-{{ $event->id }}" title="{{ $event->title }}">{{ $event->title }}</a>
+              <a class="parent-calendar-event" href="{{ route('tagore.parent.calendar',['month'=>$calendarMonth->format('Y-m'),'date'=>$day->date->toDateString()]) }}" title="{{ $event->title }}">{{ $event->title }}</a>
             @endforeach
             @if($day->events->count()>2)<span class="parent-calendar-more">+{{ $day->events->count()-2 }} more</span>@endif
           </div>
         @endforeach
-      </div>
+      </div></div>
       <div class="parent-calendar-selected">
         <div class="tg-section-head"><div><h2>Events for {{ $selectedDate->format('d M Y') }}</h2><p>{{ $selectedEvents->count() }} event(s) for the selected date</p></div></div>
         @forelse($selectedEvents as $event)

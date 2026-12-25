@@ -2,7 +2,8 @@ const { test, expect } = require('@playwright/test');
 
 async function signInAsParent(page) {
   await page.goto('/__e2e/session/parent');
-  await page.goto('/tagore/parent/visits');
+  await page.goto('/tagore/parent');
+  await page.getByRole('link', { name: /Campus visit/ }).click();
   await expect(page.getByRole('heading', { name: 'Plan a campus visit' })).toBeVisible();
 }
 
