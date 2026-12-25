@@ -71,7 +71,7 @@ class TagoreParentVisitTest extends TestCase
         $other = DB::table('tagore_institutions')->where('status', 'active')->whereNull('deleted_at')
             ->whereNotIn('id', DB::table('tagore_user_roles')->where('user_id', $admin->id)->where('status', 'active')->whereNotNull('institution_id')->select('institution_id'))
             ->first(['id']);
-        if (!$other) $this->markTestSkipped('No unassigned institution fixture is available.');
+        $this->assertNotNull($other, 'The seeded demo database must include an institution outside the Branch Admin scope.');
 
         $parent = User::query()->where('email', 'parent@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
         $student = User::factory()->create(['school_id' => $institution->school_id, 'usergroup_id' => 6]);
