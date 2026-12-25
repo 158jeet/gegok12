@@ -37,7 +37,8 @@ class ParentVisitController extends Controller
             ->join('users as parent', 'parent.id', '=', 'v.parent_user_id')
             ->join('users as child', 'child.id', '=', 'v.student_id')
             ->leftJoin('users as decider', 'decider.id', '=', 'v.decided_by')
-            ->whereIn('v.institution_id', $institutionIds);
+            ->whereIn('v.institution_id', $institutionIds)
+            ->where('i.status', 'active')->whereNull('i.deleted_at');
         if ($isParent) $query->where('v.parent_user_id', $userId);
 
         $visits = $query->orderByRaw("CASE v.status WHEN 'pending' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END")
@@ -141,7 +142,9 @@ class ParentVisitController extends Controller
     private function roles(int $userId)
     {
         return DB::table('tagore_user_roles as ur')->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+            ->join('tagore_institutions as i', 'i.id', '=', 'ur.institution_id')
             ->where('ur.user_id', $userId)->where('ur.status', 'active')->where('r.status', 'active')
+            ->where('i.status', 'active')->whereNull('i.deleted_at')
             ->where(fn ($q) => $q->whereNull('ur.start_date')->orWhereDate('ur.start_date', '<=', today()))
             ->where(fn ($q) => $q->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', today()))
             ->pluck('r.code')->unique()->values();
