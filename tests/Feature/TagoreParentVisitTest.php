@@ -44,6 +44,15 @@ class TagoreParentVisitTest extends TestCase
         $this->assertDatabaseHas('tagore_parent_visit_requests', ['id' => $visit->id, 'status' => 'cancelled']);
     }
 
+    public function test_parent_without_linked_children_sees_helpful_empty_state_instead_of_forbidden(): void
+    {
+        $parent = User::query()->where('email', 'parent@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
+        DB::table('tagore_parent_students')->where('parent_user_id', $parent->id)->delete();
+
+        $this->actingAs($parent)->get(route('tagore.parent.visits'))
+            ->assertOk()->assertSee('No linked child or institution');
+    }
+
     public function test_parent_cannot_request_visit_for_unlinked_student_or_foreign_institution(): void
     {
         [$parent, $student, $institutionId] = $this->parentContext();
