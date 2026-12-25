@@ -51,3 +51,20 @@ test('school owner can approve a linked-parent campus visit request', async ({ p
   await row.getByRole('button', { name: 'Approve' }).click();
   await expect(row).toContainText('Approved');
 });
+
+
+test('parent can switch between the monthly calendar and event list', async ({ page }) => {
+  await page.goto('/__e2e/session/parent');
+  await page.goto('/tagore/parent/calendar');
+  const monthButton = page.getByRole('button', { name: 'Month', exact: true });
+  const listButton = page.getByRole('button', { name: 'List', exact: true });
+  const monthView = page.locator('[data-calendar-month-view]');
+  const listView = page.locator('[data-calendar-list]');
+  await expect(monthView).toBeVisible();
+  await listButton.click();
+  await expect(monthView).toBeHidden();
+  await expect(listView).toBeVisible();
+  await monthButton.click();
+  await expect(monthView).toBeVisible();
+  await expect(listView).toBeHidden();
+});
