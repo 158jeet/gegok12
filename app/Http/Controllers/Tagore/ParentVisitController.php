@@ -16,7 +16,7 @@ class ParentVisitController extends Controller
         $userId = (int) $request->user()->id;
         $roles = $this->roles($userId);
         $isParent = $roles->contains('PARENT');
-        $isManager = $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'BRANCH_ADMIN'])->isNotEmpty();
+        $isManager = !$isParent && $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'BRANCH_ADMIN'])->isNotEmpty();
         abort_unless($isParent || $isManager, 403);
 
         $children = $isParent ? DB::table('tagore_parent_students as ps')
@@ -116,7 +116,7 @@ class ParentVisitController extends Controller
     {
         $userId = (int) $request->user()->id;
         $roles = $this->roles($userId);
-        abort_unless($roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'BRANCH_ADMIN'])->isNotEmpty(), 403);
+        abort_unless(!$roles->contains('PARENT') && $roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'BRANCH_ADMIN'])->isNotEmpty(), 403);
 
         $data = $request->validate([
             'decision' => ['required', Rule::in(['approved', 'rejected'])],
@@ -125,6 +125,7 @@ class ParentVisitController extends Controller
 
         $visit = DB::table('tagore_parent_visit_requests')->where('id', $visitId)->first();
         abort_unless($visit, 404);
+        abort_if((int) $visit->parent_user_id === $userId, 403, 'A parent cannot approve or reject their own campus visit request.');
         abort_unless(in_array((int) $visit->institution_id, $this->managerInstitutionIds($userId, $roles), true), 403);
         abort_unless($visit->status === 'pending', 409, 'Only pending visit requests can be decided.');
 
