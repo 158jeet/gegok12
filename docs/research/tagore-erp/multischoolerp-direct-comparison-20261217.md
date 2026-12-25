@@ -262,3 +262,35 @@ On \`7803c35\`:
 Branch Admin is now a first-class seeded/tested role rather than an Owner alias; the new campus-visit approval test specifically verifies assigned-institution visibility and denial outside the Branch Admin scope. External provider/hardware integrations remain deferred as agreed.
 
 **Release decision:** still partial. Do not merge, deploy or claim full MultiSchoolERP parity until the remaining benchmark and exact-head browser gates are closed. No production data or deployment has been changed.
+
+
+## 25 December exact-head recheck — parent workflow and responsive acceptance
+
+**Exact PR head:** `32bbdfa1a0e3dedcf82131693764fc5bda6c0ec9`  
+**PR:** #202 — open, mergeable, unmerged.
+
+### Exact-head verification
+
+- ERP CI: all five jobs passed — backend, browser E2E, frontend build, production Docker smoke and release-blocking acceptance gate.
+- Backend: **561 tests passed, 5,164 assertions**.
+- Browser E2E: **108 passed**.
+- Full desktop/mobile acceptance: **106 passed**, with the fail-closed workflow successful; the public-login desktop/mobile smoke also passed (2 tests).
+- New ERP acceptance slices: **8 passed**.
+- Authenticated inventory: ten roles (Owner, Principal, Branch Admin, Coordinator, Teacher, Parent, Student, Accounts, Fee Editor and Cashier), desktop and mobile. Each inventory reported zero layout findings, browser console errors and failed responses. The logs show 95–107 route visits per role/viewport; access denials are role-scope probes, not failed responses.
+- Production Docker smoke and Windows pilot package validation passed. No production deployment or data cutover was performed.
+
+### Expanded public benchmark audit — separate candidate
+
+The read-only public MultiSchoolERP audit completed on candidate `f05c8015b44b0fb7db38763cb1ccce1c1be1c9c9`, not the exact PR head above. It inspected **1,141 pages** and recorded **1,142 distinct canonical route templates** across six public demo roles. Audit errors were zero. The School Admin role reached the 500-page cap with **266 additional pages queued**, so that role's crawl is incomplete. The Branch Admin quick-demo role yielded only 30 pages. The benchmark also recorded substantial mobile overflow, JavaScript errors and resource failures on its own pages; these are benchmark-site findings, not Tagore ERP defects.
+
+The audit's parent route inventory confirms that dedicated parent visits, attendance, documents, gallery, calendar, timetable and transport surfaces exist in Tagore. The demo's online exam, OSM, knowledge-base, library/course and live-class pages need an explicit role/feature classification: some are student-only or provider-dependent, and must not be falsely marked as parent gaps solely because the demo's combined Student/Parent account exposes them.
+
+### Remaining work — still not certified complete
+
+1. Extend the benchmark crawl beyond the School Admin 500-page cap and expand Branch Admin coverage; the 1,141-page audit is broad but not exhaustive.
+2. Close the remaining fixture-backed dynamic/detail/download route families documented above, or classify signed, token-gated, binary and provider-only endpoints with evidence. A route definition or controller test alone is not route-visit evidence.
+3. Add browser-level tests for high-impact modal and mutating workflows beyond the current backend tests, including validation, confirmation, success and failure states with disposable data.
+4. Complete matched-screen comparison using authenticated benchmark screens and Tagore screenshots at desktop and mobile. The public crawler's screenshots are not a matched visual comparison, and the benchmark audit was on a separate candidate.
+5. Re-run the expanded benchmark audit on the final code head after remaining changes; keep all release checks green on that same final head.
+
+**Release decision:** exact-head software tests and smoke checks pass, but full MultiSchoolERP parity is **not certified**. PR #202 remains open and unmerged. External provider/hardware integrations remain deferred as agreed; no production deployment or live-data cutover has occurred.
