@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Tagore;
 
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -82,7 +83,7 @@ class ParentVisitController extends Controller
             'institution_id' => $institution->id,
             'parent_user_id' => $userId,
             'student_id' => $child->id,
-            'requested_for' => $data['requested_for'],
+            'requested_for' => Carbon::parse($data['requested_for'])->toDateTimeString(),
             'visitor_count' => $data['visitor_count'],
             'purpose' => $data['purpose'],
             'notes' => $data['notes'] ?? null,
