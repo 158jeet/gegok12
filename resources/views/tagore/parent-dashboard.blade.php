@@ -7,6 +7,24 @@
 @if(session('success'))<div class="tg-card" role="status" style="margin-bottom:14px">{{ session('success') }}</div>@endif
 @if(session('error'))<div class="tg-card" role="alert" style="margin-bottom:14px;border-color:#e5a6a6;color:#9b1c1c">{{ session('error') }}</div>@endif
 <section class="tg-hero"><h1>Your family's school at a glance.</h1><p>Attendance, results, fees and school communication are organised around your children — not around ERP modules.</p><div class="tg-hero-actions"><a class="tg-btn" href="{{ route('tagore.diary.index') }}">Open daily diary</a><a class="tg-btn primary" href="{{ route('tagore.inbox.index') }}">Messages &amp; notifications</a></div></section>
+@if($cards->isNotEmpty())
+<section class="tg-section" aria-label="Linked child profiles">
+<div class="tg-section-head" id="children-heading"><div><h2>Your children</h2><p>Each child's attendance, results and fee details are shown below; family totals above combine all linked children.</p></div></div>
+<div class="tg-grid">
+@foreach($cards as $card)
+<div class="tg-card">
+<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start"><div><h2 style="margin:0 0 4px;font-size:19px">{{ $card->name }}</h2><div class="tg-kpi-meta">{{ $card->institution ?: 'Tagore Institution' }}</div></div><span class="tg-status">{{ $card->relationship ?: 'Guardian' }}</span></div>
+<div class="tg-three" style="margin-top:17px">
+<div><div class="tg-kpi-label">Attendance</div><strong style="font-size:20px;display:block;margin-top:5px">{{ $card->attendance === null ? '—' : $card->attendance.'%' }}</strong><div class="tg-kpi-meta">{{ $card->attendance_total ? $card->present.' / '.$card->attendance_total.' sessions' : 'No records yet' }}</div></div>
+<div><div class="tg-kpi-label">Fee due</div><strong style="font-size:20px;display:block;margin-top:5px">₹{{ number_format($card->outstanding,0) }}</strong><div class="tg-kpi-meta">{{ $card->outstanding > 0 ? 'Payment required' : 'No outstanding balance' }}</div></div>
+<div><div class="tg-kpi-label">Latest result</div><strong style="font-size:20px;display:block;margin-top:5px">{{ $card->latest_result?->percentage === null ? '—' : $card->latest_result->percentage.'%' }}</strong><div class="tg-kpi-meta">{{ $card->latest_result?->exam_name ?: 'No published result' }}</div></div>
+</div>
+<div class="tg-actions" style="margin-top:17px"><a class="tg-btn primary" href="{{ route('tagore.child',$card->student_id) }}">Open child profile</a><a class="tg-btn" href="{{ route('tagore.fees.student',$card->student_id) }}">Fees</a><a class="tg-btn" href="{{ route('tagore.results.student',$card->student_id) }}">Results</a><a class="tg-btn" href="{{ route('tagore.parent.olympiad.index',$card->student_id) }}">Olympiad &amp; competitions</a></div>
+</div>
+@endforeach
+</div>
+</section>
+@endif
 @include('tagore.partials.parent-launchpad')
 @if($cards->isEmpty())
 <div class="tg-card tg-empty"><strong>No children linked yet</strong><span>Ask the school office to link this parent account with the student's school account.</span></div>
@@ -57,20 +75,7 @@
 </form>
 </section>
 @endif
-<div class="tg-section-head" id="children-heading"><div><h2>Your children</h2><p>Each child's attendance, results and fee details are shown below; family totals above combine all linked children.</p></div></div>
-<div class="tg-grid">
-@foreach($cards as $card)
-<div class="tg-card">
-<div style="display:flex;justify-content:space-between;gap:12px;align-items:flex-start"><div><h2 style="margin:0 0 4px;font-size:19px">{{ $card->name }}</h2><div class="tg-kpi-meta">{{ $card->institution ?: 'Tagore Institution' }}</div></div><span class="tg-status">{{ $card->relationship ?: 'Guardian' }}</span></div>
-<div class="tg-three" style="margin-top:17px">
-<div><div class="tg-kpi-label">Attendance</div><strong style="font-size:20px;display:block;margin-top:5px">{{ $card->attendance === null ? '—' : $card->attendance.'%' }}</strong><div class="tg-kpi-meta">{{ $card->attendance_total ? $card->present.' / '.$card->attendance_total.' sessions' : 'No records yet' }}</div></div>
-<div><div class="tg-kpi-label">Fee due</div><strong style="font-size:20px;display:block;margin-top:5px">₹{{ number_format($card->outstanding,0) }}</strong><div class="tg-kpi-meta">{{ $card->outstanding > 0 ? 'Payment required' : 'No outstanding balance' }}</div></div>
-<div><div class="tg-kpi-label">Latest result</div><strong style="font-size:20px;display:block;margin-top:5px">{{ $card->latest_result?->percentage === null ? '—' : $card->latest_result->percentage.'%' }}</strong><div class="tg-kpi-meta">{{ $card->latest_result?->exam_name ?: 'No published result' }}</div></div>
-</div>
-<div class="tg-actions" style="margin-top:17px"><a class="tg-btn primary" href="{{ route('tagore.child',$card->student_id) }}">Open child profile</a><a class="tg-btn" href="{{ route('tagore.fees.student',$card->student_id) }}">Fees</a><a class="tg-btn" href="{{ route('tagore.results.student',$card->student_id) }}">Results</a><a class="tg-btn" href="{{ route('tagore.parent.olympiad.index',$card->student_id) }}">Olympiad &amp; competitions</a></div>
-</div>
-@endforeach
-</div>
+
 @endif
 </main>
 <script>

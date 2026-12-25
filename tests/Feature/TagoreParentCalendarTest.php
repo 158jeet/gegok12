@@ -60,8 +60,13 @@ class TagoreParentCalendarTest extends TestCase
             'updated_at' => now(),
         ]);
 
-        $this->actingAs($parent)->get(route('tagore.parent.calendar'))
+        $eventDate = now()->addDays(5)->toDateString();
+        $month = now()->addDays(5)->format('Y-m');
+        $this->actingAs($parent)->get(route('tagore.parent.calendar', ['month' => $month, 'date' => $eventDate]))
             ->assertOk()
+            ->assertSee('Month')
+            ->assertSee('List')
+            ->assertSee('Events for '.\Carbon\Carbon::parse($eventDate)->format('d M Y'))
             ->assertSee('Parent QA School Assembly')
             ->assertSee('Parent QA Class Exhibition')
             ->assertSee('qa/parent-calendar-school-event.jpg')
