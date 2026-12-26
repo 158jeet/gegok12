@@ -13,7 +13,7 @@ class TransportController extends Controller
     public function index(Request $request): View
     {
         [$roles,$ids]=$this->context($request);
-        abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','TRANSPORT','TRANSPORT_INCHARGE'])->isNotEmpty(),403);
+        abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','BRANCH_ADMIN','TRANSPORT','TRANSPORT_INCHARGE'])->isNotEmpty(),403);
         $institutions=DB::table('tagore_institutions')->whereIn('id',$ids)->where('status','active')->orderBy('display_name')->get(['id','display_name']);
         $routes=DB::table('tagore_transport_routes')->whereIn('institution_id',$ids)->orderBy('name')->get();
         $vehicles=DB::table('tagore_transport_vehicles')->whereIn('institution_id',$ids)->orderBy('registration_no')->get();
@@ -159,10 +159,41 @@ class TransportController extends Controller
         return back()->with('success', 'Vehicle maintenance status updated.');
     }
 
+    public function parentTracking(Request $request): View
+    {
+        [$roles] = $this->context($request);
+        abort_unless($roles->contains('PARENT'), 403);
+        $studentIds = DB::table('tagore_parent_students')->where('parent_user_id', $request->user()->id)
+            ->where('status', 'active')->pluck('student_id')->map(fn ($id) => (int) $id)->all();
+        $assignments = collect();
+        if ($studentIds) {
+            $assignments = DB::table('tagore_transport_assignments as a')
+                ->join('users as s', 's.id', '=', 'a.student_id')
+                ->join('tagore_transport_routes as r', 'r.id', '=', 'a.route_id')
+                ->join('tagore_institutions as i', 'i.id', '=', 'a.institution_id')
+                ->whereIn('a.student_id', $studentIds)->where('a.status', 'active')
+                ->where('i.status', 'active')->whereNull('i.deleted_at')->whereColumn('i.school_id', 's.school_id')->whereColumn('r.institution_id', 'a.institution_id')
+                ->orderBy('s.name')->get(['a.student_id', 'a.route_id', 'a.institution_id', 's.name as student_name', 'r.name as route_name', 'r.route_code', 'r.stops_json', 'r.estimated_minutes', 'i.display_name as institution_name']);
+            foreach ($assignments as $assignment) {
+                $trip = DB::table('tagore_transport_trips as t')
+                    ->join('tagore_transport_vehicles as v', 'v.id', '=', 't.vehicle_id')
+                    ->leftJoin('tagore_transport_drivers as d', 'd.id', '=', 't.driver_id')
+                    ->leftJoin('users as driver', 'driver.id', '=', 'd.user_id')
+                    ->where('t.institution_id', $assignment->institution_id)->where('t.route_id', $assignment->route_id)
+                    ->orderByRaw("CASE WHEN t.status = 'active' THEN 0 ELSE 1 END")->orderByDesc('t.id')
+                    ->first(['t.id', 't.status', 't.started_at', 't.ended_at', 'v.registration_no', 'v.vehicle_type', 'driver.name as driver_name']);
+                $assignment->trip = $trip;
+                $assignment->gps = $trip ? DB::table('tagore_transport_gps_events')->where('trip_id', $trip->id)->orderByDesc('recorded_at')->first() : null;
+                $assignment->boarding = $trip ? DB::table('tagore_transport_boardings')->where('trip_id', $trip->id)->where('student_id', $assignment->student_id)->orderByDesc('recorded_at')->first() : null;
+            }
+        }
+        return view('tagore.transport.parent-tracking', compact('assignments'));
+    }
+
     public function gpsPing(Request $request,int $tripId)
     {
         [$roles,$ids]=$this->context($request);
-        abort_unless($roles->contains('OWNER') || $roles->intersect(['TRANSPORT','TRANSPORT_INCHARGE','PRINCIPAL'])->isNotEmpty(),403);
+        abort_unless($roles->contains('OWNER') || $roles->intersect(['TRANSPORT','TRANSPORT_INCHARGE','PRINCIPAL','BRANCH_ADMIN'])->isNotEmpty(),403);
         $trip=DB::table('tagore_transport_trips')->where('id',$tripId)->whereIn('institution_id',$ids)->first(); abort_unless($trip,404);
         $d=$request->validate(['latitude'=>'required|numeric|between:-90,90','longitude'=>'required|numeric|between:-180,180','speed_kmh'=>'nullable|numeric|min:0','accuracy_m'=>'nullable|numeric|min:0','recorded_at'=>'nullable|date']);
         DB::table('tagore_transport_gps_events')->insert($d+['trip_id'=>$tripId,'recorded_at'=>$d['recorded_at']??now(),'created_at'=>now(),'updated_at'=>now()]);
@@ -172,10 +203,10 @@ class TransportController extends Controller
     public function live(Request $request,int $tripId)
     {
         [$roles,$ids]=$this->context($request);
-        abort_unless($roles->contains('OWNER') || $roles->intersect(['TRANSPORT','TRANSPORT_INCHARGE','PRINCIPAL'])->isNotEmpty() || $roles->contains('PARENT'),403);
+        abort_unless($roles->contains('OWNER') || $roles->intersect(['TRANSPORT','TRANSPORT_INCHARGE','PRINCIPAL','BRANCH_ADMIN'])->isNotEmpty() || $roles->contains('PARENT'),403);
         $trip=DB::table('tagore_transport_trips')->where('id',$tripId)->first();
         abort_unless($trip,404);
-        if ($roles->contains('PARENT') && !$roles->contains('OWNER') && !$roles->intersect(['TRANSPORT','TRANSPORT_INCHARGE','PRINCIPAL'])->isNotEmpty()) {
+        if ($roles->contains('PARENT') && !$roles->contains('OWNER') && !$roles->intersect(['TRANSPORT','TRANSPORT_INCHARGE','PRINCIPAL','BRANCH_ADMIN'])->isNotEmpty()) {
             $studentIds=DB::table('tagore_parent_students')->where('parent_user_id',$request->user()->id)->where('status','active')->pluck('student_id');
             abort_unless(DB::table('tagore_transport_assignments')->where('route_id',$trip->route_id)->whereIn('student_id',$studentIds)->where('status','active')->exists(),403);
         } else {
@@ -188,7 +219,7 @@ class TransportController extends Controller
     public function boarding(Request $request,int $tripId)
     {
         [$roles,$ids]=$this->context($request);
-        abort_unless($roles->contains('OWNER') || $roles->intersect(['TRANSPORT','TRANSPORT_INCHARGE','PRINCIPAL'])->isNotEmpty(),403);
+        abort_unless($roles->contains('OWNER') || $roles->intersect(['TRANSPORT','TRANSPORT_INCHARGE','PRINCIPAL','BRANCH_ADMIN'])->isNotEmpty(),403);
         $trip=DB::table('tagore_transport_trips')->where('id',$tripId)->whereIn('institution_id',$ids)->first(); abort_unless($trip,404);
         $d=$request->validate(['student_id'=>'required|integer','event_type'=>'required|in:boarded,deboarded','method'=>'nullable|string|max:30']);
         $student = DB::table('users as u')
@@ -205,7 +236,7 @@ class TransportController extends Controller
         return response()->json(['ok'=>true]);
     }
 
-    private function authorizeModule($roles): void { abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','TRANSPORT','TRANSPORT_INCHARGE'])->isNotEmpty(),403); }
+    private function authorizeModule($roles): void { abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','BRANCH_ADMIN','TRANSPORT','TRANSPORT_INCHARGE'])->isNotEmpty(),403); }
 
     private function context(Request $request): array
     {

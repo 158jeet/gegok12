@@ -6,7 +6,20 @@
 <style>
 .exam-shell{max-width:1320px;margin:auto;padding:28px 20px;color:var(--tg-text,#e8edf7)}.exam-head{display:flex;justify-content:space-between;gap:16px;align-items:flex-start;flex-wrap:wrap;margin-bottom:22px}.exam-muted{color:var(--tg-muted,#94a3b8)}.exam-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:16px}.exam-card{background:var(--tg-card,#111827);border:1px solid var(--tg-border,#273449);border-radius:16px;padding:18px;min-width:0}.exam-form{display:grid;gap:12px}.exam-form label{display:grid;gap:6px;font-size:13px;color:var(--tg-muted,#94a3b8)}.exam-form input,.exam-form select{width:100%;min-width:0;background:#0b1220;color:#e8edf7;border:1px solid #334155;border-radius:9px;padding:10px}.exam-btn{background:#166534;color:#fff;border:0;border-radius:9px;padding:10px 14px;font-weight:700;cursor:pointer}.exam-table-wrap{overflow-x:auto;margin-top:16px}.exam-table{width:100%;border-collapse:collapse;min-width:700px}.exam-table th,.exam-table td{text-align:left;padding:11px;border-bottom:1px solid var(--tg-border,#273449)}.exam-status{font-size:12px;border-radius:99px;padding:4px 9px;background:#1e293b}.exam-actions{display:flex;gap:8px;flex-wrap:wrap}.exam-actions form{display:inline}.exam-alert{padding:12px 14px;border-radius:10px;background:#123b2b;margin-bottom:14px}.exam-error{background:#4c1d1d}.exam-small{font-size:12px}
 @media(max-width:600px){.exam-shell{padding:18px 12px}.exam-card{padding:14px}}
-</style><link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261215-3' }}"></head>
+</style><link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261217-sidebar1' }}">
+<style>
+.exam-shell .exam-card{background:#fff!important;color:#0f172a!important;border:1px solid #e2e8f0!important;box-shadow:0 10px 24px rgba(15,23,42,.06)!important}
+.exam-card h2,.exam-card h3,.exam-card strong,.exam-card summary,.exam-card p:not(.exam-muted),.exam-card td{color:#0f172a!important}
+.exam-card .exam-muted{color:#64748b!important}
+.exam-card label{color:#334155!important}
+.exam-form input,.exam-form select,.exam-form textarea{background:#fff!important;color:#0f172a!important;border:1px solid #cbd5e1!important}
+.exam-table th{background:#f8fafc!important;color:#334155!important}
+.exam-table td{background:#fff!important;color:#0f172a!important}
+.exam-status{background:#eff6ff!important;color:#1d4ed8!important}
+.exam-alert{background:#ecfdf5!important;color:#065f46!important}
+.exam-error{background:#fef2f2!important;color:#991b1b!important}
+.exam-actions a{color:#1d4ed8!important}
+</style></head>
 <body class="tg-app tg-standalone-module">
 @include('tagore.partials.workspace-navigation')
 <div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div><main class="exam-shell">

@@ -1,6 +1,7 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="csrf-token" content="{{ csrf_token() }}"><title>Trip {{ $trip->id }} · Driver Portal</title><link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261214-visual-system1' }}"></head>
-<body class="tg-app"><div class="tg-shell">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="csrf-token" content="{{ csrf_token() }}"><title>Trip {{ $trip->id }} · Driver Portal</title><link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261214-visual-system1' }}"><link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261217-sidebar1' }}"></head>
+<body class="tg-app tg-standalone-module">
+<div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div><div class="tg-shell">
 <header class="tg-topbar"><a class="tg-brand" href="{{ route('tagore.driver.index') }}" style="text-decoration:none"><div class="tg-logo">T</div><div><strong>Driver portal</strong><span>Trip operations</span></div></a><a class="tg-btn" href="{{ route('tagore.driver.index') }}">My trips</a></header>
 @if(session('success'))<div class="tg-alert success">{{ session('success') }}</div>@endif
 @if($errors->any())<div class="tg-alert danger">{{ $errors->first() }}</div>@endif

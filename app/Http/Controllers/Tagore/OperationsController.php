@@ -108,6 +108,130 @@ class OperationsController extends Controller
         'automation'=>'automation','creative'=>'creative',
     ];
 
+    public function undoIndex(Request $request): View
+    {
+        $roles = $this->roles((int) $request->user()->id);
+        abort_unless($roles->contains('OWNER'), 403);
+
+        $events = DB::table('tagore_audit_events as a')
+            ->leftJoin('users as u', 'u.id', '=', 'a.user_id')
+            ->where('a.action', 'like', 'OPERATIONS_%')
+            ->where('a.entity_type', 'like', 'tagore_%_records')
+            ->orderByDesc('a.id')
+            ->limit(100)
+            ->get(['a.id', 'a.institution_id', 'a.action', 'a.entity_type', 'a.entity_id', 'a.created_at', 'u.name as actor_name']);
+
+        $undoneIds = DB::table('tagore_audit_events')
+            ->where('entity_type', 'tagore_operations_undo')
+            ->whereIn('entity_id', $events->pluck('id')->all())
+            ->pluck('entity_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        $events->each(function ($event) use ($undoneIds) {
+            $event->undone = in_array((int) $event->id, $undoneIds, true);
+            $event->module = str_replace(['tagore_', '_records'], '', (string) $event->entity_type);
+        });
+
+        return view('tagore.operations.undo', compact('events'));
+    }
+
+    public function undo(Request $request, int $eventId)
+    {
+        $roles = $this->roles((int) $request->user()->id);
+        abort_unless($roles->contains('OWNER'), 403);
+
+        DB::transaction(function () use ($request, $eventId) {
+            $event = DB::table('tagore_audit_events')
+                ->where('id', $eventId)
+                ->where('action', 'like', 'OPERATIONS_%')
+                ->where('entity_type', 'like', 'tagore_%_records')
+                ->lockForUpdate()
+                ->first();
+            abort_unless($event, 404);
+
+            $alreadyUndone = DB::table('tagore_audit_events')
+                ->where('entity_type', 'tagore_operations_undo')
+                ->where('entity_id', $eventId)
+                ->exists();
+            abort_if($alreadyUndone, 422, 'This change has already been undone.');
+
+            $laterChange = DB::table('tagore_audit_events as later')
+                ->where('later.entity_type', $event->entity_type)
+                ->where('later.entity_id', $event->entity_id)
+                ->where('later.id', '>', $event->id)
+                ->where('later.action', 'like', 'OPERATIONS_%')
+                ->whereNotExists(function ($query) {
+                    $query->select(DB::raw(1))
+                        ->from('tagore_audit_events as reversal')
+                        ->where('reversal.entity_type', 'tagore_operations_undo')
+                        ->whereColumn('reversal.entity_id', 'later.id');
+                })
+                ->exists();
+            abort_if($laterChange, 422, 'A newer change exists for this record. Undo the latest change first.');
+
+            $module = str_replace(['tagore_', '_records'], '', (string) $event->entity_type);
+            abort_unless(isset(self::TABLES[$module]), 422, 'This record type cannot be restored by the Operations Undo Center.');
+            $table = $this->table($module);
+            $old = null;
+            $new = null;
+            if ($event->old_values_json) {
+                $old = json_decode($event->old_values_json, true);
+                abort_if(json_last_error() !== JSON_ERROR_NONE || !is_array($old), 422, 'The previous audit snapshot is invalid.');
+            }
+            if ($event->new_values_json) {
+                $new = json_decode($event->new_values_json, true);
+                abort_if(json_last_error() !== JSON_ERROR_NONE || !is_array($new), 422, 'The current audit snapshot is invalid.');
+            }
+
+            if ($event->action === 'OPERATIONS_CREATED') {
+                $row = DB::table($table)->where('id', $event->entity_id)->lockForUpdate()->first();
+                abort_unless($row, 404, 'The created record no longer exists.');
+                foreach (($new ?? []) as $column => $value) {
+                    abort_unless(property_exists($row, $column) && $row->{$column} == $value, 422, 'The record changed outside its audit history; it was not deleted.');
+                }
+                DB::table($table)->where('id', $event->entity_id)->delete();
+                $operation = 'deleted_created_record';
+            } elseif ($event->action === 'OPERATIONS_UPDATED') {
+                abort_unless(is_array($old) && isset($old['id']), 422, 'The previous record snapshot is unavailable.');
+                $row = DB::table($table)->where('id', $event->entity_id)->lockForUpdate()->first();
+                abort_unless($row, 404, 'The updated record no longer exists.');
+                foreach (($new ?? []) as $column => $value) {
+                    abort_unless(property_exists($row, $column) && $row->{$column} == $value, 422, 'The record changed outside its audit history; it was not overwritten.');
+                }
+                unset($old['id'], $old['created_at']);
+                $old['updated_at'] = now();
+                DB::table($table)->where('id', $event->entity_id)->update($old);
+                $operation = 'restored_previous_values';
+            } elseif ($event->action === 'OPERATIONS_DELETED') {
+                abort_unless(is_array($old) && isset($old['id']), 422, 'The deleted record snapshot is unavailable.');
+                $exists = DB::table($table)->where('id', $event->entity_id)->exists();
+                abort_if($exists, 422, 'A record with this ID already exists; it was not overwritten.');
+                $old['updated_at'] = now();
+                DB::table($table)->insert($old);
+                $operation = 'restored_deleted_record';
+            } else {
+                abort(422, 'This operation type cannot be undone.');
+            }
+
+            DB::table('tagore_audit_events')->insert([
+                'user_id' => (int) $request->user()->id,
+                'institution_id' => (int) ($event->institution_id ?? 0),
+                'action' => 'OPERATIONS_UNDONE',
+                'entity_type' => 'tagore_operations_undo',
+                'entity_id' => $eventId,
+                'old_values_json' => null,
+                'new_values_json' => json_encode(['operation' => $operation, 'module' => $module, 'record_id' => (int) $event->entity_id]),
+                'ip_address' => $request->ip(),
+                'user_agent' => substr((string) $request->userAgent(), 0, 2000),
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        });
+
+        return redirect()->route('tagore.operations.undo.index')->with('success', 'The selected change was safely reversed.');
+    }
+
     public function index(Request $request): View
     {
         $roles = $this->roles((int) $request->user()->id);

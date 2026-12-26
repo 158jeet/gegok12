@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Tagore;
 use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Http\StreamedResponse;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 use Illuminate\View\View;
 use Barryvdh\DomPDF\Facade\Pdf;
 
@@ -28,16 +28,16 @@ class ReportController extends Controller
     public function index(Request $request): View
     {
         [$roles,$ids]=$this->context($request);
-        abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','COORDINATOR','ACCOUNTS'])->isNotEmpty(),403);
+        abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','BRANCH_ADMIN','COORDINATOR','ACCOUNTS'])->isNotEmpty(),403);
         $institutions=DB::table('tagore_institutions')->whereIn('id',$ids)->where('status','active')->orderBy('display_name')->get(['id','display_name']);
         $reports=DB::table('tagore_report_records')->whereIn('institution_id',$ids)->orderByDesc('id')->limit(100)->get();
-        return view('tagore.reports.index',compact('institutions','reports'));
+        return view('tagore.reports.index',compact('institutions','reports','roles'));
     }
 
     public function save(Request $request)
     {
         [$roles,$ids]=$this->context($request);
-        abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','COORDINATOR','ACCOUNTS'])->isNotEmpty(),403);
+        abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','BRANCH_ADMIN','COORDINATOR','ACCOUNTS'])->isNotEmpty(),403);
         $d=$request->validate(['institution_id'=>'required|integer','name'=>'required|string|max:190','source'=>'required|string','columns'=>'required|array|min:1','format'=>'required|in:table,csv,pdf']);
         abort_unless(in_array((int)$d['institution_id'],$ids,true),403);
         abort_unless(isset(self::SOURCES[$d['source']]),422,'Unknown report source.');
@@ -53,7 +53,7 @@ class ReportController extends Controller
     public function export(Request $request,int $id)
     {
         [$roles,$ids]=$this->context($request);
-        abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','COORDINATOR','ACCOUNTS'])->isNotEmpty(),403);
+        abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','BRANCH_ADMIN','COORDINATOR','ACCOUNTS'])->isNotEmpty(),403);
         $report=DB::table('tagore_report_records')->where('id',$id)->whereIn('institution_id',$ids)->first();
         abort_unless($report,404);
         $definition=json_decode((string)$report->definition_json,true) ?: [];

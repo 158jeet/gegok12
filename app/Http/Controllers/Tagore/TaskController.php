@@ -11,7 +11,7 @@ use Illuminate\View\View;
 
 class TaskController extends Controller
 {
-    private const MANAGER_ROLES = ['OWNER', 'PRINCIPAL', 'COORDINATOR'];
+    private const MANAGER_ROLES = ['OWNER', 'PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR'];
 
 
     public function employeeProfile(Request $request, int $employeeId): View

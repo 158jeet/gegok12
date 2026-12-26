@@ -9,7 +9,7 @@ use Illuminate\Validation\ValidationException;
 
 class CbtManagementController extends Controller
 {
-    private function scope(Request $request): array
+    private function scope(Request $request, array $allowedRoles = ['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER']): array
     {
         $userId = (int) $request->user()->id;
         $roles = DB::table('tagore_user_roles as ur')->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
@@ -17,7 +17,7 @@ class CbtManagementController extends Controller
             ->where(fn ($query) => $query->whereNull('ur.start_date')->orWhereDate('ur.start_date', '<=', today()))
             ->where(fn ($query) => $query->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', today()))
             ->pluck('r.code')->unique();
-        abort_unless($roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER'])->isNotEmpty(), 403);
+        abort_unless($roles->intersect($allowedRoles)->isNotEmpty(), 403);
         $institutions = $roles->contains('OWNER')
             ? DB::table('tagore_institutions')->where('status', 'active')->pluck('id')->map(fn ($id) => (int) $id)->all()
             : DB::table('tagore_user_roles')->where('user_id', $userId)->where('status', 'active')
@@ -219,7 +219,7 @@ class CbtManagementController extends Controller
 
     public function exportAnalytics(Request $request, int $examId)
     {
-        [, , $institutions] = $this->scope($request);
+        [, , $institutions] = $this->scope($request, ['OWNER', 'PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR', 'TEACHER']);
         $this->examInScope($examId, $institutions);
         $rows = DB::table('tagore_cbt_attempts as a')
             ->leftJoin('users as u', 'u.id', '=', 'a.student_id')
@@ -240,7 +240,7 @@ class CbtManagementController extends Controller
 
     public function analytics(Request $request, int $examId)
     {
-        [, , $institutions] = $this->scope($request);
+        [, , $institutions] = $this->scope($request, ['OWNER', 'PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR', 'TEACHER']);
         $this->examInScope($examId, $institutions);
         $attempts = DB::table('tagore_cbt_attempts as a')
             ->leftJoin('users as u', 'u.id', '=', 'a.student_id')

@@ -14,7 +14,7 @@ class InventoryController extends Controller
     public function index(Request $request): View
     {
         [$roles,$ids]=$this->context($request);
-        abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','ACCOUNTS'])->isNotEmpty(),403);
+        abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','BRANCH_ADMIN','ACCOUNTS'])->isNotEmpty(),403);
         $institutions=DB::table('tagore_institutions')->whereIn('id',$ids)->where('status','active')->orderBy('display_name')->get(['id','display_name']);
         $vendors=DB::table('tagore_inventory_vendors')->whereIn('institution_id',$ids)->where('status','active')->orderBy('name')->get();
         $items=DB::table('tagore_inventory_items')->whereIn('institution_id',$ids)->orderBy('name')->limit(500)->get();
@@ -120,7 +120,7 @@ class InventoryController extends Controller
 
     public function approvePurchaseOrder(Request $request,int $id)
     {
-        [$roles,$ids]=$this->context($request); abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','ACCOUNTS'])->isNotEmpty(),403);
+        [$roles,$ids]=$this->context($request); abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','BRANCH_ADMIN','ACCOUNTS'])->isNotEmpty(),403);
         DB::transaction(function() use($id,$ids,$request) {
             $po=DB::table('tagore_inventory_purchase_orders')->where('id',$id)->whereIn('institution_id',$ids)->lockForUpdate()->first();
             abort_unless($po,404);
@@ -133,7 +133,7 @@ class InventoryController extends Controller
 
     public function receivePurchaseOrder(Request $request,int $id,InventoryService $service)
     {
-        [$roles,$ids]=$this->context($request); abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','ACCOUNTS'])->isNotEmpty(),403);
+        [$roles,$ids]=$this->context($request); abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','BRANCH_ADMIN','ACCOUNTS'])->isNotEmpty(),403);
         $po=DB::table('tagore_inventory_purchase_orders')->where('id',$id)->whereIn('institution_id',$ids)->first(); abort_unless($po,404);
         $data=$request->validate(['lines_json'=>'required|json','client_reference'=>'required|string|max:100','notes'=>'nullable|string|max:2000']);
         $lines=json_decode($data['lines_json'],true); abort_unless(is_array($lines),422,'Goods receipt lines must be a JSON array.');
@@ -364,7 +364,7 @@ class InventoryController extends Controller
     public function postStocktake(Request $request,int $id)
     {
         [$roles,$ids]=$this->context($request);
-        abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','ACCOUNTS'])->isNotEmpty(),403);
+        abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','BRANCH_ADMIN','ACCOUNTS'])->isNotEmpty(),403);
         $financeJournalId=DB::transaction(function()use($id,$ids,$request){
             $stocktake=DB::table('tagore_inventory_stocktakes')->where('id',$id)->whereIn('institution_id',$ids)->lockForUpdate()->first();
             abort_unless($stocktake,404);
@@ -593,14 +593,14 @@ class InventoryController extends Controller
 
     public function decideExpense(Request $request,int $id,InventoryService $service)
     {
-        [$roles,$ids]=$this->context($request); abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','ACCOUNTS'])->isNotEmpty(),403);
+        [$roles,$ids]=$this->context($request); abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','BRANCH_ADMIN','ACCOUNTS'])->isNotEmpty(),403);
         $expense=DB::table('tagore_expense_claims')->where('id',$id)->whereIn('institution_id',$ids)->first(); abort_unless($expense,404);
         $d=$request->validate(['status'=>'required|in:approved,rejected','notes'=>'nullable|string|max:2000']);
         $service->approveExpense($id,(int)$expense->institution_id,(int)$request->user()->id,$d['status'],$d['notes']??null);
         return back()->with('success','Expense decision saved.');
     }
 
-    private function authorizeModule($roles): void { abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','ACCOUNTS'])->isNotEmpty(),403); }
+    private function authorizeModule($roles): void { abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','BRANCH_ADMIN','ACCOUNTS'])->isNotEmpty(),403); }
 
     private function context(Request $request): array
     {
@@ -616,7 +616,7 @@ class InventoryController extends Controller
         if ($hasGlobalOwner || $hasGlobalAccounts) {
             $ids=DB::table('tagore_institutions')->where('status','active')->whereNull('deleted_at')->pluck('id')->map(fn($id)=>(int)$id)->all();
         } else {
-            $ids=(clone $assignments)->whereNotNull('ur.institution_id')->whereIn('r.code',['PRINCIPAL','ACCOUNTS'])
+            $ids=(clone $assignments)->whereNotNull('ur.institution_id')->whereIn('r.code',['PRINCIPAL','BRANCH_ADMIN','ACCOUNTS'])
                 ->pluck('ur.institution_id')->map(fn($id)=>(int)$id)->unique()->values()->all();
         }
         return [$roles,$ids];

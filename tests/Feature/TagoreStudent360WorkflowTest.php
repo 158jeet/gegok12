@@ -80,6 +80,71 @@ class TagoreStudent360WorkflowTest extends TestCase
             ->assertOk()->assertHeader('content-disposition');
     }
 
+    public function test_health_timeline_is_private_readable_by_linked_parent_and_writable_only_by_authorised_staff(): void
+    {
+        [$owner, $institution, $student, $parent] = $this->fixture();
+
+        $this->actingAs($owner)->post(route('tagore.students.health-records.store', $student->id), [
+            'measured_on' => today()->toDateString(),
+            'height_cm' => 150,
+            'weight_kg' => 45,
+            'vision_left' => '6/6',
+            'vision_right' => '6/9',
+            'dental_status' => 'Routine screening recorded',
+            'examiner_name' => 'School Health Officer',
+            'notes' => 'Annual school screening.',
+        ])->assertRedirect()->assertSessionHas('success');
+
+        $this->assertDatabaseHas('tagore_student_health_records', [
+            'institution_id' => $institution->id,
+            'student_id' => $student->id,
+            'height_cm' => 150.00,
+            'weight_kg' => 45.00,
+            'bmi' => 20.00,
+            'recorded_by' => $owner->id,
+        ]);
+
+        $this->actingAs($parent)->get(route('tagore.child', $student->id))
+            ->assertOk()->assertSee('Health & wellness', false)->assertSee('Annual school screening.')
+            ->assertSee('20.00');
+
+        $this->actingAs($parent)->post(route('tagore.students.health-records.store', $student->id), [
+            'measured_on' => today()->toDateString(),
+            'notes' => 'Parent cannot create a clinical screening entry.',
+        ])->assertForbidden();
+    }
+
+    public function test_staff_student_directory_is_scoped_and_opens_the_complete_student_profile(): void
+    {
+        [$owner, $institution, $student, $parent] = $this->fixture();
+
+        $this->actingAs($owner)->get(route('tagore.students.index'))
+            ->assertOk()->assertSee('Student directory')->assertSee($student->name)
+            ->assertSee($institution->display_name)->assertSee($parent->name);
+
+        $this->actingAs($owner)->get(route('tagore.child', $student->id))
+            ->assertOk()->assertSee('Personal details')->assertSee('Academic placement')
+            ->assertSee('Parents & guardians', false)->assertSee($parent->name);
+
+        $this->actingAs($parent)->get(route('tagore.students.index'))->assertForbidden();
+    }
+
+    public function test_teacher_cannot_open_a_student_outside_an_assigned_class(): void
+    {
+        [, $institution, $student] = $this->fixture();
+        $teacher = User::factory()->create([
+            'school_id' => $institution->school_id, 'usergroup_id' => 5,
+            'name' => 'Unassigned teacher '.Str::uuid(),
+        ]);
+        $teacherRoleId = (int) DB::table('tagore_roles')->where('code', 'TEACHER')->value('id');
+        DB::table('tagore_user_roles')->insert([
+            'user_id' => $teacher->id, 'role_id' => $teacherRoleId, 'institution_id' => $institution->id,
+            'status' => 'active', 'created_at' => now(), 'updated_at' => now(),
+        ]);
+
+        $this->actingAs($teacher)->get(route('tagore.child', $student->id))->assertForbidden();
+    }
+
     public function test_parent_cannot_open_or_manage_an_unlinked_students_record(): void
     {
         [, $institution, $student, $parent] = $this->fixture();

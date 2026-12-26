@@ -933,3 +933,69 @@ body.tg-app .tg-hero:after{
   height:180px;
   right:0;
 }
+
+/* Dashboard parity: compact ecosystem launcher with a visible, scoped activity rail. */
+body.tg-app .tg-dashboard-hub{
+  display:grid;grid-template-columns:minmax(0,1.75fr) minmax(285px,.85fr);
+  gap:14px;align-items:start;margin-top:16px
+}
+body.tg-app .tg-dashboard-hub-main{min-width:0}
+body.tg-app .tg-dashboard-hub-main>.tg-section-head{margin-bottom:10px}
+body.tg-app .tg-dashboard-launch-grid{
+  display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px
+}
+body.tg-app .tg-dashboard-launch-grid .tg-module{
+  min-width:0;min-height:94px;padding:11px 12px;border-radius:12px;
+  display:flex;flex-direction:column;align-items:flex-start;justify-content:flex-start;
+  box-shadow:0 1px 5px rgba(24,42,72,.025)
+}
+body.tg-app .tg-dashboard-launch-grid .tg-module-icon{
+  width:27px;height:27px;min-height:27px;margin:0 0 7px;border-radius:8px;font-size:12px
+}
+body.tg-app .tg-dashboard-launch-grid .tg-module b{
+  margin:0 0 3px;font-size:11px;line-height:1.3
+}
+body.tg-app .tg-dashboard-launch-grid .tg-module span{
+  display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;
+  overflow:hidden;font-size:10px;line-height:1.35
+}
+body.tg-app .tg-dashboard-activity{
+  min-width:0;padding:15px;max-height:470px;overflow:auto
+}
+body.tg-app .tg-dashboard-activity .tg-section-head h3{margin:0;font-size:14px}
+body.tg-app .tg-dashboard-activity .tg-list-item{gap:8px;padding:10px 0}
+body.tg-app .tg-dashboard-activity .tg-list-meta{font-size:10px}
+@media(max-width:1100px){
+  body.tg-app .tg-dashboard-hub{grid-template-columns:minmax(0,1fr)}
+  body.tg-app .tg-dashboard-launch-grid{grid-template-columns:repeat(4,minmax(0,1fr))}
+  body.tg-app .tg-dashboard-activity{max-height:none}
+}
+@media(max-width:760px){
+  body.tg-app .tg-dashboard-launch-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:460px){
+  body.tg-app .tg-dashboard-launch-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  body.tg-app .tg-dashboard-launch-grid .tg-module{min-height:88px}
+}
+
+body.tg-app .tg-grid[aria-label="Institution dashboard summary"]{grid-template-columns:repeat(5,minmax(0,1fr))}
+@media(max-width:1100px){body.tg-app .tg-grid[aria-label="Institution dashboard summary"]{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){body.tg-app .tg-grid[aria-label="Institution dashboard summary"]{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:360px){body.tg-app .tg-grid[aria-label="Institution dashboard summary"]{grid-template-columns:1fr}}
+
+/* Keep the first-screen KPI strip compact and stack it like the benchmark on phones. */
+body.tg-app .tg-grid[aria-label="Institution dashboard summary"] .tg-kpi{
+  min-height:0;padding:13px 15px
+}
+body.tg-app .tg-grid[aria-label="Institution dashboard summary"] .tg-kpi-value{margin-top:5px;font-size:25px}
+body.tg-app .tg-hero{padding:19px 24px;margin-bottom:12px;border-radius:16px}
+body.tg-app .tg-hero h1{font-size:clamp(22px,2vw,27px);margin-bottom:4px}
+body.tg-app .tg-hero p{font-size:12px;line-height:1.45}
+body.tg-app .tg-hero-actions{gap:6px;margin-top:10px}
+body.tg-app .tg-hero .tg-btn{padding:7px 10px!important;font-size:11px}
+@media(max-width:460px){
+  body.tg-app .tg-grid[aria-label="Institution dashboard summary"]{grid-template-columns:1fr}
+  body.tg-app .tg-grid[aria-label="Institution dashboard summary"] .tg-kpi{padding:12px 14px}
+  body.tg-app .tg-hero{padding:17px 18px}
+  body.tg-app .tg-hero-actions{margin-top:9px}
+}

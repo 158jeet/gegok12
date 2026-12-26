@@ -10,7 +10,7 @@ use Illuminate\View\View;
 
 class FeeManagementController extends Controller
 {
-    private const MANAGE_ROLES = ['OWNER', 'PRINCIPAL', 'ACCOUNTS'];
+    private const MANAGE_ROLES = ['OWNER', 'PRINCIPAL', 'BRANCH_ADMIN', 'ACCOUNTS'];
 
     public function index(Request $request): View
     {
@@ -171,10 +171,11 @@ class FeeManagementController extends Controller
 
     private function eligibleStudents(object $assignment){$schoolId=DB::table('tagore_institutions')->where('id',$assignment->institution_id)->value('school_id');return DB::table('student_academics as sa')->join('users as u','u.id','=','sa.user_id')->where('sa.school_id',$schoolId)->where('sa.academic_year_id',$assignment->academic_year_id)->where('sa.standardLink_id',$assignment->standard_link_id)->where('u.usergroup_id',6)->whereNull('sa.deleted_at')->orderBy('u.name')->get(['u.id','u.name','u.school_id']);}
     private function assignmentForUser(int $userId,$roles,int $assignmentId):object{$a=DB::table('tagore_fee_structure_assignments')->where('id',$assignmentId)->where('status','active')->first();abort_unless($a,404);$this->authorizeInstitution($userId,(int)$a->institution_id,$roles);$this->authorizeClassScope($userId,(int)$a->standard_link_id,$roles);return $a;}
-    private function authorizeClassScope(int $userId,int $standardLinkId,$roles):void{if($roles->contains('OWNER')||$roles->contains('PRINCIPAL')||$roles->contains('ACCOUNTS'))return;$has=DB::table('tagore_user_scopes')->where('user_id',$userId)->whereIn('scope_type',['standard_link','class','CLASS'])->exists();if($has)abort_unless(DB::table('tagore_user_scopes')->where('user_id',$userId)->whereIn('scope_type',['standard_link','class','CLASS'])->where('scope_id',$standardLinkId)->exists(),403);}
+    private function authorizeClassScope(int $userId,int $standardLinkId,$roles):void{if($roles->contains('OWNER')||$roles->contains('PRINCIPAL')||$roles->contains('BRANCH_ADMIN')||$roles->contains('ACCOUNTS'))return;$has=DB::table('tagore_user_scopes')->where('user_id',$userId)->whereIn('scope_type',['standard_link','class','CLASS'])->exists();if($has)abort_unless(DB::table('tagore_user_scopes')->where('user_id',$userId)->whereIn('scope_type',['standard_link','class','CLASS'])->where('scope_id',$standardLinkId)->exists(),403);}
     private function assertAssignmentAccess(int $userId, $roles): void
     {
-        if ($roles->intersect(self::MANAGE_ROLES)->isNotEmpty()) return;
+        // Branch Admin can manage fee structures in its assigned institution, but the cashier assignment desk is a separate counter workflow.
+        if ($roles->intersect(['OWNER', 'PRINCIPAL', 'ACCOUNTS'])->isNotEmpty()) return;
 
         $allowed = $roles->contains('CASHIER') && DB::table('tagore_user_roles as ur')
             ->join('tagore_role_permissions as rp', 'rp.role_id', '=', 'ur.role_id')

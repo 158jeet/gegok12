@@ -16,7 +16,7 @@ class CommunicationController extends Controller
     public function index(Request $request): View
     {
         [$roles, $ids] = $this->context($request);
-        abort_unless($roles->contains('OWNER') || $roles->contains('ACCOUNTS') || $roles->intersect(['PRINCIPAL', 'COORDINATOR'])->isNotEmpty(), 403);
+        abort_unless($roles->contains('OWNER') || $roles->contains('ACCOUNTS') || $roles->intersect(['PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR'])->isNotEmpty(), 403);
 
         $institutions = DB::table('tagore_institutions')
             ->whereIn('id', $ids)
@@ -77,7 +77,7 @@ class CommunicationController extends Controller
             : 0;
 
         $isOwner = $roles->contains('OWNER');
-        $canManageTemplates = $isOwner || $roles->intersect(['PRINCIPAL', 'COORDINATOR'])->isNotEmpty();
+        $canManageTemplates = $isOwner || $roles->intersect(['PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR'])->isNotEmpty();
         $templates = DB::table('tagore_communication_templates')
             ->where(function ($query) use ($ids, $isOwner) {
                 $query->whereIn('institution_id', $ids);
@@ -111,10 +111,45 @@ class CommunicationController extends Controller
         ));
     }
 
+    public function showCampaign(Request $request, int $id): View
+    {
+        [$roles, $ids] = $this->context($request);
+        abort_unless($roles->contains('OWNER') || $roles->contains('ACCOUNTS') || $roles->intersect(['PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR'])->isNotEmpty(), 403);
+
+        $campaign = DB::table('tagore_message_campaigns as c')
+            ->join('tagore_institutions as i', 'i.id', '=', 'c.institution_id')
+            ->where('c.id', $id)
+            ->whereIn('c.institution_id', $ids)
+            ->first(['c.*', 'i.display_name as institution_name']);
+        abort_unless($campaign, 404);
+
+        $deliverySummary = DB::table('tagore_message_deliveries')
+            ->where('campaign_id', $id)
+            ->selectRaw('COUNT(*) as total')
+            ->selectRaw("SUM(CASE WHEN status IN ('sent','delivered','read') THEN 1 ELSE 0 END) as successful")
+            ->selectRaw("SUM(CASE WHEN status = 'failed' THEN 1 ELSE 0 END) as failed")
+            ->selectRaw("SUM(CASE WHEN status = 'suppressed' THEN 1 ELSE 0 END) as suppressed")
+            ->selectRaw("SUM(CASE WHEN status IN ('queued','sending') THEN 1 ELSE 0 END) as pending")
+            ->first();
+
+        $deliveries = DB::table('tagore_message_deliveries as d')
+            ->join('users as u', 'u.id', '=', 'd.user_id')
+            ->where('d.campaign_id', $id)
+            ->orderByDesc('d.id')
+            ->select([
+                'd.id', 'd.channel', 'd.status', 'd.attempt_count', 'd.last_attempt_at',
+                'd.sent_at', 'd.delivered_at', 'u.name as recipient_name',
+            ])
+            ->paginate(50)
+            ->withQueryString();
+
+        return view('tagore.communication.show', compact('campaign', 'deliverySummary', 'deliveries'));
+    }
+
     public function previewAudience(Request $request)
     {
         [$roles, $ids] = $this->context($request);
-        abort_unless($roles->contains('OWNER') || $roles->contains('ACCOUNTS') || $roles->intersect(['PRINCIPAL', 'COORDINATOR'])->isNotEmpty(), 403);
+        abort_unless($roles->contains('OWNER') || $roles->contains('ACCOUNTS') || $roles->intersect(['PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR'])->isNotEmpty(), 403);
         $data = $request->validate([
             'institution_id' => 'required|integer', 'audience_json' => 'required|json',
             'message_type' => 'nullable|in:transactional,marketing',
@@ -226,7 +261,7 @@ class CommunicationController extends Controller
     public function create(Request $request)
     {
         [$roles, $ids] = $this->context($request);
-        abort_unless($roles->contains('OWNER') || $roles->contains('ACCOUNTS') || $roles->intersect(['PRINCIPAL', 'COORDINATOR'])->isNotEmpty(), 403);
+        abort_unless($roles->contains('OWNER') || $roles->contains('ACCOUNTS') || $roles->intersect(['PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR'])->isNotEmpty(), 403);
         $data = $request->validate([
             'institution_id' => 'required|integer',
             'title' => 'required|string|max:190',
@@ -305,7 +340,7 @@ class CommunicationController extends Controller
     public function send(Request $request, int $id, CommunicationService $service)
     {
         [$roles, $ids] = $this->context($request);
-        abort_unless($roles->contains('OWNER') || $roles->contains('ACCOUNTS') || $roles->intersect(['PRINCIPAL', 'COORDINATOR'])->isNotEmpty(), 403);
+        abort_unless($roles->contains('OWNER') || $roles->contains('ACCOUNTS') || $roles->intersect(['PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR'])->isNotEmpty(), 403);
         $campaign = DB::table('tagore_message_campaigns')->where('id', $id)->whereIn('institution_id', $ids)->first();
         abort_unless($campaign, 404);
         abort_if(in_array($campaign->status, ['sent', 'failed', 'suppressed'], true), 422, 'This campaign is already in a terminal state.');
@@ -433,7 +468,7 @@ class CommunicationController extends Controller
     {
         [$roles, $ids] = $this->context($request);
         $isOwner = $roles->contains('OWNER');
-        abort_unless($isOwner || $roles->intersect(['PRINCIPAL', 'COORDINATOR'])->isNotEmpty(), 403);
+        abort_unless($isOwner || $roles->intersect(['PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR'])->isNotEmpty(), 403);
 
         $existing = null;
         if ($templateId !== null) {

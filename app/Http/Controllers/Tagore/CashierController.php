@@ -61,8 +61,19 @@ class CashierController extends Controller
         $dueQuery = DB::table('tagore_fee_obligations as o')
             ->join('users as u', 'u.id', '=', 'o.student_id')
             ->join('tagore_institutions as i', 'i.id', '=', 'o.institution_id')
+            ->leftJoin('student_academics as sa', function ($join) {
+                $join->on('sa.user_id', '=', 'u.id')->on('sa.school_id', '=', 'u.school_id')->whereNull('sa.deleted_at');
+            })
+            ->leftJoin('standards_link as sl', 'sl.id', '=', 'sa.standardLink_id')
+            ->leftJoin('standards as st', 'st.id', '=', 'sl.standard_id')
+            ->leftJoin('sections as sec', 'sec.id', '=', 'sl.section_id')
             ->whereIn('o.institution_id', $institutionIds)
-            ->where('o.outstanding_amount', '>', 0)->whereNull('u.deleted_at');
+            ->where('o.outstanding_amount', '>', 0)->whereNull('u.deleted_at')
+            ->where(function ($query) {
+                $query->whereNull('sa.id')->orWhereRaw('sa.id = (select max(sa_latest.id) from student_academics as sa_latest where sa_latest.user_id = u.id and sa_latest.school_id = u.school_id and sa_latest.deleted_at is null)');
+            });
+        if ($filters['class_id'] !== '') $dueQuery->where('st.id', (int) $filters['class_id']);
+        if ($filters['section_id'] !== '') $dueQuery->where('sec.id', (int) $filters['section_id']);
         if ($filters['q'] !== '') {
             $needle = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $filters['q']) . '%';
             $dueQuery->where(function ($query) use ($needle) {
@@ -71,10 +82,22 @@ class CashierController extends Controller
                     ->orWhere('u.id', 'like', $needle);
             });
         }
-        $dueStudents = $dueQuery->groupBy('u.id', 'u.name', 'u.registration_number', 'i.id', 'i.display_name')
-            ->selectRaw('u.id as student_id, u.name as student_name, u.registration_number, i.id as institution_id, i.display_name as institution, SUM(o.outstanding_amount) as outstanding')
+        $dueStudents = $dueQuery->groupBy('u.id', 'u.name', 'u.registration_number', 'i.id', 'i.display_name', 'st.name', 'sec.name')
+            ->selectRaw('u.id as student_id, u.name as student_name, u.registration_number, i.id as institution_id, i.display_name as institution, st.name as class_name, sec.name as section_name, SUM(o.outstanding_amount) as outstanding')
             ->orderByDesc('outstanding')->orderBy('u.name')->limit(40)->get();
 
+        $classOptions = DB::table('student_academics as sa')->join('users as u', 'u.id', '=', 'sa.user_id')
+            ->join('tagore_institutions as i', 'i.school_id', '=', 'u.school_id')->join('standards_link as sl', 'sl.id', '=', 'sa.standardLink_id')
+            ->join('standards as st', 'st.id', '=', 'sl.standard_id')->whereIn('i.id', $institutionIds)
+            ->whereNull('u.deleted_at')->whereNull('sa.deleted_at')
+            ->whereRaw('sa.id = (select max(sa_latest.id) from student_academics as sa_latest where sa_latest.user_id = u.id and sa_latest.school_id = u.school_id and sa_latest.deleted_at is null)')
+            ->select('st.id', 'st.name')->distinct()->orderBy('st.name')->get();
+        $sectionOptions = DB::table('student_academics as sa')->join('users as u', 'u.id', '=', 'sa.user_id')
+            ->join('tagore_institutions as i', 'i.school_id', '=', 'u.school_id')->join('standards_link as sl', 'sl.id', '=', 'sa.standardLink_id')
+            ->join('sections as sec', 'sec.id', '=', 'sl.section_id')->whereIn('i.id', $institutionIds)
+            ->whereNull('u.deleted_at')->whereNull('sa.deleted_at')
+            ->whereRaw('sa.id = (select max(sa_latest.id) from student_academics as sa_latest where sa_latest.user_id = u.id and sa_latest.school_id = u.school_id and sa_latest.deleted_at is null)')
+            ->select('sec.id', 'sec.name')->distinct()->orderBy('sec.name')->get();
         $institutions = DB::table('tagore_institutions')->whereIn('id', $institutionIds)
             ->orderBy('display_name')->get(['id', 'display_name']);
         $activeShift = DB::table('tagore_cashier_shifts')->where('cashier_user_id', $request->user()->id)->where('status', 'open')->first();
@@ -92,7 +115,7 @@ class CashierController extends Controller
             ->where('s.cashier_user_id', $request->user()->id)->orderByDesc('s.opened_at')->limit(10)
             ->get(['s.*', 'i.display_name as institution_name']);
 
-        return view('tagore.cashier.index', compact('roles', 'filters', 'summary', 'modeTotals', 'transactions', 'refundRequests', 'dueStudents', 'institutions', 'activeShift', 'shiftModeTotals', 'recentShifts'));
+        return view('tagore.cashier.index', compact('roles', 'filters', 'summary', 'modeTotals', 'transactions', 'refundRequests', 'dueStudents', 'classOptions', 'sectionOptions', 'institutions', 'activeShift', 'shiftModeTotals', 'recentShifts'));
     }
 
     public function family(Request $request): View
@@ -724,12 +747,14 @@ class CashierController extends Controller
             'to' => ['nullable', 'date'],
             'mode' => ['nullable', 'in:cash,upi,card,cheque,bank_transfer,other'],
             'q' => ['nullable', 'string', 'max:100'],
+            'class_id' => ['nullable', 'integer', 'min:1'],
+            'section_id' => ['nullable', 'integer', 'min:1'],
         ]);
         $from = $data['from'] ?? now()->toDateString();
         $to = $data['to'] ?? now()->toDateString();
         abort_if(Carbon::parse($to)->lt(Carbon::parse($from)), 422, 'The end date must be on or after the start date.');
         abort_if(Carbon::parse($from)->diffInDays(Carbon::parse($to)) > 366, 422, 'Choose a date range of one year or less.');
-        return ['from' => $from, 'to' => $to, 'mode' => $data['mode'] ?? '', 'q' => trim($data['q'] ?? '')];
+        return ['from' => $from, 'to' => $to, 'mode' => $data['mode'] ?? '', 'q' => trim($data['q'] ?? ''), 'class_id' => (string) ($data['class_id'] ?? ''), 'section_id' => (string) ($data['section_id'] ?? '')];
     }
 
     private function scope(Request $request): array

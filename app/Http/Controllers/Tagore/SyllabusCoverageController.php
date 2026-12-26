@@ -9,7 +9,7 @@ use Illuminate\View\View;
 
 class SyllabusCoverageController extends Controller
 {
-    private const VIEW_ROLES = ['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER'];
+    private const VIEW_ROLES = ['OWNER', 'PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR', 'TEACHER'];
 
     public function index(Request $request): View
     {

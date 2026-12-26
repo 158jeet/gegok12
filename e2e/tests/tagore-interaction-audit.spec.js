@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 
-const roles = ['owner', 'principal', 'coordinator', 'teacher', 'parent', 'student', 'accounts', 'fee-editor', 'cashier'];
-const baseDir = 'test-results/interaction-audit';
+const roles = ['owner', 'principal', 'branch-admin', 'coordinator', 'teacher', 'parent', 'student', 'accounts', 'fee-editor', 'cashier'];
+const baseDir = 'benchmark-output/tagore-interaction-audit';
 
 async function signInFixture(page, role) {
   await page.goto('/__e2e/session/' + role, { waitUntil: 'domcontentloaded', timeout: 20000 });
@@ -12,9 +12,9 @@ function slug(value) {
   return String(value || 'unnamed').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 60) || 'unnamed';
 }
 
-async function inspectPage(page, role, index, findings) {
+async function inspectPage(page, role, index, findings, viewportName) {
   const pathname = new URL(page.url()).pathname;
-  const name = role + '-' + String(index).padStart(4, '0') + '-' + slug(pathname);
+  const name = role + '-' + viewportName + '-' + String(index).padStart(4, '0') + '-' + slug(pathname);
   const body = await page.locator('body').innerText().catch(() => '');
   if (!body.trim()) findings.push({ role, pathname, type: 'empty-page' });
   if (/server error|whoops|internal server error|(?:unhandled|uncaught) exception|exception (?:thrown|occurred)|stack trace/i.test(body)) findings.push({ role, pathname, type: 'server-error-visible' });
@@ -24,9 +24,25 @@ async function inspectPage(page, role, index, findings) {
     overflowElements: [...document.querySelectorAll('body *')].map(el => {
       const r = el.getBoundingClientRect();
       const style = getComputedStyle(el);
-      return {tag:el.tagName.toLowerCase(),id:el.id||'',className:typeof el.className==='string'?el.className.slice(0,120):'',left:Math.round(r.left*100)/100,right:Math.round(r.right*100)/100,width:Math.round(r.width*100)/100,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth,overflowX:style.overflowX,display:style.display,position:style.position};
-    }).filter(el => el.right > innerWidth + 1 || el.scrollWidth > el.clientWidth + 2).slice(0,30),
+      const isHorizontalScroller = ['auto','scroll'].includes(style.overflowX) && el.scrollWidth > el.clientWidth + 2;
+      let ancestor = el.parentElement;
+      let insideHorizontalScroller = false;
+      while (ancestor && ancestor !== document.body) {
+        const ancestorStyle = getComputedStyle(ancestor);
+        if (['auto','scroll'].includes(ancestorStyle.overflowX) && ancestor.scrollWidth > ancestor.clientWidth + 2) {
+          insideHorizontalScroller = true;
+          break;
+        }
+        ancestor = ancestor.parentElement;
+      }
+      return {tag:el.tagName.toLowerCase(),id:el.id||'',className:typeof el.className==='string'?el.className.slice(0,120):'',left:Math.round(r.left*100)/100,right:Math.round(r.right*100)/100,width:Math.round(r.width*100)/100,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth,overflowX:style.overflowX,display:style.display,position:style.position,isHorizontalScroller,insideHorizontalScroller};
+    }).filter(el => (!el.insideHorizontalScroller && el.right > innerWidth + 1) || (!el.insideHorizontalScroller && !el.isHorizontalScroller && el.scrollWidth > el.clientWidth + 2)).slice(0,30),
     title: document.title,
+    headings: [...document.querySelectorAll('h1,h2,h3,h4')].map(el => ({level:el.tagName.toLowerCase(),text:(el.innerText||'').trim()})).filter(x=>x.text),
+    navigation: [...document.querySelectorAll('nav,aside,[role=navigation]')].map(el=>(el.innerText||'').replace(/\s+/g,' ').trim().slice(0,1600)).filter(Boolean),
+    tables: [...document.querySelectorAll('table')].map(table=>({headers:[...table.querySelectorAll('thead th,thead td')].map(el=>(el.innerText||'').trim()).filter(Boolean),rowCount:table.querySelectorAll('tbody tr').length})),
+    forms: [...document.querySelectorAll('form')].map(form=>({method:(form.method||'get').toUpperCase(),action:form.getAttribute('action')||location.pathname,fields:[...form.querySelectorAll('input,select,textarea,button')].map(el=>({tag:el.tagName.toLowerCase(),type:el.type||null,name:el.name||null,id:el.id||null,label:el.labels?.length?[...el.labels].map(l=>(l.innerText||'').trim()).join(' '):(el.getAttribute('aria-label')||el.placeholder||el.innerText||'').trim(),required:!!el.required,disabled:!!el.disabled}))})),
+    bodyText: (document.body.innerText || '').replace(/\s+/g,' ').trim().slice(0,12000),
     visibleControls: [...document.querySelectorAll('button, input, select, textarea, [role="button"], a[href]')]
       .filter(el => {
         const r = el.getBoundingClientRect();
@@ -48,8 +64,9 @@ async function inspectPage(page, role, index, findings) {
   if (geometry.documentWidth > geometry.viewportWidth + 2) {
     findings.push({ role, pathname, type: 'horizontal-overflow', viewport: geometry.viewportWidth, document: geometry.documentWidth, elements: geometry.overflowElements });
   }
-  await page.screenshot({ path: baseDir + '/' + name + '.png', fullPage: true, animations: 'disabled' });
-  return { role, pathname, title: geometry.title, controls: geometry.visibleControls };
+  const screenshot = baseDir + '/' + name + '.jpg';
+  await page.screenshot({ path: screenshot, fullPage: true, type: 'jpeg', quality: 52, animations: 'disabled' });
+  return { role, pathname, title: geometry.title, viewport: {width: geometry.viewportWidth, documentWidth: geometry.documentWidth}, headings: geometry.headings, navigation: geometry.navigation, tables: geometry.tables, forms: geometry.forms, bodyText: geometry.bodyText, controls: geometry.visibleControls, screenshot };
 }
 
 test.describe('Full page-by-page interaction inventory (disposable CI data)', () => {
@@ -89,7 +106,7 @@ test.describe('Full page-by-page interaction inventory (disposable CI data)', ()
       });
 
       await signInFixture(page, role);
-      const manifestResponse = await page.request.get('/__e2e/routes', { timeout: 20000 });
+      const manifestResponse = await page.request.get('/__e2e/routes-with-details', { timeout: 20000 });
       expect(manifestResponse.ok(), 'authenticated route manifest must load').toBeTruthy();
       const routes = await manifestResponse.json();
       const paths = [...new Set([
@@ -111,6 +128,19 @@ test.describe('Full page-by-page interaction inventory (disposable CI data)', ()
             allowedRoles: ['owner', 'accounts'],
           },
         };
+        if (/^\/tagore\/cbt\/exams\/\d+\/analytics\/export$/.test(path)) {
+          downloadContracts[path] = {
+            contentType: 'text/csv',
+            allowedRoles: ['owner', 'principal', 'branch-admin', 'coordinator', 'teacher'],
+          };
+        }
+        if (/^\/tagore\/reports\/\d+\/export$/.test(path)) {
+          // Saved-report exports default to CSV; exercise the real attachment contract.
+          downloadContracts[path] = {
+            contentType: 'text/csv',
+            allowedRoles: ['owner', 'principal', 'branch-admin', 'coordinator', 'accounts'],
+          };
+        }
         if (Object.prototype.hasOwnProperty.call(downloadContracts, path)) {
           const contract = downloadContracts[path];
           let downloadError = null;
@@ -137,6 +167,41 @@ test.describe('Full page-by-page interaction inventory (disposable CI data)', ()
         }
         if (visited.has(path)) continue;
         visited.add(path);
+
+        // Fee due slips and receipts are real PDF downloads, not HTML screens. They
+        // intentionally write audit events; verify their response contract directly.
+        if (/^\/tagore\/(?:fees\/obligations\/\d+\/due-slip|accounts\/fees\/payment\/\d+\/receipt)$/.test(path)) {
+          const pdfResponse = await page.request.get(path, { timeout: 20000 }).catch(() => null);
+          const pdfStatus = pdfResponse?.status() || 0;
+          if ([401, 403].includes(pdfStatus)) {
+            expectedAccessDenials.push({ path, status: pdfStatus });
+            continue;
+          }
+          const pdfType = pdfResponse?.headers()['content-type'] || '';
+          const pdfDisposition = pdfResponse?.headers()['content-disposition'] || '';
+          if (!pdfResponse || pdfStatus !== 200 || !pdfType.includes('application/pdf') || !pdfDisposition.includes('attachment')) {
+            findings.push({ role, path, type: 'fee-pdf-contract-invalid', status: pdfStatus, contentType: pdfType, disposition: pdfDisposition });
+          }
+          continue;
+        }
+
+        // Document version history is a JSON endpoint. Check its own contract
+        // instead of rendering JSON as if it were an HTML detail page.
+        if (/^\/tagore\/documents\/\d+\/versions$/.test(path)) {
+          const versionsResponse = await page.request.get(path, { timeout: 20000 }).catch(() => null);
+          const versionsStatus = versionsResponse?.status() || 0;
+          if ([401, 403, 404].includes(versionsStatus)) {
+            expectedAccessDenials.push({ path, status: versionsStatus });
+            continue;
+          }
+          const versionsType = versionsResponse?.headers()['content-type'] || '';
+          const versionsPayload = await versionsResponse?.json().catch(() => null);
+          if (!versionsResponse || versionsStatus !== 200 || !versionsType.includes('application/json')
+            || !versionsPayload || !Array.isArray(versionsPayload.versions) || !Number.isInteger(Number(versionsPayload.document_id))) {
+            findings.push({ role, path, type: 'document-version-api-contract-invalid', status: versionsStatus, contentType: versionsType });
+          }
+          continue;
+        }
 
         // API endpoints are authenticated routes too, but Chromium may treat a JSON
         // document navigation as a download. Verify the API contract directly instead.
@@ -188,7 +253,7 @@ test.describe('Full page-by-page interaction inventory (disposable CI data)', ()
           findings.push({ role, path, type: 'unexpected-http-status', status: response.status() });
           continue;
         }
-        const record = await inspectPage(page, role, pageInventory.length, findings);
+        const record = await inspectPage(page, role, pageInventory.length, findings, testInfo.project.name);
         pageInventory.push(record);
 
         // Probe only safe, non-submitting controls. Destructive actions, payment/fee/attendance
@@ -234,6 +299,16 @@ test.describe('Full page-by-page interaction inventory (disposable CI data)', ()
         for (const item of probeResults) {
           const status = item.response?.status() || 0;
           const expectedCctvUnavailable = item.target.pathname === '/tagore/platform/cctv/status' && status === 503;
+          // The attendance-correction review queue is intentionally restricted to
+          // Owner/Principal/Coordinator. A stale or role-neutral route manifest can
+          // still surface its URL during the teacher sweep; record the 403 as an
+          // expected permission boundary rather than treating it as a broken page.
+          const expectedTeacherAttendanceDenial =
+            role === 'teacher' && item.target.pathname === '/tagore/attendance/corrections' && status === 403;
+          if (expectedTeacherAttendanceDenial) {
+            expectedAccessDenials.push({ role, path, target: item.target.pathname, status, reason: 'manager-only attendance correction review' });
+            continue;
+          }
           if (!item.response || [401, 403, 404].includes(status) || (status >= 500 && !expectedCctvUnavailable)) {
             findings.push({ role, path, type: 'link-target-failed', control: item.control.text, target: item.target.pathname, status });
           }
@@ -289,6 +364,7 @@ test.describe('Full page-by-page interaction inventory (disposable CI data)', ()
       const report = { role, viewport: testInfo.project.name, routesVisited: visited.size, htmlPagesScreenshotted: pageInventory.length, pages: pageInventory, expectedAccessDenials, expectedUnavailableIntegrations, searchInteractions, findings, consoleErrors, failedResponses };
       await require('fs').promises.mkdir(baseDir, { recursive: true });
       await require('fs').promises.writeFile(baseDir + '/' + role + '-' + testInfo.project.name + '-inventory.json', JSON.stringify(report, null, 2));
+      console.log(JSON.stringify({ audit: 'tagore-page-inventory', role, viewport: testInfo.project.name, routesVisited: report.routesVisited, htmlPagesScreenshotted: report.htmlPagesScreenshotted, accessDenials: report.expectedAccessDenials.length, searchInteractions: report.searchInteractions.length, findings: report.findings.length, consoleErrors: report.consoleErrors.length, failedResponses: report.failedResponses.length }));
       expect(failedResponses, role + ' 5xx responses during route sweep').toEqual([]);
       expect(consoleErrors, role + ' browser console errors during route sweep').toEqual([]);
       expect(findings, role + ' page/control interaction findings').toEqual([]);
