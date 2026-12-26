@@ -38,12 +38,12 @@ class TagoreParentOnlineExamsTest extends TestCase
         ]);
     }
 
-    private function createAttempt(int $examId, int $studentId, string $status, ?float $score = null): int
+    private function createAttempt(int $examId, int $studentId, string $status, ?float $score = null, int $attemptNo = 1): int
     {
         return (int) DB::table('tagore_cbt_attempts')->insertGetId([
             'exam_id' => $examId,
             'student_id' => $studentId,
-            'attempt_no' => 1,
+            'attempt_no' => $attemptNo,
             'status' => $status,
             'started_at' => now()->subMinutes(20),
             'expires_at' => now()->addMinutes(10),
@@ -75,7 +75,7 @@ class TagoreParentOnlineExamsTest extends TestCase
 
         $examId = $this->createExam($institutionId, (int) $owner->id, 'Parent Online Progress QA');
         $this->createAttempt($examId, (int) $student->id, 'submitted', 78);
-        $this->createAttempt($examId, (int) $student->id, 'in_progress');
+        $this->createAttempt($examId, (int) $student->id, 'in_progress', null, 2);
 
         $unlinked = User::factory()->create([
             'school_id' => $student->school_id,
