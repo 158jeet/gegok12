@@ -180,6 +180,46 @@ class ParentDashboardController extends Controller
         return view('tagore.parent-dashboard', compact('cards', 'familySummary', 'feeObligations', 'hostelResidents', 'hostelRollCalls', 'hostelOutpasses'));
     }
 
+    public function onlineExams(Request $request): View
+    {
+        $userId = (int) $request->user()->id;
+        abort_unless($this->roles($userId)->contains('PARENT'), 403);
+
+        $children = DB::table('tagore_parent_students as ps')
+            ->join('users as u', 'u.id', '=', 'ps.student_id')
+            ->where('ps.parent_user_id', $userId)->where('ps.status', 'active')
+            ->where('u.status', 'active')->whereNull('u.deleted_at')
+            ->orderBy('u.name')
+            ->get(['ps.student_id', 'u.name', 'u.school_id']);
+
+        $studentIds = $children->pluck('student_id');
+        $institutionIds = DB::table('tagore_institutions')
+            ->whereIn('school_id', $children->pluck('school_id')->unique())
+            ->where('status', 'active')->whereNull('deleted_at')
+            ->pluck('id');
+
+        // Parents receive a read-only progress view. Never expose question payloads,
+        // answer keys, candidate tokens or in-progress player endpoints.
+        $attempts = DB::table('tagore_cbt_attempts as a')
+            ->join('tagore_cbt_exams as e', 'e.id', '=', 'a.exam_id')
+            ->join('users as u', 'u.id', '=', 'a.student_id')
+            ->join('tagore_institutions as i', 'i.id', '=', 'e.institution_id')
+            ->whereIn('a.student_id', $studentIds)
+            ->whereIn('e.institution_id', $institutionIds)
+            ->where('u.status', 'active')->whereNull('u.deleted_at')
+            ->where('i.status', 'active')->whereNull('i.deleted_at')
+            ->orderByDesc('a.updated_at')->limit(100)
+            ->get([
+                'a.id', 'a.student_id', 'u.name as student_name',
+                'e.title as exam_title', 'e.exam_track', 'a.attempt_no',
+                'a.status', 'a.started_at', 'a.submitted_at', 'a.score',
+                'a.max_score', 'a.accuracy', 'a.correct_count',
+                'a.wrong_count', 'a.unanswered_count', 'i.display_name as institution',
+            ]);
+
+        return view('tagore.parent-online-exams', compact('children', 'attempts'));
+    }
+
     public function timetable(Request $request): View
     {
         $userId = (int) $request->user()->id;
