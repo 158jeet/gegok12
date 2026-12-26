@@ -111,6 +111,7 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::get('/system/performance', [PerformanceController::class, 'index'])->name('tagore.performance');
     Route::get('/dashboard/department/{departmentId}', [DashboardController::class, 'departmentProfile'])->whereNumber('departmentId')->name('tagore.department.profile');
     Route::get('/parent', [ParentDashboardController::class, 'index'])->name('tagore.parent.dashboard');
+    Route::get('/parent/online-exams', [ParentDashboardController::class, 'onlineExams'])->name('tagore.parent.online-exams');
     Route::get('/parent/transport', [TransportController::class, 'parentTracking'])->name('tagore.parent.transport');
     Route::get('/parent/timetable', [ParentDashboardController::class, 'timetable'])->name('tagore.parent.timetable');
     Route::get('/parent/calendar', [ParentDashboardController::class, 'calendar'])->name('tagore.parent.calendar');
