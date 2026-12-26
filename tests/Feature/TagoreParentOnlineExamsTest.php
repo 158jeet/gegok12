@@ -51,9 +51,9 @@ class TagoreParentOnlineExamsTest extends TestCase
             'score' => $score,
             'max_score' => $status === 'submitted' ? 100 : null,
             'accuracy' => $status === 'submitted' ? 78 : null,
-            'correct_count' => $status === 'submitted' ? 39 : null,
-            'wrong_count' => $status === 'submitted' ? 11 : null,
-            'unanswered_count' => $status === 'submitted' ? 0 : null,
+            'correct_count' => $status === 'submitted' ? 39 : 0,
+            'wrong_count' => $status === 'submitted' ? 11 : 0,
+            'unanswered_count' => 0,
             'created_at' => now(),
             'updated_at' => now(),
         ]);
