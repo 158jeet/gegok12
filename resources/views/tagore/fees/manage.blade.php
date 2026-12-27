@@ -4,15 +4,15 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fee management · Tagore ERP</title>
 <link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261214-visual-system1' }}">
-</head>
+<link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261217-sidebar1' }}"></head>
 <body class="tg-app">
 <div class="tg-shell">
 <header class="tg-topbar">
 <a class="tg-brand" href="{{ route('tagore.dashboard') }}" style="text-decoration:none"><img class="tg-logo" src="{{ asset('uploads/tgi-logo.webp') }}" alt="Tagore Group"><div><strong>Tagore ERP</strong><span>Finance · Fee management</span></div></a>
-<div class="tg-top-actions"><div class="tg-user"><div class="tg-avatar">{{ strtoupper(substr(auth()->user()->name ?? 'T',0,1)) }}</div><span>{{ auth()->user()->name ?? 'User' }}</span></div><a class="tg-btn" href="{{ route('tagore.fees.accounts') }}">Accounts</a><a class="tg-btn" href="{{ route('tagore.dashboard') }}">← Dashboard</a></div>
+<div class="tg-top-actions"><div class="tg-user"><div class="tg-avatar">{{ strtoupper(substr(auth()->user()->name ?? 'T',0,1)) }}</div><span>{{ auth()->user()->name ?? 'User' }}</span></div>@if(!$roles->contains('BRANCH_ADMIN'))<a class="tg-btn" href="{{ route('tagore.fees.accounts') }}">Accounts</a>@endif<a class="tg-btn" href="{{ route('tagore.dashboard') }}">← Dashboard</a></div>
 </header>
 <div class="tg-layout">
-<aside class="tg-sidebar"><div class="tg-side-label">Workspace</div><a class="tg-side-link" href="{{ route('tagore.dashboard') }}">⌂ Overview</a><a class="tg-side-link active" href="{{ route('tagore.fees.manage') }}">₹ Fee management</a><a class="tg-side-link" href="{{ route('tagore.fees.accounts') }}">▤ Accounts</a><a class="tg-side-link" href="{{ route('tagore.reports.index') }}">▥ Reports</a>@if($roles->contains('OWNER'))<div class="tg-side-label">Administration</div><a class="tg-side-link" href="{{ route('tagore.admin') }}">⚙ Administration</a><a class="tg-side-link" href="{{ route('tagore.academic.structure') }}">▦ Academic setup</a>@endif</aside>
+@include('tagore.partials.workspace-sidebar')
 <main class="tg-main">
 <section class="tg-hero"><h1>Fee management</h1><p>Create fee structures, assign them to the correct academic groups, preview eligible students, and generate demands safely. Existing demands are protected from duplicate generation.</p><div class="tg-hero-actions"><a class="tg-btn" href="#create-structure">＋ Create structure</a><a class="tg-btn" href="#bulk-demand">Bulk demand workflow ↓</a>@if($roles->contains('OWNER') || $roles->contains('PRINCIPAL'))<a class="tg-btn" href="{{ route('tagore.fees.import') }}">⇧ Legacy fee import</a>@endif</div></section>
 @if(session('success'))<div class="tg-alert" role="status">{{ session('success') }}</div>@endif

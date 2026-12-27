@@ -14,7 +14,7 @@ class SecurityController extends Controller
     public function index(Request $request): View
     {
         [$roles,$ids]=$this->context($request);
-        abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','COORDINATOR'])->isNotEmpty(),403);
+        abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','BRANCH_ADMIN','COORDINATOR'])->isNotEmpty(),403);
         $institutions=DB::table('tagore_institutions')->whereIn('id',$ids)->where('status','active')->orderBy('display_name')->get(['id','display_name']);
         $visitors=DB::table('tagore_security_visitors')->whereIn('institution_id',$ids)->orderByDesc('id')->limit(100)->get();
         $passes=DB::table('tagore_security_gatepasses')->whereIn('institution_id',$ids)->orderByDesc('id')->limit(100)->get();
@@ -32,8 +32,8 @@ class SecurityController extends Controller
 
     public function offlineGuard(Request $request): View
     {
-        [$roles,$ids]=$this->context($request,['PRINCIPAL','COORDINATOR','TEACHER']);
-        abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty(),403);
+        [$roles,$ids]=$this->context($request,['PRINCIPAL','BRANCH_ADMIN','COORDINATOR','TEACHER']);
+        abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','BRANCH_ADMIN','COORDINATOR','TEACHER'])->isNotEmpty(),403);
         $institutions=DB::table('tagore_institutions')->whereIn('id',$ids)->where('status','active')
             ->orderBy('display_name')->get(['id','display_name']);
         return view('tagore.security.offline',compact('institutions'));
@@ -41,8 +41,8 @@ class SecurityController extends Controller
 
     public function syncOfflineIncident(Request $request)
     {
-        [$roles,$ids]=$this->context($request,['PRINCIPAL','COORDINATOR','TEACHER']);
-        abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty(),403);
+        [$roles,$ids]=$this->context($request,['PRINCIPAL','BRANCH_ADMIN','COORDINATOR','TEACHER']);
+        abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','BRANCH_ADMIN','COORDINATOR','TEACHER'])->isNotEmpty(),403);
         $data=$request->validate([
             'client_reference'=>['required','uuid'],
             'institution_id'=>['required','integer'],
@@ -135,8 +135,8 @@ class SecurityController extends Controller
 
     public function gatepass(Request $request)
     {
-        [$roles,$ids]=$this->context($request, ['PRINCIPAL','COORDINATOR','TEACHER']);
-        abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty(),403);
+        [$roles,$ids]=$this->context($request, ['PRINCIPAL','BRANCH_ADMIN','COORDINATOR','TEACHER']);
+        abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','BRANCH_ADMIN','COORDINATOR','TEACHER'])->isNotEmpty(),403);
         $d=$request->validate(['institution_id'=>'required|integer','student_id'=>'required|integer','pass_type'=>'required|string|max:50','reason'=>'required|string|max:2000','valid_from'=>'required|date','valid_until'=>'required|date|after:valid_from']);
         $institution=DB::table('tagore_institutions')
             ->where('id',(int)$d['institution_id'])
@@ -160,7 +160,7 @@ class SecurityController extends Controller
     public function decidePass(Request $request,int $id)
     {
         [$roles,$ids]=$this->context($request);
-        abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','COORDINATOR'])->isNotEmpty(),403);
+        abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','BRANCH_ADMIN','COORDINATOR'])->isNotEmpty(),403);
         $d=$request->validate(['decision'=>'required|in:approved,rejected']);
         $pass=DB::table('tagore_security_gatepasses')->where('id',$id)->whereIn('institution_id',$ids)->first(); abort_unless($pass,404);
         abort_unless($pass->status==='pending',422,'Gate pass is already decided.');
@@ -301,7 +301,7 @@ class SecurityController extends Controller
         ]);
     }
 
-    private function authorizeModule($roles): void { abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','COORDINATOR'])->isNotEmpty(),403); }
+    private function authorizeModule($roles): void { abort_unless($roles->contains('OWNER') || $roles->intersect(['PRINCIPAL','BRANCH_ADMIN','COORDINATOR'])->isNotEmpty(),403); }
 
     private function event(Request $request,int $institutionId,string $type,string $subjectType,int $subjectId,array $meta=[]): void
     {
@@ -312,7 +312,7 @@ class SecurityController extends Controller
         ]);
     }
 
-    private function context(Request $request, array $scopeRoles = ['PRINCIPAL', 'COORDINATOR']): array
+    private function context(Request $request, array $scopeRoles = ['PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR']): array
     {
         $userId=(int)$request->user()->id;
         $roles=DB::table('tagore_user_roles as ur')

@@ -1,0 +1,20 @@
+body.tg-accounts-page .tg-hero{background:linear-gradient(135deg,#fff,#f7f9fc)!important;border:1px solid #e3e9f2;color:#1c2b43;box-shadow:0 8px 24px rgba(28,43,67,.05)}
+body.tg-accounts-page .tg-hero h1{color:#17263e!important}
+body.tg-accounts-page .tg-hero p{color:#66758b!important}
+body.tg-accounts-page .tg-hero .tg-btn{background:#f7f9fc!important;color:#24324a!important;border:1px solid #e1e8f1!important}
+body.tg-accounts-page .tg-hero .tg-btn.primary{background:#2454bf!important;color:#fff!important;border-color:#2454bf!important}
+body.tg-accounts-page [aria-label="Fee summary"].tg-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.tg-fee-analytics-card{padding:18px;min-width:0}
+.tg-fee-trend-chart{min-height:170px;padding:12px 4px 4px}
+.tg-fee-mode-row,.tg-fee-head-row{display:grid;grid-template-columns:minmax(110px,1fr) minmax(70px,1.2fr) auto;align-items:center;gap:12px}
+.tg-fee-mode-label,.tg-fee-head-row>div:first-child,.tg-fee-drill-row>div{display:grid;gap:3px;min-width:0}
+.tg-fee-mode-label span,.tg-fee-head-row>div:first-child span,.tg-fee-drill-row span{font-size:11px;color:var(--tg-muted)}
+.tg-fee-progress{height:8px;border-radius:999px;background:var(--tg-line);overflow:hidden;min-width:50px}
+.tg-fee-progress span{display:block;height:100%;border-radius:999px;background:var(--tg-accent,#2563eb)}
+.tg-fee-value{white-space:nowrap;text-align:right}
+.tg-fee-analytics-table td{vertical-align:middle}
+.tg-fee-analytics-table td .tg-fee-progress{margin-bottom:4px}
+.tg-fee-drill-row{text-decoration:none;color:inherit}
+.tg-fee-drill-row:hover{background:var(--tg-surface-soft,#f5f8fc)}
+@media(max-width:1200px){body.tg-accounts-page [aria-label="Fee summary"].tg-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:760px){body.tg-accounts-page [aria-label="Fee summary"].tg-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.tg-fee-analytics-card{padding:14px}.tg-fee-mode-row,.tg-fee-head-row{grid-template-columns:1fr auto}.tg-fee-mode-row .tg-fee-progress,.tg-fee-head-row .tg-fee-progress{grid-column:1/-1;grid-row:2}.tg-fee-value{font-size:12px}.tg-fee-trend-chart{min-height:140px}}

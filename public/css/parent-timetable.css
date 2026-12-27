@@ -1,0 +1,11 @@
+.parent-timetable .tg-hero{background:linear-gradient(135deg,#fff,#f7f9fc)!important;border:1px solid #e3e9f2;color:#1c2b43;box-shadow:0 8px 24px rgba(28,43,67,.05)}
+.parent-timetable .tg-hero h1{color:#17263e!important}
+.parent-timetable .tg-hero p{color:#66758b!important}
+.parent-week-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.parent-day-card{min-width:0;padding:14px;border:1px solid #e7edf4;border-radius:14px;background:#fbfcfe}
+.parent-day-card h3{margin:0 0 10px;color:#22314a;font-size:14px}
+.parent-day-card .tg-table{min-width:560px}
+.parent-day-card .tg-table td{vertical-align:middle}
+.parent-day-card .tg-table td small{display:block;margin-top:3px;color:#748198;font-size:11px}
+.parent-child-timetable{margin-bottom:16px}
+@media(max-width:900px){.parent-week-grid{grid-template-columns:1fr}}

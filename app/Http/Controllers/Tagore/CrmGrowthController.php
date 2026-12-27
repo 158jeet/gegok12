@@ -19,7 +19,7 @@ use Illuminate\View\View;
 
 class CrmGrowthController extends Controller
 {
-    private const VIEW_ROLES = ['OWNER', 'PRINCIPAL', 'COORDINATOR', 'CRM_MANAGER', 'ADMISSIONS', 'TELECALLER', 'MARKETING'];
+    private const VIEW_ROLES = ['OWNER', 'PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR', 'CRM_MANAGER', 'ADMISSIONS', 'TELECALLER', 'MARKETING'];
     private const OPPORTUNITY_ROLES = ['OWNER', 'PRINCIPAL', 'COORDINATOR', 'CRM_MANAGER', 'ADMISSIONS'];
     private const CAMPAIGN_ROLES = ['OWNER', 'PRINCIPAL', 'CRM_MANAGER', 'MARKETING'];
     private const TASK_ROLES = ['OWNER', 'PRINCIPAL', 'COORDINATOR', 'CRM_MANAGER', 'ADMISSIONS', 'TELECALLER', 'MARKETING'];
@@ -181,6 +181,7 @@ class CrmGrowthController extends Controller
             'tasks' => $tasks,
             'cases' => $cases,
             'metrics' => $metrics,
+            'roles' => $roles,
             'canManageAccounts' => $roles->intersect(self::ACCOUNT_ROLES)->isNotEmpty(),
             'canManageContacts' => $roles->intersect(self::CONTACT_ROLES)->isNotEmpty(),
             'canManageOpportunities' => $roles->intersect(self::OPPORTUNITY_ROLES)->isNotEmpty(),

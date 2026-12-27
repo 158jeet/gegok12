@@ -11,7 +11,7 @@
 .cashier-filter input,.cashier-filter select{width:100%;min-width:0}
 .cashier-mode{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 14px;border:1px solid var(--tg-line);border-radius:12px;background:var(--tg-card)}
 .cashier-mode strong{font-variant-numeric:tabular-nums}
-.cashier-table{min-width:760px;width:100%}
+.cashier-table{min-width:900px;width:100%}
 .cashier-table td{vertical-align:middle}
 .tg-main{min-width:0;max-width:100%}
 .tg-table-wrap{display:block;width:100%;max-width:100%;min-width:0;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch}
@@ -25,7 +25,7 @@
 @media(max-width:900px){.tg-main{min-width:0;width:100%;max-width:100%}.tg-table-wrap{overflow-x:auto}.cashier-table{min-width:760px}}
 @media(max-width:560px){.cashier-filter{grid-template-columns:1fr}.cashier-filter .cashier-submit{grid-column:auto}.cashier-collect{grid-template-columns:1fr 1fr;min-width:0}.cashier-collect .wide{grid-column:1/-1}.cashier-filter input,.cashier-filter select{width:100%;max-width:100%}}
 </style>
-</head>
+<link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261217-sidebar1' }}"></head>
 <body class="tg-app">
 <div class="tg-shell">
 <header class="tg-topbar">
@@ -36,15 +36,7 @@
 @if(session('warning'))<div class="tg-alert" role="status">{{ session('warning') }}</div>@endif
 @if($errors->any())<div class="tg-alert danger" role="alert">{{ $errors->first() }}</div>@endif
 <div class="tg-layout">
-<aside class="tg-sidebar" aria-label="Cashier navigation">
-  <div class="tg-side-label">Cashier workspace</div>
-  <a class="tg-side-link active" href="{{ route('tagore.cashier.index') }}"><span class="tg-side-icon">⌂</span>Cashier desk</a>
-  <a class="tg-side-link" href="{{ route('tagore.cashier.fees') }}"><span class="tg-side-icon">₹</span>Fee assignments</a>
-  <a class="tg-side-link" href="{{ route('tagore.fees.accounts') }}"><span class="tg-side-icon">▤</span>Accounts & collections</a>
-  <a class="tg-side-link" href="{{ route('tagore.fees.wallet') }}"><span class="tg-side-icon">◉</span>Fee wallets</a>
-  <div class="tg-side-label">Your institution</div>
-  @foreach($institutions as $institution)<span class="tg-side-link" style="cursor:default"><span class="tg-side-icon">▦</span>{{ $institution->display_name }}</span>@endforeach
-</aside>
+@include('tagore.partials.workspace-sidebar')
 <main class="tg-main">
   <section class="tg-hero">
     <h1>Cashier desk</h1>
@@ -112,20 +104,22 @@
   <section class="tg-section"><div class="tg-section-head"><div><h2>Family / sibling counter checkout</h2><p>Search one parent, select dues across linked children and issue a separate receipt for each child in one checkout.</p></div><a class="tg-btn primary" href="{{ route('tagore.cashier.family') }}">Open family checkout</a></div></section>
   @endif
   <section class="tg-section" id="quick-collect">
-    <div class="tg-section-head"><div><h2>Quick collect</h2><p>Search by student name, admission number or student ID. Record a full or partial payment and issue the receipt immediately.</p></div><span class="tg-status">{{ $dueStudents->count() }} matching students</span></div>
+    <div class="tg-section-head"><div><h2>Quick collect</h2><p>Filter outstanding dues by student, class and section. Date and payment-mode filters apply to the collection register below.</p></div><span class="tg-status">{{ $dueStudents->count() }} matching students</span></div>
     <form class="tg-card cashier-filter" method="GET" action="{{ route('tagore.cashier.index') }}" style="padding:14px">
       <label>Student search<input type="search" name="q" value="{{ $filters['q'] }}" placeholder="Name, admission no. or ID"></label>
+      <label>Class<select name="class_id"><option value="">All classes</option>@foreach($classOptions as $class)<option value="{{ $class->id }}" @selected($filters['class_id'] === (string) $class->id)>{{ $class->name }}</option>@endforeach</select></label>
+      <label>Section<select name="section_id"><option value="">All sections</option>@foreach($sectionOptions as $section)<option value="{{ $section->id }}" @selected($filters['section_id'] === (string) $section->id)>{{ $section->name }}</option>@endforeach</select></label>
       <label>From date<input type="date" name="from" value="{{ $filters['from'] }}"></label>
       <label>To date<input type="date" name="to" value="{{ $filters['to'] }}"></label>
       <label>Payment mode<select name="mode"><option value="">All modes</option>@foreach(['cash'=>'Cash','upi'=>'UPI / QR','card'=>'Card / POS','cheque'=>'Cheque','bank_transfer'=>'Bank transfer','other'=>'Other'] as $value=>$label)<option value="{{ $value }}" @selected($filters['mode']===$value)>{{ $label }}</option>@endforeach</select></label>
       <button class="tg-btn primary cashier-submit" type="submit">Apply filters</button>
     </form>
     <div class="tg-card" style="padding:14px;margin-top:12px">
-      <div class="tg-table-wrap"><table class="table cashier-table"><thead><tr><th>Student</th><th>Institution</th><th>Outstanding</th><th>Record payment</th></tr></thead><tbody>
+      <div class="tg-table-wrap"><table class="table cashier-table"><thead><tr><th>Student</th><th>Class</th><th>Section</th><th>Institution</th><th>Outstanding</th><th>Record payment</th></tr></thead><tbody>
       @forelse($dueStudents as $student)
-        <tr><td><strong>{{ $student->student_name }}</strong><div class="cashier-muted">{{ $student->registration_number ?: 'Student' }} · #{{ $student->student_id }}</div><form method="POST" action="{{ route('tagore.cashier.reminder',$student->student_id) }}" style="margin-top:6px">@csrf<button class="tg-btn" type="submit">Send parent reminder</button></form></td><td>{{ $student->institution }}</td><td><strong>₹{{ number_format($student->outstanding,2) }}</strong></td><td>@if($activeShift && (int)$activeShift->institution_id === (int)$student->institution_id)<form class="cashier-collect" method="POST" action="{{ route('tagore.fees.payment',$student->student_id) }}">@csrf<input type="number" name="amount" min="0.01" max="{{ $student->outstanding }}" step="0.01" placeholder="Amount" required aria-label="Amount"><select name="payment_mode" required aria-label="Payment mode"><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="cheque">Cheque</option><option value="bank_transfer">Bank</option><option value="other">Other</option></select><input class="wide" name="reference_number" maxlength="160" placeholder="UPI / cheque / bank reference (optional)" aria-label="Payment reference"><button class="tg-btn primary wide" type="submit">Collect & issue receipt</button></form>@else<span class="cashier-muted">{{ $activeShift ? 'Close the current shift and open one for this institution.' : 'Open a cashier shift before collecting.' }}</span>@endif</td></tr>
+        <tr><td><strong>{{ $student->student_name }}</strong><div class="cashier-muted">{{ $student->registration_number ?: 'Student' }} · #{{ $student->student_id }}</div><form method="POST" action="{{ route('tagore.cashier.reminder',$student->student_id) }}" style="margin-top:6px">@csrf<button class="tg-btn" type="submit">Send parent reminder</button></form></td><td>{{ $student->class_name ?: 'Not mapped' }}</td><td>{{ $student->section_name ?: '?' }}</td><td>{{ $student->institution }}</td><td><strong>₹{{ number_format($student->outstanding,2) }}</strong></td><td>@if($activeShift && (int)$activeShift->institution_id === (int)$student->institution_id)<form class="cashier-collect" method="POST" action="{{ route('tagore.fees.payment',$student->student_id) }}">@csrf<input type="number" name="amount" min="0.01" max="{{ $student->outstanding }}" step="0.01" placeholder="Amount" required aria-label="Amount"><select name="payment_mode" required aria-label="Payment mode"><option value="cash">Cash</option><option value="upi">UPI</option><option value="card">Card</option><option value="cheque">Cheque</option><option value="bank_transfer">Bank</option><option value="other">Other</option></select><input class="wide" name="reference_number" maxlength="160" placeholder="UPI / cheque / bank reference (optional)" aria-label="Payment reference"><button class="tg-btn primary wide" type="submit">Collect & issue receipt</button></form>@else<span class="cashier-muted">{{ $activeShift ? 'Close the current shift and open one for this institution.' : 'Open a cashier shift before collecting.' }}</span>@endif</td></tr>
       @empty
-        <tr><td colspan="4"><div class="tg-empty"><strong>No matching dues</strong><span>Try another search or clear the filters.</span></div></td></tr>
+        <tr><td colspan="6"><div class="tg-empty"><strong>No matching dues</strong><span>Try another search or clear the filters.</span></div></td></tr>
       @endforelse
       </tbody></table></div>
     </div>

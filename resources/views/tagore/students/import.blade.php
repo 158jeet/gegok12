@@ -13,8 +13,9 @@
 .tg-actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.tg-pill{display:inline-block;padding:5px 9px;border-radius:999px;background:#eef2f7;font-size:12px}
 @media(max-width:680px){.tg-form-grid{grid-template-columns:minmax(0,1fr)}}
 </style>
-</head>
-<body>
+<link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261217-sidebar1' }}"></head>
+<body class="tg-app tg-standalone-module">
+<div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div>
 <div class="tg-app"><div class="tg-shell">
 <header class="tg-header"><div><span class="tg-eyebrow">Tagore Group · Data onboarding</span><h1>Student import centre</h1><p>Preview every row, validate class and parent mapping, then approve the entire workbook as one database transaction.</p></div><div class="tg-actions"><a class="tg-btn" href="{{ route('tagore.students.lifecycle.index') }}">Student lifecycle</a><a class="tg-btn" href="{{ route('tagore.student-import.index') }}">Import home</a></div></header>
 

@@ -2,7 +2,9 @@
 
 use App\Http\Controllers\Tagore\AcademicStructureController;
 use App\Http\Controllers\Tagore\AdministrationController;
+use App\Http\Controllers\Tagore\BranchAdministrationController;
 use App\Http\Controllers\Tagore\AdmissionsController;
+use App\Http\Controllers\Tagore\GalleryController;
 use App\Http\Controllers\Tagore\CrmTelephonyController;
 use App\Http\Controllers\Tagore\CrmGrowthController;
 use App\Http\Controllers\Tagore\DailyDiaryController;
@@ -16,6 +18,7 @@ use App\Http\Controllers\Tagore\LegacyFeeReconciliationController;
 use App\Http\Controllers\Tagore\OnlinePaymentController;
 use App\Http\Controllers\Tagore\FamilyOnlinePaymentController;
 use App\Http\Controllers\Tagore\ParentDashboardController;
+use App\Http\Controllers\Tagore\ParentVisitController;
 use App\Http\Controllers\Tagore\StudentParentMigrationController;
 use App\Http\Controllers\Tagore\StudentLifecycleController;
 use App\Http\Controllers\Tagore\StudentImportController;
@@ -78,6 +81,7 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::post('/library/fines/{fineId}/payments', [LibraryCirculationController::class, 'settleFine'])->whereNumber('fineId')->name('tagore.library.fines.pay');
     Route::post('/library/fines/{fineId}/waiver', [LibraryCirculationController::class, 'requestFineWaiver'])->whereNumber('fineId')->name('tagore.library.fines.waiver');
     Route::patch('/library/fines/{fineId}/waiver-decision', [LibraryCirculationController::class, 'decideFineWaiver'])->whereNumber('fineId')->name('tagore.library.fines.waiver-decision');
+    Route::get('/students', [DashboardController::class, 'students'])->name('tagore.students.index');
     Route::get('/admin/student-promotion', [StudentLifecycleController::class, 'index'])->name('tagore.students.promotion.index');
     Route::post('/students/promote', [StudentLifecycleController::class, 'promote'])->name('tagore.students.promote');
     Route::get('/students/lifecycle', [StudentLifecycleActionController::class, 'index'])->name('tagore.students.lifecycle.index');
@@ -107,6 +111,18 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::get('/system/performance', [PerformanceController::class, 'index'])->name('tagore.performance');
     Route::get('/dashboard/department/{departmentId}', [DashboardController::class, 'departmentProfile'])->whereNumber('departmentId')->name('tagore.department.profile');
     Route::get('/parent', [ParentDashboardController::class, 'index'])->name('tagore.parent.dashboard');
+    Route::get('/parent/online-exams', [ParentDashboardController::class, 'onlineExams'])->name('tagore.parent.online-exams');
+    Route::get('/parent/transport', [TransportController::class, 'parentTracking'])->name('tagore.parent.transport');
+    Route::get('/parent/timetable', [ParentDashboardController::class, 'timetable'])->name('tagore.parent.timetable');
+    Route::get('/parent/calendar', [ParentDashboardController::class, 'calendar'])->name('tagore.parent.calendar');
+    Route::get('/parent/gallery', [ParentDashboardController::class, 'gallery'])->name('tagore.parent.gallery');
+    Route::get('/parent/study-center', [ParentDashboardController::class, 'studyCenter'])->name('tagore.parent.study-center');
+    Route::get('/parent/documents', [ParentDashboardController::class, 'documents'])->name('tagore.parent.documents');
+    Route::get('/parent/attendance', [AttendanceCorrectionController::class, 'index'])->name('tagore.parent.attendance');
+    Route::get('/parent/visits', [ParentVisitController::class, 'index'])->name('tagore.parent.visits');
+    Route::post('/parent/visits', [ParentVisitController::class, 'store'])->name('tagore.parent.visits.store');
+    Route::patch('/parent/visits/{visitId}/cancel', [ParentVisitController::class, 'cancel'])->whereNumber('visitId')->name('tagore.parent.visits.cancel');
+    Route::patch('/parent/visits/{visitId}/decision', [ParentVisitController::class, 'decide'])->whereNumber('visitId')->name('tagore.parent.visits.decision');
     Route::get('/inbox', [\App\Http\Controllers\Tagore\InboxController::class, 'index'])->name('tagore.inbox.index');
     Route::patch('/inbox/{notificationId}/read', [\App\Http\Controllers\Tagore\InboxController::class, 'markRead'])->where('notificationId', '[A-Fa-f0-9-]{36}')->name('tagore.inbox.read');
     Route::post('/inbox/read-all', [\App\Http\Controllers\Tagore\InboxController::class, 'markAllRead'])->name('tagore.inbox.read-all');
@@ -135,6 +151,9 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::patch('/olympiad/questions/{questionId}/approve', [\App\Http\Controllers\Tagore\OlympiadController::class, 'approveQuestion'])->whereNumber('questionId')->name('tagore.olympiad.questions.approve');
     Route::patch('/olympiad/{olympiadId}/publish', [\App\Http\Controllers\Tagore\OlympiadController::class, 'publish'])->whereNumber('olympiadId')->name('tagore.olympiad.publish');
     Route::get('/admin', [AdministrationController::class, 'index'])->name('tagore.admin');
+    Route::get('/branch-admin/staff', [BranchAdministrationController::class, 'index'])->name('tagore.branch-admin.staff');
+    Route::post('/branch-admin/staff/role', [BranchAdministrationController::class, 'assignRole'])->name('tagore.branch-admin.staff.role');
+    Route::delete('/branch-admin/staff/role/{assignmentId}', [BranchAdministrationController::class, 'revokeRole'])->whereNumber('assignmentId')->name('tagore.branch-admin.staff.role.revoke');
     Route::post('/admin/users', [AdministrationController::class, 'storeUser'])->name('tagore.admin.users.store');
     Route::post('/admin/users/{userId}/password', [AdministrationController::class, 'resetUserPassword'])->whereNumber('userId')->name('tagore.admin.users.password');
     Route::patch('/admin/users/{userId}/status', [AdministrationController::class, 'updateUserStatus'])->whereNumber('userId')->name('tagore.admin.users.status');
@@ -175,6 +194,10 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::get('/fieldwork/submissions/review', [FieldworkFormController::class, 'reviewQueue'])->name('tagore.fieldwork.submissions.review');
     Route::patch('/fieldwork/submissions/{submissionId}/review', [FieldworkFormController::class, 'reviewSubmission'])->whereNumber('submissionId')->name('tagore.fieldwork.submissions.decide');
 
+    Route::get('/gallery', [GalleryController::class, 'index'])->name('tagore.gallery.index');
+    Route::post('/gallery/events/{eventId}/images', [GalleryController::class, 'upload'])->whereNumber('eventId')->name('tagore.gallery.events.upload');
+    Route::delete('/gallery/images/{imageId}', [GalleryController::class, 'destroy'])->whereNumber('imageId')->name('tagore.gallery.images.destroy');
+
     Route::get('/admissions', [AdmissionsController::class, 'index'])->name('tagore.admissions.index');
     Route::get('/admissions/create', [AdmissionsController::class, 'create'])->name('tagore.admissions.create');
     Route::post('/admissions', [AdmissionsController::class, 'store'])->name('tagore.admissions.store');
@@ -182,6 +205,7 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
     Route::get('/admissions/{leadId}', [AdmissionsController::class, 'show'])->whereNumber('leadId')->name('tagore.admissions.show');
     Route::post('/admissions/{leadId}/convert', [AdmissionsController::class, 'convert'])->whereNumber('leadId')->name('tagore.admissions.convert');
     Route::post('/admissions/{leadId}/activity', [AdmissionsController::class, 'activity'])->whereNumber('leadId')->name('tagore.admissions.activity');
+    Route::patch('/admissions/{leadId}/visits/{activityId}/complete', [AdmissionsController::class, 'completeVisit'])->whereNumber('leadId')->whereNumber('activityId')->name('tagore.admissions.visits.complete');
     Route::post('/admissions/{leadId}/link-family', [AdmissionsController::class, 'linkFamily'])->whereNumber('leadId')->name('tagore.admissions.link-family');
     Route::post('/admissions/{leadId}/link-student', [AdmissionsController::class, 'linkExistingStudent'])->whereNumber('leadId')->name('tagore.admissions.link-student');
     Route::get('/crm', [CrmGrowthController::class, 'index'])->name('tagore.crm.index');
@@ -214,6 +238,7 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
 
     Route::get('/child/{studentId}', [DashboardController::class, 'child'])->whereNumber('studentId')->name('tagore.child');
     Route::post('/child/{studentId}/feedback', [DashboardController::class, 'submitFeedback'])->whereNumber('studentId')->name('tagore.feedback.submit');
+    Route::post('/child/{studentId}/health-records', [DashboardController::class, 'storeHealthRecord'])->whereNumber('studentId')->name('tagore.students.health-records.store');
     Route::post('/child/{studentId}/emergency-contacts', [DashboardController::class, 'storeEmergencyContact'])->whereNumber('studentId')->name('tagore.students.emergency-contacts.store');
     Route::delete('/child/{studentId}/emergency-contacts/{contactId}', [DashboardController::class, 'deleteEmergencyContact'])->whereNumber('studentId')->whereNumber('contactId')->name('tagore.students.emergency-contacts.delete');
     Route::get('/child/{studentId}/documents/{documentId}/download', [DashboardController::class, 'downloadStudentDocument'])->whereNumber('studentId')->whereNumber('documentId')->name('tagore.students.documents.download');
@@ -301,6 +326,7 @@ Route::post('/cashier/refund-requests/{refundRequestId}/decision', [CashierContr
     Route::patch('/parity-workflows/mess/purchase-orders/{id}/approve', [ParityWorkflowController::class, 'approveMessPurchaseOrder'])->whereNumber('id')->name('tagore.parity-workflows.mess.purchase-orders.approve');
     Route::patch('/parity-workflows/mess/purchase-orders/{id}/receive', [ParityWorkflowController::class, 'receiveMessPurchaseOrder'])->whereNumber('id')->name('tagore.parity-workflows.mess.purchase-orders.receive');
     Route::post('/parity-workflows/timetable/slots', [ParityWorkflowController::class, 'storeTimetableSlot'])->name('tagore.parity-workflows.timetable.slots.store');
+    Route::get('/parity-workflows/timetable/substitutions/suggestions', [ParityWorkflowController::class, 'suggestSubstitutions'])->name('tagore.parity-workflows.timetable.substitutions.suggestions');
     Route::post('/parity-workflows/timetable/substitutions', [ParityWorkflowController::class, 'requestSubstitution'])->name('tagore.parity-workflows.timetable.substitutions.store');
     Route::patch('/parity-workflows/timetable/substitutions/{substitutionId}/decision', [ParityWorkflowController::class, 'decideSubstitution'])->whereNumber('substitutionId')->name('tagore.parity-workflows.timetable.substitutions.decision');
     Route::post('/parity-workflows/library/reservations', [ParityWorkflowController::class, 'reserveBook'])->name('tagore.parity-workflows.library.reservations.store');
@@ -316,6 +342,7 @@ Route::post('/cashier/refund-requests/{refundRequestId}/decision', [CashierContr
     Route::post('/device-integrations/attendance/process', [DeviceIntegrationController::class, 'processAttendance'])->name('tagore.device-integrations.attendance.process');
     Route::patch('/device-integrations/attendance/{attendanceId}/approve', [DeviceIntegrationController::class, 'approveAttendance'])->whereNumber('attendanceId')->name('tagore.device-integrations.attendance.approve');
     Route::get('/communication', [CommunicationController::class, 'index'])->name('tagore.communication.index');
+    Route::get('/communication/campaign/{id}', [CommunicationController::class, 'showCampaign'])->whereNumber('id')->name('tagore.communication.campaign.show');
     Route::get('/communication/preferences', [\App\Http\Controllers\Tagore\CommunicationPreferenceController::class, 'index'])->name('tagore.communication.preferences');
     Route::post('/communication/preferences', [\App\Http\Controllers\Tagore\CommunicationPreferenceController::class, 'update'])->name('tagore.communication.preferences.update');
     Route::get('/reports', [ReportController::class, 'index'])->name('tagore.reports.index');
@@ -373,6 +400,8 @@ Route::post('/cashier/refund-requests/{refundRequestId}/decision', [CashierContr
     Route::patch('/hostel/outpasses/{outpassId}/decision', [HostelController::class, 'decideOutpass'])->whereNumber('outpassId')->name('tagore.hostel.outpasses.decision');
     Route::post('/hostel/mess/menu', [HostelController::class, 'saveMessMenu'])->name('tagore.hostel.mess.menu');
     Route::post('/hostel/mess/attendance', [HostelController::class, 'recordMeal'])->name('tagore.hostel.mess.attendance');
+    Route::post('/hostel/welfare-checkins', [HostelController::class, 'storeWelfareCheckin'])->name('tagore.hostel.welfare.store');
+    Route::patch('/hostel/welfare-checkins/{checkinId}', [HostelController::class, 'updateWelfareFollowup'])->whereNumber('checkinId')->name('tagore.hostel.welfare.update');
     Route::post('/hostel/laundry', [HostelController::class, 'storeLaundry'])->name('tagore.hostel.laundry.store');
     Route::patch('/hostel/laundry/{ticketId}', [HostelController::class, 'updateLaundry'])->whereNumber('ticketId')->name('tagore.hostel.laundry.update');
     Route::post('/hostel/incidents', [HostelController::class, 'storeIncident'])->name('tagore.hostel.incidents.store');
@@ -494,6 +523,8 @@ Route::post('/communication/wallet', [CommunicationController::class, 'saveWalle
     Route::get('/audits/evidence/{evidenceId}', [\App\Http\Controllers\Tagore\OperationalAuditController::class, 'downloadEvidence'])->whereNumber('evidenceId')->name('tagore.audits.evidence.download');
     Route::patch('/audits/evidence/{evidenceId}/review', [\App\Http\Controllers\Tagore\OperationalAuditController::class, 'reviewEvidence'])->whereNumber('evidenceId')->name('tagore.audits.evidence.review');
     Route::get('/operations', [\App\Http\Controllers\Tagore\OperationsController::class, 'index'])->name('tagore.operations.index');
+    Route::get('/operations/undo', [\App\Http\Controllers\Tagore\OperationsController::class, 'undoIndex'])->name('tagore.operations.undo.index');
+    Route::post('/operations/undo/{eventId}', [\App\Http\Controllers\Tagore\OperationsController::class, 'undo'])->whereNumber('eventId')->name('tagore.operations.undo');
     Route::post('/operations/{module}', [\App\Http\Controllers\Tagore\OperationsController::class, 'store'])->whereIn('module', ['payroll','inventory','expense','transport','hostel','alumni','visitor','gatepass','survey','notification','course','content','report','social','website','store','fee-plan','integration','automation','creative'])->name('tagore.operations.store');
     Route::patch('/operations/{module}/{id}', [\App\Http\Controllers\Tagore\OperationsController::class, 'update'])->whereIn('module', ['payroll','inventory','expense','transport','hostel','alumni','visitor','gatepass','survey','notification','course','content','report','social','website','store','fee-plan','integration','automation','creative'])->whereNumber('id')->name('tagore.operations.update');
     Route::delete('/operations/{module}/{id}', [\App\Http\Controllers\Tagore\OperationsController::class, 'destroy'])->whereIn('module', ['payroll','inventory','expense','transport','hostel','alumni','visitor','gatepass','survey','notification','course','content','report','social','website','store','fee-plan','integration','automation','creative'])->whereNumber('id')->name('tagore.operations.destroy');

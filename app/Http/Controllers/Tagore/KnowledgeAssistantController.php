@@ -15,7 +15,7 @@ class KnowledgeAssistantController extends Controller
     {
         [$roles, $institutionIds] = $this->context($request);
         $usergroupId = (int) $request->user()->usergroup_id;
-        abort_unless($roles->intersect(['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER', 'ACCOUNTS'])->isNotEmpty()
+        abort_unless($roles->intersect(['OWNER', 'PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR', 'TEACHER', 'ACCOUNTS', 'CASHIER', 'FEE_EDITOR'])->isNotEmpty()
             || in_array($usergroupId, [6, 7], true), 403);
         $institutionId = (int) $request->query('institution_id', $institutionIds[0] ?? 0);
         abort_unless(in_array($institutionId, $institutionIds, true), 403);
@@ -107,7 +107,7 @@ class KnowledgeAssistantController extends Controller
         $audiences = ['public'];
         if ($usergroupId === 7 || $roles->contains('PARENT')) $audiences[] = 'parent';
         if ($usergroupId === 6 || $roles->contains('STUDENT')) $audiences[] = 'student';
-        if ($roles->intersect(['TEACHER', 'COORDINATOR', 'ACCOUNTS', 'HR', 'CASHIER'])->isNotEmpty()) $audiences[] = 'staff';
+        if ($roles->intersect(['TEACHER', 'COORDINATOR', 'BRANCH_ADMIN', 'ACCOUNTS', 'HR', 'CASHIER', 'FEE_EDITOR'])->isNotEmpty()) $audiences[] = 'staff';
         if ($roles->intersect(['OWNER', 'PRINCIPAL'])->isNotEmpty()) $audiences = array_merge($audiences, ['staff', 'leadership']);
         return array_values(array_unique($audiences));
     }

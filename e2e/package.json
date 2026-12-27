@@ -3,7 +3,7 @@
   "private": true,
   "scripts": {
     "test": "playwright test",
-    "test:ci": "playwright test tests/tagore-human-style.spec.js tests/tagore-daily-diary.spec.js tests/tagore-interaction-audit.spec.js"
+    "test:ci": "playwright test tests/tagore-human-style.spec.js tests/tagore-daily-diary.spec.js tests/tagore-interaction-audit.spec.js tests/tagore-sidebar-layout.spec.js"
   },
   "devDependencies": {
     "@playwright/test": "^1.55.0"

@@ -6,7 +6,7 @@
 <style>
 body{font-family:DejaVu Sans,sans-serif;font-size:12px;color:#17212b}h1{margin-bottom:4px}h2{margin-top:22px;font-size:15px}table{width:100%;border-collapse:collapse;margin-top:10px}td,th{border:1px solid #bbb;padding:7px;text-align:left}.right{text-align:right}.muted{color:#65717d}.total{font-weight:bold;background:#f1f4f7}
 </style>
-<link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261215-3' }}"></head>
+<link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261217-sidebar1' }}"></head>
 <body class="tg-app tg-standalone-module">
 @include('tagore.partials.workspace-navigation')
 <div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div>

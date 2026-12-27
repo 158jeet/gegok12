@@ -9,7 +9,7 @@ use Illuminate\Validation\ValidationException;
 
 class ExaminationController extends Controller
 {
-    private const MANAGERS = ['OWNER', 'PRINCIPAL', 'COORDINATOR', 'IT_ADMIN'];
+    private const MANAGERS = ['OWNER', 'PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR', 'IT_ADMIN'];
     private const MARKS_ROLES = ['OWNER', 'PRINCIPAL', 'COORDINATOR', 'TEACHER', 'IT_ADMIN'];
 
     public function index(Request $request)

@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Fee discount requests · Tagore ERP</title>
 <link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261214-visual-system1' }}">
-</head>
+<link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261217-sidebar1' }}"></head>
 <body class="tg-app">
 <div class="tg-shell">
 <header class="tg-topbar">
@@ -19,15 +19,7 @@
   </div>
 </header>
 <div class="tg-layout">
-<aside class="tg-sidebar">
-  <div class="tg-side-label">Workspace</div>
-  <a class="tg-side-link" href="{{ route('tagore.dashboard') }}">⌂ Overview</a>
-  @if($canManage)
-    <a class="tg-side-link" href="{{ route('tagore.fees.manage') }}">₹ Fee management</a>
-    <a class="tg-side-link" href="{{ route('tagore.fees.accounts') }}">▤ Accounts</a>
-  @endif
-  <a class="tg-side-link active" href="{{ route('tagore.fees.discount-requests.index') }}">⇄ Fee discount requests</a>
-</aside>
+@include('tagore.partials.workspace-sidebar')
 <main class="tg-main">
   <section class="tg-hero">
     <h1>Fee discount requests</h1>

@@ -2,7 +2,8 @@
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Marks entry | Tagore ERP</title><link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261214-visual-system1' }}">
 <style>
 .mark-shell{max-width:1200px;margin:auto;padding:26px 18px;color:var(--tg-text,#e8edf7)}.mark-card{background:var(--tg-card,#111827);border:1px solid var(--tg-border,#273449);border-radius:16px;padding:18px}.mark-muted{color:var(--tg-muted,#94a3b8)}.mark-wrap{overflow-x:auto;margin-top:16px}.mark-table{border-collapse:collapse;width:100%;min-width:680px}.mark-table th,.mark-table td{text-align:left;padding:10px;border-bottom:1px solid var(--tg-border,#273449)}.mark-table input[type=number],.mark-table input[type=text]{background:#0b1220;color:#e8edf7;border:1px solid #334155;border-radius:8px;padding:8px;max-width:140px}.mark-btn{background:#166534;color:#fff;border:0;border-radius:9px;padding:10px 14px;font-weight:700}.mark-alert{padding:12px;background:#123b2b;border-radius:9px;margin-bottom:14px}@media(max-width:600px){.mark-shell{padding:16px 10px}.mark-card{padding:12px}}
-</style></head><body class="tg-app"><main class="mark-shell">
+</style><link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261217-sidebar1' }}"></head><body class="tg-app tg-standalone-module">
+<div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div><main class="mark-shell">
 <a class="mark-muted" href="{{ route('tagore.examinations.index') }}">← Back to examinations</a>
 <h1 style="font-size:26px;font-weight:800;margin:14px 0 4px">Marks entry</h1>
 <p class="mark-muted">{{ $subject->exam_name }} · {{ $subject->subject_name }} · Maximum {{ number_format($subject->max_marks,2) }} · Pass {{ number_format($subject->pass_marks,2) }}</p>

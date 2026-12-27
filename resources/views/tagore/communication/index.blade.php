@@ -24,7 +24,7 @@
     @media(max-width:900px){.tg-analytics-grid,.tg-budget-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(max-width:700px){.tg-communication{padding:0 14px 40px}.tg-form,.tg-cost-form{grid-template-columns:1fr!important}.tg-analytics-grid,.tg-budget-grid{grid-template-columns:1fr}}
   </style>
-<link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261215-3' }}"></head>
+<link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261217-sidebar1' }}"></head>
 <body class="tg-app tg-standalone-module">
 <div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div>
 <div class="tg-communication">
@@ -198,7 +198,7 @@
     <div class="tg-table-scroll"><table><thead><tr><th>Title</th><th>Institution</th><th>Channel</th><th>Template</th><th>Status</th><th>Sent</th><th>Failed</th><th>Suppressed</th><th>Cost (INR)</th><th>Unrated</th><th>Action</th></tr></thead><tbody>
       @forelse($campaigns as $campaign)
         @php $campaignCost = $campaignCosts->get($campaign->id); @endphp
-        <tr><td>{{ $campaign->title }}</td><td>{{ $campaign->institution_name }}</td><td>{{ strtoupper($campaign->channel) }}</td><td>{{ $campaign->template_name ?: 'Freeform' }}</td><td>{{ $campaign->status }}</td><td>{{ $campaign->sent_count }}</td><td>{{ $campaign->failed_count }}</td><td>{{ (int) ($campaign->suppressed_count ?? 0) }}</td><td>₹{{ number_format((float) ($campaignCost->amount ?? 0), 2) }}</td><td>{{ (int) ($campaignCost->unrated ?? 0) }}</td><td>@if(in_array($campaign->status, ['queued', 'scheduled', 'partial', 'sending']))<form method="POST" action="{{ route('tagore.communication.send', $campaign->id) }}" style="display:inline">@csrf @method('PATCH')<button class="tg-btn">Send / retry</button></form>@else — @endif</td></tr>
+        <tr><td>{{ $campaign->title }}</td><td>{{ $campaign->institution_name }}</td><td>{{ strtoupper($campaign->channel) }}</td><td>{{ $campaign->template_name ?: 'Freeform' }}</td><td>{{ $campaign->status }}</td><td>{{ $campaign->sent_count }}</td><td>{{ $campaign->failed_count }}</td><td>{{ (int) ($campaign->suppressed_count ?? 0) }}</td><td>₹{{ number_format((float) ($campaignCost->amount ?? 0), 2) }}</td><td>{{ (int) ($campaignCost->unrated ?? 0) }}</td><td><a class="tg-btn" href="{{ route('tagore.communication.campaign.show', $campaign->id) }}">Delivery report</a> @if(in_array($campaign->status, ['queued', 'scheduled', 'partial', 'sending']))<form method="POST" action="{{ route('tagore.communication.send', $campaign->id) }}" style="display:inline">@csrf @method('PATCH')<button class="tg-btn">Send / retry</button></form>@else — @endif</td></tr>
       @empty
         <tr><td colspan="11">No campaigns yet.</td></tr>
       @endforelse

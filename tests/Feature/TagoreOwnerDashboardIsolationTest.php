@@ -193,4 +193,38 @@ class TagoreOwnerDashboardIsolationTest extends TestCase
             ->assertViewHas('institutions', fn ($visible) => $visible->pluck('id')->contains($institution->id))
             ->assertDontSee('Group control centre');
     }
+
+    public function test_branch_admin_is_limited_to_assigned_institutions_and_cannot_open_group_admin(): void
+    {
+        $branchAdmin = User::query()->where('email', 'branch-admin@tagore-demo.local')->whereNull('deleted_at')->firstOrFail();
+        $branchRoleId = (int) DB::table('tagore_roles')->where('code', 'BRANCH_ADMIN')->value('id');
+        $secondInstitution = DB::table('tagore_institutions')->where('status', 'active')->whereNull('deleted_at')
+            ->whereNotIn('id', DB::table('tagore_user_roles')->where('user_id', $branchAdmin->id)->where('role_id', $branchRoleId)->where('status', 'active')->select('institution_id'))
+            ->orderBy('id')->first();
+        $this->assertNotNull($secondInstitution, 'A second institution is required to verify multi-institution Branch Admin membership.');
+        DB::table('tagore_user_roles')->updateOrInsert(
+            ['user_id' => $branchAdmin->id, 'role_id' => $branchRoleId, 'institution_id' => $secondInstitution->id],
+            ['status' => 'active', 'start_date' => today()->toDateString(), 'end_date' => null, 'created_at' => now(), 'updated_at' => now()]
+        );
+        $assignedIds = DB::table('tagore_user_roles as ur')
+            ->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+            ->where('ur.user_id', $branchAdmin->id)->where('ur.status', 'active')
+            ->where('r.code', 'BRANCH_ADMIN')->whereNotNull('ur.institution_id')
+            ->pluck('ur.institution_id')->map(fn ($id) => (int) $id)->unique()->values()->all();
+        $this->assertNotEmpty($assignedIds, 'Branch Admin must have at least one institution assignment.');
+
+        $this->actingAs($branchAdmin)->get(route('tagore.dashboard'))
+            ->assertOk()
+            ->assertViewHas('institutions', function ($visible) use ($assignedIds) {
+                return $visible->pluck('id')->map(fn ($id) => (int) $id)->sort()->values()->all()
+                    === collect($assignedIds)->sort()->values()->all();
+            })
+            ->assertViewHas('ownerConsole', null)
+            ->assertDontSee('Group control centre');
+
+
+        $this->actingAs($branchAdmin)->get('/tagore/admin')->assertForbidden();
+    }
+
+
 }

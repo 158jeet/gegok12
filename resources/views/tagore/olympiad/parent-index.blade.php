@@ -1,6 +1,7 @@
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Olympiad tests Â· {{ $child->name }} | Tagore ERP</title><link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261214-visual-system1' }}"></head>
-<body class="tg-app"><div class="tg-shell">
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Olympiad tests Â· {{ $child->name }} | Tagore ERP</title><link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261214-visual-system1' }}"><link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261217-sidebar1' }}"></head>
+<body class="tg-app tg-standalone-module">
+<div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div><div class="tg-shell">
 <header class="tg-topbar"><a class="tg-brand" href="{{ route('tagore.parent.dashboard') }}" style="text-decoration:none"><img class="tg-logo" src="/uploads/tgi-logo.webp" alt="Tagore Group of Institutions"><div><strong>Tagore ERP</strong><span>Parent workspace</span></div></a><div class="tg-top-actions"><span class="tg-status">Parent-supervised exam</span></div></header>
 <main class="tg-main">
 <section class="tg-hero"><div class="tg-eyebrow">OLYMPIAD CENTRE</div><h1>Tests for {{ $child->name }}</h1><p>Register your child, launch the timed test when it opens, and review the submitted result here.</p><div class="tg-hero-actions"><a class="tg-btn" href="{{ route('tagore.parent.dashboard') }}">Back to family home</a></div></section>

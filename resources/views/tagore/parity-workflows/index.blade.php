@@ -136,8 +136,14 @@
 <label class="pw-field">Class/section<select name="standard_link_id">@foreach($classes as $c)<option value="{{ $c->id }}">School {{ $c->school_id }} · {{ $c->standard_id }}/{{ $c->section_id }}</option>@endforeach</select></label><label class="pw-field">Teacher<select name="teacher_id">@foreach($staff as $u)<option value="{{ $u->id }}">{{ $u->name }} #{{ $u->id }}</option>@endforeach</select></label>
 <label class="pw-field">Subject ID<input type="number" name="subject_id" min="1"></label><label class="pw-field">Room<input name="room"></label><label class="pw-field">Day<select name="day_of_week">@foreach([1=>'Monday',2=>'Tuesday',3=>'Wednesday',4=>'Thursday',5=>'Friday',6=>'Saturday',7=>'Sunday'] as $n=>$day)<option value="{{ $n }}">{{ $day }}</option>@endforeach</select></label><label class="pw-field">Period<input type="number" name="period_no" min="1" max="16" required></label><label class="pw-field">Starts<input type="time" name="starts_at" required></label><label class="pw-field">Ends<input type="time" name="ends_at" required></label><div class="pw-wide"><button class="tg-btn primary">Save slot</button></div></form>
 <div class="pw-scroll"><table class="pw-table"><thead><tr><th>Class</th><th>Teacher</th><th>Day/period</th><th>Time</th><th>Room</th></tr></thead><tbody>@forelse($slots as $s)<tr><td>{{ $s->standard_link_id }}</td><td>{{ $s->teacher_id }}</td><td>{{ $s->day_of_week }}/{{ $s->period_no }}</td><td>{{ $s->starts_at }}–{{ $s->ends_at }}</td><td>{{ $s->room }}</td></tr>@empty<tr><td colspan="5">No slots yet.</td></tr>@endforelse</tbody></table></div></div>
-<div class="pw-card"><h2>Teacher substitution</h2><p>Requires same-institution teacher and Principal/Owner decision.</p>
-<form class="pw-form" method="POST" action="{{ route('tagore.parity-workflows.timetable.substitutions.store') }}">@csrf<label class="pw-field">Slot<select name="slot_id">@foreach($slots as $s)<option value="{{ $s->id }}">#{{ $s->id }} · {{ $s->starts_at }}–{{ $s->ends_at }}</option>@endforeach</select></label><label class="pw-field">Substitute<select name="substitute_teacher_id">@foreach($staff as $u)<option value="{{ $u->id }}">{{ $u->name }} #{{ $u->id }}</option>@endforeach</select></label><label class="pw-field">Date<input type="date" name="substitution_date" min="{{ today()->toDateString() }}" required></label><label class="pw-field">Reason<input name="reason" required></label><div><button class="tg-btn">Request</button></div></form>
+<div class="pw-card"><h2>Teacher substitution</h2><p>Find available teachers automatically. Suggestions exclude timetable clashes, approved leave and existing substitutions; Principal/Owner approval remains required.</p>
+<form class="pw-form" method="POST" action="{{ route('tagore.parity-workflows.timetable.substitutions.store') }}" data-substitution-form data-suggestions-url="{{ route('tagore.parity-workflows.timetable.substitutions.suggestions') }}">@csrf
+<label class="pw-field">Slot<select name="slot_id" data-substitution-slot required>@foreach($slots as $s)<option value="{{ $s->id }}">#{{ $s->id }} · {{ $s->starts_at }}–{{ $s->ends_at }}</option>@endforeach</select></label>
+<label class="pw-field">Substitute<select name="substitute_teacher_id" data-substitution-teacher required><option value="">Choose a teacher or find suggestions</option>@foreach($staff as $u)<option value="{{ $u->id }}">{{ $u->name }} #{{ $u->id }}</option>@endforeach</select></label>
+<label class="pw-field">Date<input type="date" name="substitution_date" data-substitution-date min="{{ today()->toDateString() }}" value="{{ today()->toDateString() }}" required></label>
+<label class="pw-field">Reason<input name="reason" required maxlength="500"></label>
+<div class="pw-wide" style="display:flex;gap:10px;align-items:center;flex-wrap:wrap"><button class="tg-btn" type="button" data-substitution-suggest>Find available teachers</button><span class="pw-muted" data-substitution-status role="status" aria-live="polite">Suggestions are ranked by subject experience and lighter timetable load.</span><button class="tg-btn primary" type="submit">Request substitution</button></div>
+</form>
 <div class="pw-scroll"><table class="pw-table"><thead><tr><th>Date</th><th>Original</th><th>Substitute</th><th>Status</th><th>Decision</th></tr></thead><tbody>@forelse($substitutions as $s)<tr><td>{{ $s->substitution_date }}</td><td>{{ $s->original_teacher_name }}</td><td>{{ $s->substitute_teacher_name }}</td><td>{{ strtoupper($s->status) }}</td><td>@if($s->status==='pending' && $roles->intersect(['OWNER','PRINCIPAL'])->isNotEmpty())@foreach(['approved','rejected'] as $decision)<form method="POST" action="{{ route('tagore.parity-workflows.timetable.substitutions.decision',$s->id) }}">@csrf @method('PATCH')<input type="hidden" name="decision" value="{{ $decision }}"><button class="tg-btn">{{ ucfirst($decision) }}</button></form>@endforeach @endif</td></tr>@empty<tr><td colspan="5">No requests.</td></tr>@endforelse</tbody></table></div></div>
 </section>
 @endif
@@ -156,4 +162,48 @@
 <script>
 (function(){const host=document.getElementById('pw-lines'),add=document.getElementById('pw-add-line');if(!host||!add)return;add.addEventListener('click',function(){const index=host.querySelectorAll('.pw-line').length;if(index>=10){add.disabled=true;return;}const row=host.querySelector('.pw-line').cloneNode(true);row.querySelectorAll('select,input').forEach(function(f){f.name=f.name.replace(/lines\[\d+\]/,'lines['+index+']');if(f.tagName==='SELECT')f.selectedIndex=0;else f.value='0';});host.appendChild(row);});})();
 </script>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const form = document.querySelector('[data-substitution-form]');
+    if (!form) return;
+    const button = form.querySelector('[data-substitution-suggest]');
+    const slot = form.querySelector('[data-substitution-slot]');
+    const date = form.querySelector('[data-substitution-date]');
+    const teacher = form.querySelector('[data-substitution-teacher]');
+    const status = form.querySelector('[data-substitution-status]');
+    button.addEventListener('click', async () => {
+        if (!slot.value || !date.value) {
+            status.textContent = 'Choose a timetable slot and date first.';
+            return;
+        }
+        button.disabled = true;
+        status.textContent = 'Checking timetable, leave and substitution conflicts…';
+        try {
+            const params = new URLSearchParams({ slot_id: slot.value, substitution_date: date.value });
+            const response = await fetch(form.dataset.suggestionsUrl + '?' + params.toString(), {
+                headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' }
+            });
+            const payload = await response.json();
+            if (!response.ok) throw new Error(payload.message || 'Could not calculate available substitutes.');
+            teacher.replaceChildren(new Option('Choose an available teacher', ''));
+            payload.suggestions.forEach((candidate) => {
+                const reason = candidate.reason + ' · ' + candidate.weekly_load + ' scheduled periods';
+                teacher.add(new Option(candidate.name + ' · ' + reason, String(candidate.id)));
+            });
+            if (payload.suggestions.length) {
+                teacher.value = String(payload.suggestions[0].id);
+                status.textContent = payload.suggestions.length + ' available teacher(s) found. Best fit selected; you can change it before requesting approval.';
+            } else {
+                status.textContent = 'No available teacher found for this slot and date.';
+            }
+        } catch (error) {
+            status.textContent = error.message || 'Suggestion lookup failed.';
+        } finally {
+            button.disabled = false;
+        }
+    });
+});
+</script>
+
 @endsection

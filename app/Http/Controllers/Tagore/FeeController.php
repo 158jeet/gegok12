@@ -136,6 +136,41 @@ class FeeController extends Controller
             ->limit(500)
             ->get();
         // Consolidate only the students the current finance/academic role may inspect.
+        // Dashboard-grade analytics for the fee overview; all queries retain the same institution and student scope.
+        $paymentBase = DB::table('tagore_payments as p')->whereIn('p.institution_id', $ids)->where('p.status', 'success')->whereNotNull('p.paid_at');
+        if ($scopedStudentIds !== null) $paymentBase->whereIn('p.student_id', $scopedStudentIds);
+        $analyticsDays = 14;
+        $paymentTrend = (clone $paymentBase)->whereBetween('p.paid_at', [Carbon::today()->subDays($analyticsDays - 1)->startOfDay(), now()->endOfDay()])
+            ->selectRaw('DATE(p.paid_at) as day, SUM(p.amount) as amount')->groupByRaw('DATE(p.paid_at)')->orderByRaw('DATE(p.paid_at)')->get();
+        $paymentModes = (clone $paymentBase)->groupBy('p.payment_mode')
+            ->selectRaw('p.payment_mode as mode, SUM(p.amount) as amount, COUNT(*) as transactions')
+            ->orderByDesc('amount')->get();
+        $classBalances = DB::table('tagore_fee_obligations as o')->join('users as u', 'u.id', '=', 'o.student_id')
+            ->leftJoin('student_academics as sa', function ($join) {
+                $join->on('sa.user_id', '=', 'u.id')->on('sa.school_id', '=', 'u.school_id')->on('sa.academic_year_id', '=', 'o.academic_year_id')->whereNull('sa.deleted_at');
+            })
+            ->leftJoin('standards_link as sl', 'sl.id', '=', 'sa.standardLink_id')->leftJoin('standards as st', 'st.id', '=', 'sl.standard_id')
+            ->whereIn('o.institution_id', $ids)->whereNull('u.deleted_at');
+        if ($scopedStudentIds !== null) $classBalances->whereIn('o.student_id', $scopedStudentIds);
+        $classBalances = $classBalances->groupBy('st.id', 'st.name')
+            ->selectRaw('st.name as class_name, SUM(o.net_amount) as payable, SUM(o.paid_amount) as paid, SUM(o.outstanding_amount) as outstanding')
+            ->orderByDesc('outstanding')->get();
+        $feeHeadBalancesQuery = DB::table('tagore_fee_obligation_items as oi')->join('tagore_fee_obligations as o', 'o.id', '=', 'oi.fee_obligation_id')
+            ->whereIn('o.institution_id', $ids);
+        if ($scopedStudentIds !== null) $feeHeadBalancesQuery->whereIn('o.student_id', $scopedStudentIds);
+        $feeHeadBalances = $feeHeadBalancesQuery->groupBy('oi.fee_head')
+            ->selectRaw('oi.fee_head, SUM(oi.net_amount) as payable, SUM(oi.paid_amount) as paid, SUM(oi.outstanding_amount) as outstanding')
+            ->orderByDesc('outstanding')->limit(8)->get();
+        $upcomingDuesQuery = DB::table('tagore_fee_obligations as o')->join('users as u', 'u.id', '=', 'o.student_id')
+            ->join('tagore_institutions as i', 'i.id', '=', 'o.institution_id')->whereIn('o.institution_id', $ids)
+            ->whereBetween('o.due_date', [today()->toDateString(), today()->addDays(14)->toDateString()])
+            ->where('o.outstanding_amount', '>', 0)->whereNull('u.deleted_at');
+        if ($scopedStudentIds !== null) $upcomingDuesQuery->whereIn('o.student_id', $scopedStudentIds);
+        $upcomingDues = $upcomingDuesQuery->orderBy('o.due_date')->orderByDesc('o.outstanding_amount')->limit(8)
+            ->get(['o.student_id', 'u.name as student_name', 'i.display_name as institution', 'o.due_date', 'o.outstanding_amount']);
+        $topDefaulters = $collectibleStudents->take(8);
+        $todayCollection = (clone $paymentBase)->whereDate('p.paid_at', today())->sum('p.amount');
+        $collectionRate = (float) ($summary->payable ?? 0) > 0 ? round(((float) $summary->paid / (float) $summary->payable) * 100, 1) : 0;
         $familyQuery = DB::table('tagore_parent_students as ps')
             ->join('users as parent', 'parent.id', '=', 'ps.parent_user_id')
             ->join('users as child', 'child.id', '=', 'ps.student_id')
@@ -156,7 +191,7 @@ class FeeController extends Controller
             ->limit(500)
             ->get();
 
-        return view('tagore.fees.accounts', compact('institutions', 'summary', 'recent', 'pendingReconciliation', 'roles', 'familyBalances', 'collectibleStudents'));
+        return view('tagore.fees.accounts', compact('institutions', 'summary', 'recent', 'pendingReconciliation', 'roles', 'familyBalances', 'collectibleStudents', 'paymentTrend', 'paymentModes', 'classBalances', 'feeHeadBalances', 'upcomingDues', 'topDefaulters', 'todayCollection', 'collectionRate', 'analyticsDays'));
     }
 
     public function recordOfflinePayment(Request $request, int $studentId, FeeService $feeService)
