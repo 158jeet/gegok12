@@ -22,7 +22,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: tagore-parallel-live-role-acceptance
+  group: tagore-parallel-live-role-acceptance-${{ github.event_name }}-${{ github.sha }}
   cancel-in-progress: false
 
 jobs:
