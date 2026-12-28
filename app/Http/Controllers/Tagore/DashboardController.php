@@ -716,19 +716,22 @@ class DashboardController extends Controller
             : ($isStudent
                 ? DB::table('users')->where('id', $userId)->whereNull('deleted_at')->pluck('school_id')
                 : DB::table('tagore_institutions')->whereIn('id', $institutionIds)->where('status', 'active')->whereNull('deleted_at')->pluck('school_id'));
+        $feedAcademicYearIds = DB::table('academic_years')->whereIn('school_id', $feedSchoolIds)
+            ->where('status', 1)->whereNull('deleted_at')->pluck('id');
         $feedStandardIds = collect();
         $restrictFeedAudience = $isParent || $isStudent;
         if ($isParent || $isStudent) {
             $feedStudentIds = $isParent ? $studentIds : collect([$userId]);
             $feedStandardIds = DB::table('student_academics')->whereIn('user_id', $feedStudentIds)
-                ->whereIn('school_id', $feedSchoolIds)->whereNull('deleted_at')->pluck('standardLink_id')->filter()->unique()->values();
+                ->whereIn('school_id', $feedSchoolIds)->whereIn('academic_year_id', $feedAcademicYearIds)
+                ->whereNull('deleted_at')->pluck('standardLink_id')->filter()->unique()->values();
         } elseif ($roles->contains('TEACHER') && $roles->intersect(['OWNER', 'PRINCIPAL', 'BRANCH_ADMIN', 'COORDINATOR'])->isEmpty()) {
             $restrictFeedAudience = true;
             $feedStandardIds = DB::table('class_teacher_links')->whereIn('school_id', $feedSchoolIds)
                 ->where('teacher_id', $userId)->where('status', 1)->whereNull('deleted_at')
                 ->pluck('standardLink_id')->filter()->unique()->values();
         }
-        $dashboardPanels['live_feed'] = LiveFeedService::forSchools($feedSchoolIds, $feedStandardIds, $restrictFeedAudience, 10, $isParent ? route('tagore.parent.dashboard') : route('tagore.dashboard'));
+        $dashboardPanels['live_feed'] = LiveFeedService::forSchools($feedSchoolIds, $feedStandardIds, $restrictFeedAudience, 10, $isParent ? route('tagore.parent.dashboard') : route('tagore.dashboard'), $feedAcademicYearIds);
 
         return view('tagore.dashboard', compact('roles', 'children', 'stats', 'erp', 'institutions', 'managerCommand', 'analyticsDays', 'ownerConsole', 'driverRecord', 'globalOwner', 'dashboardPanels'));
     }

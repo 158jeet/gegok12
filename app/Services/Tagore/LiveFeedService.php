@@ -15,7 +15,7 @@ class LiveFeedService
      * @param iterable<int> $schoolIds
      * @param iterable<int> $standardLinkIds
      */
-    public static function forSchools(iterable $schoolIds, iterable $standardLinkIds = [], bool $restrictToAudience = false, int $limit = 10, ?string $feedUrl = null): Collection
+    public static function forSchools(iterable $schoolIds, iterable $standardLinkIds = [], bool $restrictToAudience = false, int $limit = 10, ?string $feedUrl = null, iterable $academicYearIds = []): Collection
     {
         $schools = collect($schoolIds)->filter()->unique()->values();
         if ($schools->isEmpty()) {
@@ -23,6 +23,7 @@ class LiveFeedService
         }
 
         $standards = collect($standardLinkIds)->filter()->unique()->values();
+        $academicYears = collect($academicYearIds)->filter()->unique()->values();
         $latestGallery = DB::table('event_galleries')
             ->selectRaw('event_id, MAX(id) as image_id')
             ->groupBy('event_id');
@@ -40,9 +41,11 @@ class LiveFeedService
         if ($restrictToAudience) {
             $query->where(function ($audience) use ($standards) {
                 $audience->whereNull('e.select_type')->orWhere('e.select_type', 'school');
-                if ($standards->isNotEmpty()) {
-                    $audience->orWhere(function ($classEvents) use ($standards) {
-                        $classEvents->where('e.select_type', 'class')->whereIn('e.standard_id', $standards);
+                if ($standards->isNotEmpty() && $academicYears->isNotEmpty()) {
+                    $audience->orWhere(function ($classEvents) use ($standards, $academicYears) {
+                        $classEvents->where('e.select_type', 'class')
+                            ->whereIn('e.standard_id', $standards)
+                            ->whereIn('e.academic_year_id', $academicYears);
                     });
                 }
             });

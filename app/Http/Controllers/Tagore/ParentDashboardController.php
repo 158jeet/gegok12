@@ -178,10 +178,14 @@ class ParentDashboardController extends Controller
             ];
         });
 
-        $studentStandardIds = DB::table('student_academics')->whereIn('user_id', $studentIds)
-            ->whereIn('school_id', $children->pluck('school_id'))->whereNull('deleted_at')
-            ->pluck('standardLink_id')->filter()->unique()->values();
-        $liveFeed = LiveFeedService::forSchools($children->pluck('school_id'), $studentStandardIds, true, 10, route('tagore.parent.dashboard'));
+        $studentAcademicScopes = DB::table('student_academics as sa')
+            ->join('academic_years as ay', 'ay.id', '=', 'sa.academic_year_id')
+            ->whereIn('sa.user_id', $studentIds)->whereIn('sa.school_id', $children->pluck('school_id'))
+            ->where('ay.status', 1)->whereNull('ay.deleted_at')->whereNull('sa.deleted_at')
+            ->get(['sa.standardLink_id', 'sa.academic_year_id']);
+        $studentStandardIds = $studentAcademicScopes->pluck('standardLink_id')->filter()->unique()->values();
+        $studentAcademicYearIds = $studentAcademicScopes->pluck('academic_year_id')->filter()->unique()->values();
+        $liveFeed = LiveFeedService::forSchools($children->pluck('school_id'), $studentStandardIds, true, 10, route('tagore.parent.dashboard'), $studentAcademicYearIds);
 
         return view('tagore.parent-dashboard', compact('liveFeed', 'cards', 'familySummary', 'feeObligations', 'hostelResidents', 'hostelRollCalls', 'hostelOutpasses'));
     }
