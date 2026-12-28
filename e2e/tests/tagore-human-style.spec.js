@@ -758,3 +758,35 @@ test.describe('Tagore ERP human-style authenticated UI', () => {
     expect(mobile.cardWidth).toBeLessThanOrEqual(mobile.viewport);
     await page.screenshot({ path: 'test-results/login-mobile-charcoal-green.png', fullPage: true });
   });});
+
+
+test('role dashboards expose the grouped workspace, live feed, profile controls and graphical trends', async ({ page }) => {
+  for (const role of roles) {
+    await authenticate(page, role);
+    await expect(page.locator('#live-feed')).toBeVisible();
+    await expect.poll(() => page.locator('.tg-side-group').count()).toBeGreaterThan(0);
+    await expect(page.locator('.tg-user-menu')).toBeVisible();
+
+    await page.locator('.tg-user-menu > summary').click();
+    const menu = page.locator('.tg-user-menu-panel');
+    await expect(menu.getByRole('link', { name: 'Edit profile' })).toBeVisible();
+    const compact = menu.getByLabel('Compact layout');
+    await compact.check();
+    await expect(page.locator('body')).toHaveClass(/tg-compact-ui/);
+    await compact.uncheck();
+    await expect(page.locator('body')).not.toHaveClass(/tg-compact-ui/);
+    await page.locator('.tg-user-menu > summary').click();
+  }
+
+  await authenticate(page, 'owner');
+  await expect(page.locator('.tg-vertical-chart').first()).toBeVisible();
+  await expect(page.locator('.tg-vertical-chart').count()).resolves.toBeGreaterThanOrEqual(3);
+
+  const moduleResponse = await page.goto('/tagore/operations', { waitUntil: 'domcontentloaded' });
+  expect(moduleResponse?.status()).toBe(200);
+  const globalSearch = page.getByRole('searchbox', { name: 'Search ERP sections and actions' });
+  await expect(globalSearch).toBeVisible();
+  await globalSearch.fill('Fee management');
+  await expect(page.locator('.tg-side-link').filter({ hasText: 'Fee management' }).first()).toBeVisible();
+  await expect(page.locator('#tg-global-search-status')).toContainText('matching destinations');
+});
