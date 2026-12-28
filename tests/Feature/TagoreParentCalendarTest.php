@@ -75,6 +75,9 @@ class TagoreParentCalendarTest extends TestCase
         $this->assertDatabaseHas('events', ['id' => $schoolEventId]);
         $this->assertDatabaseHas('events', ['id' => $classEventId]);
         $this->assertDatabaseHas('events', ['id' => $inactiveEventId]);
+
+        $this->actingAs($parent)->get(route('tagore.parent.dashboard'))
+            ->assertOk()->assertSee('Live feed')->assertSee('Parent QA School Assembly');
     }
 
     public function test_non_parent_cannot_open_parent_calendar(): void
