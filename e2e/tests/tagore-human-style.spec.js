@@ -760,7 +760,7 @@ test.describe('Tagore ERP human-style authenticated UI', () => {
   });});
 
 
-test('role dashboards expose the grouped workspace, live feed, profile controls and graphical trends', async ({ page }) => {
+test('role dashboards expose the grouped workspace, live feed, profile controls and graphical trends', async ({ page }, testInfo) => {
   for (const role of roles) {
     await authenticate(page, role);
     await expect(page.locator('#live-feed')).toBeVisible();
@@ -787,6 +787,11 @@ test('role dashboards expose the grouped workspace, live feed, profile controls 
   const globalSearch = page.getByRole('searchbox', { name: 'Search ERP sections and actions' });
   await expect(globalSearch).toBeVisible();
   await globalSearch.fill('Fee management');
-  await expect(page.locator('.tg-side-link').filter({ hasText: 'Fee management' }).first()).toBeVisible();
-  await expect(page.locator('#tg-global-search-status')).toContainText('matching destinations');
+  if (testInfo.project.name === 'mobile') {
+    // The desktop sidebar is intentionally hidden on mobile; the search still indexes its role-authorized destinations.
+    await expect(page.locator('#tg-global-search-status')).toContainText('matching destinations');
+  } else {
+    await expect(page.locator('.tg-side-link').filter({ hasText: 'Fee management' }).first()).toBeVisible();
+    await expect(page.locator('#tg-global-search-status')).toContainText('matching destinations');
+  }
 });
