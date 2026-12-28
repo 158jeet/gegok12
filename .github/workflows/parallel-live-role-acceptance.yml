@@ -94,7 +94,7 @@ jobs:
           ACCEPTANCE_ROLE: ${{ matrix.role }}
         run: |
           npx playwright test tests/live-site-acceptance.spec.js \
-            --grep "^\${ACCEPTANCE_ROLE}: sign in, dashboard and render visible navigation pages$" \
+            --grep "^${ACCEPTANCE_ROLE}: sign in, dashboard and render visible navigation pages$" \
             --project=desktop --project=mobile --workers=1 --retries=0
       - name: Upload role-specific evidence
         if: always()
