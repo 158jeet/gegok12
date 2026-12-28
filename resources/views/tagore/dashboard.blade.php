@@ -766,10 +766,10 @@
   if (!input) return;
 
   const searchable = Array.from(document.querySelectorAll(
-    '.tg-module, .tg-list-item, .tg-kpi, .tg-side-link'
+    '.tg-module, .tg-list-item, .tg-kpi, .tg-side-link, main a, main button'
   ));
   const groups = Array.from(document.querySelectorAll(
-    '.tg-list, .tg-module-grid, .tg-grid, .tg-sidebar, .tg-section, .tg-two, .tg-three'
+    '.tg-list, .tg-module-grid, .tg-grid, .tg-sidebar, .tg-section, .tg-two, .tg-three, main'
   ));
   const update = () => {
     const query = input.value.trim().toLocaleLowerCase();
@@ -808,7 +808,7 @@
     }
 
     groups.forEach(group => {
-      const items = Array.from(group.querySelectorAll('.tg-module, .tg-list-item, .tg-kpi, .tg-side-link'));
+      const items = Array.from(group.querySelectorAll('.tg-module, .tg-list-item, .tg-kpi, .tg-side-link, main a, main button'));
       const empty = query.length > 0 && items.length > 0 && items.every(item => item.hidden);
       group.dataset.searchEmpty = String(empty);
     });
