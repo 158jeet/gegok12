@@ -3,12 +3,12 @@
     $chartPeak = (float) ($chartItems->max($valueKey) ?? 0);
     $chartPeriod = (int) ($period ?? 7);
 @endphp
-@if($chartItems->isNotEmpty() && $chartPeak > 0)
+@if($chartItems->isNotEmpty())
   <div class="tg-vertical-chart" role="img" aria-label="{{ $title }} chart for the last {{ $chartPeriod }} days">
     @foreach($chartItems as $point)
       @php
         $chartValue = (float) data_get($point, $valueKey, 0);
-        $chartHeight = $chartPeak > 0 ? max(2, min(100, ($chartValue / $chartPeak) * 100)) : 0;
+        $chartHeight = $chartPeak > 0 ? max(2, min(100, ($chartValue / $chartPeak) * 100)) : 2;
         $chartDate = \Carbon\Carbon::parse($point->day);
         $chartLabel = $chartPeriod <= 7 ? $chartDate->format('D') : ($chartPeriod <= 30 ? $chartDate->format('d') : $chartDate->format('d M'));
         $chartDisplay = $kind === 'currency' ? '₹'.number_format($chartValue, 0) : ($kind === 'percent' ? number_format($chartValue, 1).'%' : number_format($chartValue));
