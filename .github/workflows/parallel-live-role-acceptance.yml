@@ -44,6 +44,112 @@ jobs:
           npx playwright test tests/live-site-acceptance.spec.js --list
           node -e "const fs=require('fs'); const s=fs.readFileSync('tests/live-site-acceptance.spec.js','utf8'); for (const r of ['owner','branch-admin','principal','coordinator','teacher','parent','student','accounts','fee-editor','cashier']) { if (!s.includes(\"'\"+r+\"'\")) throw new Error('Missing role test: '+r); }"
 
+  synthetic-role-acceptance:
+    if: github.event_name == 'pull_request'
+    name: Synthetic acceptance — ${{ matrix.role }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        role:
+          - owner
+          - branch-admin
+          - principal
+          - coordinator
+          - teacher
+          - parent
+          - student
+          - accounts
+          - fee-editor
+          - cashier
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: sqlite
+      DB_DATABASE: database/e2e.sqlite
+      CACHE_STORE: file
+      SESSION_DRIVER: file
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      APP_URL: http://127.0.0.1:8000
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      TAGORE_E2E_ENABLED: 'true'
+      TAGORE_OLYMPIAD_INTAKE_ENABLED: 'true'
+      TAGORE_OLYMPIAD_INSTITUTION_ID: '1'
+      TIMEZONE: Asia/Kolkata
+      CI: 'true'
+    steps:
+      - name: Checkout exact PR candidate
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, bcmath, sqlite3, pdo_sqlite, intl, pdo_mysql
+          coverage: none
+      - name: Install backend dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Prepare isolated synthetic role database
+        run: |
+          rm -f database/e2e.sqlite
+          mkdir -p database
+          touch database/e2e.sqlite
+          php artisan optimize:clear --no-interaction
+          php artisan migrate --force --no-interaction
+          php artisan db:seed --force --no-interaction
+      - name: Setup Node and build frontend
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Build frontend assets
+        run: |
+          npm ci --no-audit --no-fund
+          npm run production
+      - name: Install browser dependencies
+        working-directory: e2e
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Prepare runtime directories and logo asset
+        run: |
+          mkdir -p storage/framework/sessions storage/framework/views storage/framework/cache/data storage/logs public/uploads
+          chmod -R ug+rwX storage bootstrap/cache
+          git show HEAD:public/uploads/tgi-logo.webp > public/uploads/tgi-logo.webp
+          test -s public/uploads/tgi-logo.webp
+      - name: Start isolated application and verify health
+        run: |
+          PHP_CLI_SERVER_WORKERS=4 nohup php artisan serve --no-reload --host=127.0.0.1 --port=8000 >/tmp/tagore-role-e2e.log 2>&1 &
+          ready=0
+          for i in {1..60}; do
+            if curl -fsS http://127.0.0.1:8000/__e2e/health >/dev/null; then ready=1; break; fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then cat /tmp/tagore-role-e2e.log; exit 1; fi
+      - name: Run isolated role acceptance on desktop and mobile
+        working-directory: e2e
+        env:
+          ACCEPTANCE_ROLE: ${{ matrix.role }}
+          E2E_BASE_URL: http://127.0.0.1:8000
+        run: |
+          npx playwright test tests/tagore-human-style.spec.js \
+            --grep "^\${ACCEPTANCE_ROLE} — dashboard, visible navigation and reachable authenticated screens$" \
+            --project=desktop --project=mobile --workers=1 --retries=0
+      - name: Upload role acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tagore-synthetic-role-${{ matrix.role }}-${{ github.run_id }}
+          path: |
+            e2e/test-results
+            e2e/playwright-report
+            /tmp/tagore-role-e2e.log
+          if-no-files-found: warn
+          retention-days: 30
+
   validate-target-and-accounts:
     if: github.event_name == 'workflow_dispatch'
     name: Validate target and all role accounts
