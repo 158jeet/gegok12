@@ -782,7 +782,7 @@ test('role dashboards expose the grouped workspace, live feed, profile controls 
   await expect(page.locator('.tg-vertical-chart').first()).toBeVisible();
   expect(await page.locator('.tg-vertical-chart').count()).toBeGreaterThanOrEqual(3);
 
-  const moduleResponse = await page.goto('/tagore/operations', { waitUntil: 'domcontentloaded' });
+  const moduleResponse = await page.goto('/tagore/profile', { waitUntil: 'domcontentloaded' });
   expect(moduleResponse?.status()).toBe(200);
   const globalSearch = page.getByRole('searchbox', { name: 'Search ERP sections and actions' });
   await expect(globalSearch).toBeVisible();

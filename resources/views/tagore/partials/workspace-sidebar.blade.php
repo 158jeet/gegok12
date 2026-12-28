@@ -165,13 +165,12 @@
   @endif
 
   {{-- Expanded discoverability: direct destinations for the deeper workflows in each role's workspace. --}}
-  @if($tgRoles->intersect(['OWNER','PRINCIPAL','BRANCH_ADMIN'])->isNotEmpty())
+  @if($tgRoles->intersect(['OWNER','PRINCIPAL'])->isNotEmpty())
     <a class="tg-side-link {{ request()->routeIs('tagore.student-import.*') ? 'active' : '' }}" href="{{ route('tagore.student-import.index') }}"><span class="tg-side-icon">⇧</span>Student import &amp; migration</a>
   @endif
   @if($tgRoles->intersect(['OWNER','PRINCIPAL','COORDINATOR'])->isNotEmpty())
     <a class="tg-side-link {{ request()->routeIs('tagore.students.promotion.*') ? 'active' : '' }}" href="{{ route('tagore.students.promotion.index') }}"><span class="tg-side-icon">⇧</span>Student promotion</a>
     <a class="tg-side-link {{ request()->routeIs('tagore.attendance.qr.*') ? 'active' : '' }}" href="{{ route('tagore.attendance.qr.index') }}"><span class="tg-side-icon">▦</span>QR attendance pass</a>
-    <a class="tg-side-link {{ request()->routeIs('tagore.operations.undo.*') ? 'active' : '' }}" href="{{ route('tagore.operations.undo.index') }}"><span class="tg-side-icon">↶</span>Reversal &amp; undo centre</a>
   @endif
   @if($tgRoles->intersect(['OWNER','PRINCIPAL','COORDINATOR','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING'])->isNotEmpty())
     <a class="tg-side-link {{ request()->routeIs('tagore.admissions.create') ? 'active' : '' }}" href="{{ route('tagore.admissions.create') }}"><span class="tg-side-icon">＋</span>New admission enquiry</a>
@@ -182,14 +181,16 @@
   @if($tgRoles->intersect(['OWNER','PRINCIPAL','COORDINATOR','TEACHER'])->isNotEmpty())
     <a class="tg-side-link {{ request()->routeIs('tagore.syllabus.*') ? 'active' : '' }}" href="{{ route('tagore.syllabus.index') }}"><span class="tg-side-icon">▥</span>Syllabus &amp; coverage</a>
     <a class="tg-side-link {{ request()->routeIs('tagore.knowledge.*') ? 'active' : '' }}" href="{{ route('tagore.knowledge.index') }}"><span class="tg-side-icon">⌕</span>Knowledge assistant</a>
-    <a class="tg-side-link {{ request()->routeIs('tagore.examinations.admit-cards.available') ? 'active' : '' }}" href="{{ route('tagore.examinations.admit-cards.available') }}"><span class="tg-side-icon">▤</span>Admit cards</a>
   @endif
   @if($tgRoles->intersect(['OWNER','ACCOUNTS'])->isNotEmpty())
     <a class="tg-side-link {{ request()->routeIs('tagore.fees.import*') ? 'active' : '' }}" href="{{ route('tagore.fees.import') }}"><span class="tg-side-icon">⇧</span>Fee import &amp; reconciliation</a>
     <a class="tg-side-link {{ request()->routeIs('tagore.reports.usage') ? 'active' : '' }}" href="{{ route('tagore.reports.usage') }}"><span class="tg-side-icon">◷</span>Usage analytics</a>
   @endif
-  @if($tgRoles->intersect(['OWNER','ACCOUNTS','FEE_EDITOR'])->isNotEmpty())
+  @if($tgRoles->contains('OWNER') && (int) config('tagore.fee_vault_owner_user_id', 0) > 0 && (int) auth()->id() === (int) config('tagore.fee_vault_owner_user_id'))
     <a class="tg-side-link {{ request()->routeIs('tagore.fees.vault*') ? 'active' : '' }}" href="{{ route('tagore.fees.vault') }}"><span class="tg-side-icon">⌕</span>Fee record vault</a>
+  @endif
+  @if($tgRoles->contains('OWNER'))
+    <a class="tg-side-link {{ request()->routeIs('tagore.operations.undo.*') ? 'active' : '' }}" href="{{ route('tagore.operations.undo.index') }}"><span class="tg-side-icon">↶</span>Reversal &amp; undo centre</a>
   @endif
   @if($tgRoles->contains('CASHIER'))
     <a class="tg-side-link {{ request()->routeIs('tagore.cashier.family') ? 'active' : '' }}" href="{{ route('tagore.cashier.family') }}"><span class="tg-side-icon">♧</span>Family collection</a>
@@ -198,6 +199,7 @@
     <a class="tg-side-link {{ request()->routeIs('tagore.payroll.index') ? 'active' : '' }}" href="{{ route('tagore.payroll.index') }}"><span class="tg-side-icon">₹</span>Payroll management</a>
   @endif
   @if($tgRoles->contains('PARENT'))
+    <a class="tg-side-link {{ request()->routeIs('tagore.examinations.admit-cards.available') ? 'active' : '' }}" href="{{ route('tagore.examinations.admit-cards.available') }}"><span class="tg-side-icon">▤</span>Available admit cards</a>
     <a class="tg-side-link {{ request()->routeIs('tagore.parent.calendar') ? 'active' : '' }}" href="{{ route('tagore.parent.calendar') }}"><span class="tg-side-icon">▦</span>Family calendar &amp; events</a>
     <a class="tg-side-link {{ request()->routeIs('tagore.parent.timetable') ? 'active' : '' }}" href="{{ route('tagore.parent.timetable') }}"><span class="tg-side-icon">◷</span>Children's timetable</a>
     <a class="tg-side-link {{ request()->routeIs('tagore.parent.transport') ? 'active' : '' }}" href="{{ route('tagore.parent.transport') }}"><span class="tg-side-icon">🚌</span>Transport tracking</a>
@@ -205,6 +207,9 @@
     <a class="tg-side-link {{ request()->routeIs('tagore.parent.online-exams') ? 'active' : '' }}" href="{{ route('tagore.parent.online-exams') }}"><span class="tg-side-icon">▤</span>Online exam results</a>
     <a class="tg-side-link {{ request()->routeIs('tagore.parent.documents') ? 'active' : '' }}" href="{{ route('tagore.parent.documents') }}"><span class="tg-side-icon">▣</span>Family documents</a>
     <a class="tg-side-link {{ request()->routeIs('tagore.parent.study-center') ? 'active' : '' }}" href="{{ route('tagore.parent.study-center') }}"><span class="tg-side-icon">▣</span>Study centre</a>
+  @endif
+  @if($tgRoles->contains('STUDENT'))
+    <a class="tg-side-link {{ request()->routeIs('tagore.examinations.admit-cards.available') ? 'active' : '' }}" href="{{ route('tagore.examinations.admit-cards.available') }}"><span class="tg-side-icon">▤</span>Available admit cards</a>
   @endif
   @if($tgRoles->intersect(['OWNER','PRINCIPAL','COORDINATOR','ACCOUNTS','HR','TEACHER','LIBRARIAN'])->isNotEmpty())
     <a class="tg-side-link {{ request()->routeIs('tagore.documents.index') ? 'active' : '' }}" href="{{ route('tagore.documents.index') }}"><span class="tg-side-icon">▣</span>Documents &amp; records</a>
