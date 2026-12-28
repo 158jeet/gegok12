@@ -39,7 +39,7 @@ class LiveFeedService
             });
 
         if ($restrictToAudience) {
-            $query->where(function ($audience) use ($standards) {
+            $query->where(function ($audience) use ($standards, $academicYears) {
                 $audience->whereNull('e.select_type')->orWhere('e.select_type', 'school');
                 if ($standards->isNotEmpty() && $academicYears->isNotEmpty()) {
                     $audience->orWhere(function ($classEvents) use ($standards, $academicYears) {
@@ -64,7 +64,7 @@ class LiveFeedService
                 'e.start_date', 'e.end_date', 'e.location', 'e.url', 'e.image',
                 'e.created_at', 'eg.path as gallery_path',
             ])
-            ->map(function ($event) {
+            ->map(function ($event) use ($feedUrl) {
                 $path = $event->gallery_path ?: $event->image;
                 $event->media_url = self::mediaUrl($path);
                 $event->external_url = self::safeExternalUrl($event->url);
