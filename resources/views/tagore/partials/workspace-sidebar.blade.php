@@ -253,11 +253,11 @@ document.addEventListener('DOMContentLoaded', () => {
     const overview = links.find(link => (link.textContent || '').trim().toLowerCase() === 'overview');
     const classify = text => {
       const value = text.toLowerCase();
-      if (/student|admission|crm|family|campus visit/.test(value)) return 'Students & admissions';
-      if (/fee|cashier|account|payment|discount|payslip/.test(value)) return 'Finance & accounts';
-      if (/exam|homework|learning|course|olympiad|diary|meeting|report card|library|academic setup/.test(value)) return 'Academics & learning';
+      if (/student|admission|crm|family|campus visit|calling/.test(value)) return 'Students & admissions';
+      if (/fee|cashier|account|payment|discount|payslip|collection/.test(value)) return 'Finance & accounts';
+      if (/exam|homework|learning|course|olympiad|diary|meeting|report card|library|academic setup|syllabus|knowledge|timetable|study/.test(value)) return 'Academics & learning';
       if (/hostel|transport|inventory|asset|security|gallery|event|driver|fieldwork|campaign|operation/.test(value)) return 'Campus & engagement';
-      if (/staff|leave|recruit|biometric|workspace|attendance|audit/.test(value)) return 'People & assurance';
+      if (/staff|leave|recruit|biometric|workspace|attendance|audit|payroll/.test(value)) return 'People & assurance';
       if (/communication|inbox|website|message|preference/.test(value)) return 'Communication & media';
       return 'Governance & reports';
     };

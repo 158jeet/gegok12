@@ -98,6 +98,6 @@ class LiveFeedService
             return $path;
         }
 
-        return Storage::disk('public')->url(ltrim($path, '/'));
+        return Storage::url(ltrim($path, '/'));
     }
 }
