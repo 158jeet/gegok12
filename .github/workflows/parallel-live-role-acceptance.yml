@@ -1,6 +1,11 @@
 name: Tagore Parallel Live Role Acceptance
 
 on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/parallel-live-role-acceptance.yml'
+      - 'e2e/tests/live-site-acceptance.spec.js'
   workflow_dispatch:
     inputs:
       base_url:
@@ -21,7 +26,26 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  validate-workflow:
+    if: github.event_name == 'pull_request'
+    name: Validate role matrix and Playwright test discovery
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser test dependencies
+        working-directory: e2e
+        run: npm ci --no-audit --no-fund
+      - name: Verify all role tests are discoverable
+        working-directory: e2e
+        run: |
+          npx playwright test tests/live-site-acceptance.spec.js --list
+          node -e "const fs=require('fs'); const s=fs.readFileSync('tests/live-site-acceptance.spec.js','utf8'); for (const r of ['owner','branch-admin','principal','coordinator','teacher','parent','student','accounts','fee-editor','cashier']) { if (!s.includes(\"'\"+r+\"'\")) throw new Error('Missing role test: '+r); }"
+
   validate-target-and-accounts:
+    if: github.event_name == 'workflow_dispatch'
     name: Validate target and all role accounts
     runs-on: ubuntu-latest
     outputs:
@@ -52,6 +76,7 @@ jobs:
           NODE
 
   role-acceptance:
+    if: github.event_name == 'workflow_dispatch'
     name: Live acceptance — ${{ matrix.role }}
     needs: validate-target-and-accounts
     runs-on: ubuntu-latest
