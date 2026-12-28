@@ -34,7 +34,7 @@ class LiveFeedService
             ->where('e.status', 'active')
             ->whereNull('e.deleted_at')
             ->where(function ($q) {
-                $q->whereNull('e.start_date')->orWhere('e.start_date', '>=', now()->subDays(30)->startOfDay());
+                $q->whereNull('e.start_date')->orWhere('e.start_date', '>=', now()->subDays(30)->startOfDay())->orWhere('e.updated_at', '>=', now()->subDays(90));
             });
 
         if ($restrictToAudience) {
