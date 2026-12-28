@@ -239,8 +239,47 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  const actions = document.querySelector('.tg-topbar .tg-top-actions');
+  const topbar = document.querySelector('.tg-topbar');
+  let actions = topbar?.querySelector('.tg-top-actions');
+  const profileUrl = @json(route('tagore.profile.edit'));
+  const logoutUrl = @json(route('logout'));
+  const csrfToken = @json(csrf_token());
+  const userName = @json(auth()->user()->name ?? 'User');
+  if (topbar && !actions) {
+    actions = document.createElement('div');
+    actions.className = 'tg-top-actions';
+    topbar.appendChild(actions);
+  }
   if (actions) {
+    if (!actions.querySelector('.tg-user')) {
+      const user = document.createElement('div');
+      user.className = 'tg-user';
+      user.innerHTML = '<div class="tg-avatar"></div><span></span>';
+      user.querySelector('.tg-avatar').textContent = (userName || 'U').trim().charAt(0).toUpperCase();
+      user.querySelector('span').textContent = userName || 'User';
+      actions.appendChild(user);
+    }
+    if (!actions.querySelector('a[href*="/profile"]')) {
+      const profileLink = document.createElement('a');
+      profileLink.className = 'tg-btn';
+      profileLink.href = profileUrl;
+      profileLink.textContent = 'Edit profile';
+      actions.appendChild(profileLink);
+    }
+    if (!actions.querySelector('form[action*="logout"]')) {
+      const form = document.createElement('form');
+      form.method = 'POST';
+      form.action = logoutUrl;
+      form.style.margin = '0';
+      form.innerHTML = '<input type="hidden" name="_token">';
+      form.querySelector('input').value = csrfToken;
+      const button = document.createElement('button');
+      button.type = 'submit';
+      button.className = 'tg-btn';
+      button.textContent = 'Logout';
+      form.appendChild(button);
+      actions.appendChild(form);
+    }
     let search = actions.querySelector('input[type="search"]');
     if (!search) {
       const label = document.createElement('label');
@@ -289,12 +328,13 @@ document.addEventListener('DOMContentLoaded', () => {
         const update = () => {
           const query = search.value.trim().toLocaleLowerCase();
           let matches = 0;
-          document.querySelectorAll('.tg-shell-sidebar .tg-side-link').forEach(link => {
-            const match = !query || (link.textContent || '').toLocaleLowerCase().includes(query);
-            link.hidden = !match;
+          document.querySelectorAll('.tg-shell-sidebar .tg-side-link, main a, main button, main .tg-list-item, main .tg-module').forEach(item => {
+            const searchableText = ((item.textContent || '') + ' ' + (item.getAttribute('data-search') || '')).toLocaleLowerCase();
+            const match = !query || searchableText.includes(query);
+            item.hidden = !match;
             if (match && query) {
               matches++;
-              const group = link.closest('.tg-side-group');
+              const group = item.closest('.tg-side-group');
               if (group) group.open = true;
             }
           });
