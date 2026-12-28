@@ -10,6 +10,15 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Dashboard · Tagore ERP</title><link rel="icon" type="image/webp" href="{{ asset('uploads/tgi-logo.webp') }}"><link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261204-ui-refresh1' }}">
 <link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261217-sidebar1' }}">
+<style>
+.tg-vertical-chart{display:flex;align-items:stretch;gap:7px;min-height:142px;max-width:100%;overflow-x:auto;padding:12px 2px 3px;scrollbar-width:thin}
+.tg-vertical-chart-column{display:flex;flex:1 0 27px;min-width:27px;flex-direction:column;align-items:center;justify-content:flex-end;gap:5px}
+.tg-vertical-chart-track{display:flex;align-items:flex-end;width:100%;height:94px;overflow:hidden;border-radius:7px;background:linear-gradient(180deg,#f4f7fb 0%,#eef2f7 100%)}
+.tg-vertical-chart-bar{width:100%;min-height:2px;border-radius:7px 7px 3px 3px;background:linear-gradient(180deg,#6f92ed 0%,#315fda 100%);box-shadow:0 2px 7px rgba(49,95,218,.12)}
+.tg-vertical-chart-value{min-height:11px;color:#526178;font-size:9px;font-weight:750;white-space:nowrap}
+.tg-vertical-chart-label{color:#8190a3;font-size:9px;font-weight:700;white-space:nowrap}
+.tg-vertical-chart-empty{padding:22px 10px;border:1px dashed #d9e1ec;border-radius:10px;color:#718096;font-size:12px;text-align:center}
+</style>
 </head>
 <body class="tg-app">
 <div class="tg-shell">
@@ -57,6 +66,8 @@
       @endif
     </div>
   </section>
+
+  @include('tagore.partials.live-feed', ['items' => $dashboardPanels['live_feed'] ?? collect(), 'feedHome' => $roles->contains('PARENT') ? route('tagore.parent.dashboard') : route('tagore.dashboard')])
 
   @if($roles->contains('PARENT'))
   <section class="tg-grid" aria-label="Family dashboard summary">
@@ -178,15 +189,7 @@
     </div>
     <div class="tg-card" style="padding:18px">
       <div class="tg-section-head"><div><h3>Attendance trend</h3><p>Daily present-session percentage · last {{ $analyticsDays }} days</p></div><span class="tg-list-meta">Source: attendance register</span></div>
-      <div class="tg-list">
-        @foreach($erp['attendance_trend'] as $day)
-          <div class="tg-list-item" style="gap:12px">
-            <span class="tg-list-meta" style="min-width:78px">{{ \Carbon\Carbon::parse($day->day)->format('D, d M') }}</span>
-            <div style="flex:1;min-width:60px;height:8px;background:var(--tg-line);border-radius:99px;overflow:hidden"><div style="height:100%;width:{{ $day->rate === null ? 0 : min(100,max(0,$day->rate)) }}%;background:var(--tg-accent,#2563eb);border-radius:99px"></div></div>
-            <strong style="min-width:52px;text-align:right;font-size:12px">{{ $day->rate === null ? '—' : number_format($day->rate,1).'%' }}</strong>
-          </div>
-        @endforeach
-      </div>
+      @include('tagore.partials.vertical-trend', ['items' => $erp['attendance_trend'], 'valueKey' => 'rate', 'kind' => 'percent', 'period' => $analyticsDays, 'title' => 'Attendance'])
     </div>
   </section>
   @endif
@@ -198,18 +201,7 @@
           <div><h3>Fee collection trend</h3><p>Successful receipts · last {{ $analyticsDays }} days</p></div>
           <a class="tg-kpi-link" href="{{ route('tagore.fees.manage') }}">Fee ledger →</a>
         </div>
-        @php
-          $feePeak = max(1, (float) $erp['fee_trend']->max('amount'));
-        @endphp
-        <div class="tg-list">
-          @foreach($erp['fee_trend'] as $day)
-            <div class="tg-list-item" style="gap:10px">
-              <span class="tg-list-meta" style="min-width:66px">{{ \Carbon\Carbon::parse($day->day)->format('d M') }}</span>
-              <div style="flex:1;min-width:45px;height:8px;background:var(--tg-line);border-radius:99px;overflow:hidden"><div style="height:100%;width:{{ min(100,($day->amount/$feePeak)*100) }}%;background:var(--tg-accent,#2563eb);border-radius:99px"></div></div>
-              <strong style="min-width:70px;text-align:right;font-size:12px">₹{{ number_format($day->amount,0) }}</strong>
-            </div>
-          @endforeach
-        </div>
+        @include('tagore.partials.vertical-trend', ['items' => $erp['fee_trend'], 'valueKey' => 'amount', 'kind' => 'currency', 'period' => $analyticsDays, 'title' => 'Fee collections'])
       </div>
     @endif
     @if($erp['can_view_admissions'])
@@ -218,18 +210,7 @@
           <div><h3>Admissions trend</h3><p>New leads created · last {{ $analyticsDays }} days</p></div>
           <a class="tg-kpi-link" href="{{ route('tagore.admissions.index') }}">Admissions →</a>
         </div>
-        @php
-          $leadPeak = max(1, (int) $erp['admissions_trend']->max('total'));
-        @endphp
-        <div class="tg-list">
-          @foreach($erp['admissions_trend'] as $day)
-            <div class="tg-list-item" style="gap:10px">
-              <span class="tg-list-meta" style="min-width:66px">{{ \Carbon\Carbon::parse($day->day)->format('d M') }}</span>
-              <div style="flex:1;min-width:45px;height:8px;background:var(--tg-line);border-radius:99px;overflow:hidden"><div style="height:100%;width:{{ min(100,($day->total/$leadPeak)*100) }}%;background:var(--tg-accent,#2563eb);border-radius:99px"></div></div>
-              <strong style="min-width:32px;text-align:right;font-size:12px">{{ $day->total }}</strong>
-            </div>
-          @endforeach
-        </div>
+        @include('tagore.partials.vertical-trend', ['items' => $erp['admissions_trend'], 'valueKey' => 'total', 'kind' => 'count', 'period' => $analyticsDays, 'title' => 'Admissions'])
       </div>
     @endif
     @if($erp['can_view_academics'])
@@ -238,18 +219,7 @@
           <div><h3>Academic publication trend</h3><p>Published subject results · last {{ $analyticsDays }} days</p></div>
           <a class="tg-kpi-link" href="{{ route('tagore.examinations.index') }}">Examinations →</a>
         </div>
-        @php
-          $resultPeak = max(1, (int) $erp['academic_trend']->max('total'));
-        @endphp
-        <div class="tg-list">
-          @foreach($erp['academic_trend'] as $day)
-            <div class="tg-list-item" style="gap:10px">
-              <span class="tg-list-meta" style="min-width:66px">{{ \Carbon\Carbon::parse($day->day)->format('d M') }}</span>
-              <div style="flex:1;min-width:45px;height:8px;background:var(--tg-line);border-radius:99px;overflow:hidden"><div style="height:100%;width:{{ min(100,($day->total/$resultPeak)*100) }}%;background:var(--tg-accent,#2563eb);border-radius:99px"></div></div>
-              <strong style="min-width:32px;text-align:right;font-size:12px">{{ $day->total }}</strong>
-            </div>
-          @endforeach
-        </div>
+        @include('tagore.partials.vertical-trend', ['items' => $erp['academic_trend'], 'valueKey' => 'total', 'kind' => 'count', 'period' => $analyticsDays, 'title' => 'Published results'])
         <div class="tg-divider"></div>
         <div class="tg-section-head">
           <div><h4>Syllabus coverage</h4><p>{{ $erp['syllabus_coverage']['completed'] }} of {{ $erp['syllabus_coverage']['planned'] }} planned sessions completed</p></div>
@@ -796,10 +766,10 @@
   if (!input) return;
 
   const searchable = Array.from(document.querySelectorAll(
-    '.tg-module, .tg-list-item, .tg-kpi, .tg-side-link'
+    '.tg-module, .tg-list-item, .tg-kpi, .tg-side-link, main a, main button'
   ));
   const groups = Array.from(document.querySelectorAll(
-    '.tg-list, .tg-module-grid, .tg-grid, .tg-sidebar, .tg-section, .tg-two, .tg-three'
+    '.tg-list, .tg-module-grid, .tg-grid, .tg-sidebar, .tg-section, .tg-two, .tg-three, main'
   ));
   const update = () => {
     const query = input.value.trim().toLocaleLowerCase();
@@ -838,7 +808,7 @@
     }
 
     groups.forEach(group => {
-      const items = Array.from(group.querySelectorAll('.tg-module, .tg-list-item, .tg-kpi, .tg-side-link'));
+      const items = Array.from(group.querySelectorAll('.tg-module, .tg-list-item, .tg-kpi, .tg-side-link, main a, main button'));
       const empty = query.length > 0 && items.length > 0 && items.every(item => item.hidden);
       group.dataset.searchEmpty = String(empty);
     });

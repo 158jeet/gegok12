@@ -54,6 +54,11 @@ class TagoreGalleryTest extends TestCase
         ]);
         $response->assertRedirect()->assertSessionHas('success','1 event photo(s) uploaded.');
 
+        $socialUrl='https://www.instagram.com/p/tagore-live-feed-qa/';
+        $this->actingAs($owner)->patch(route('tagore.gallery.events.social-link',$eventId),['social_url'=>$socialUrl])
+            ->assertRedirect()->assertSessionHas('success','Social post link updated for this event.');
+        $this->assertDatabaseHas('events',['id'=>$eventId,'url'=>$socialUrl]);
+
         $image=DB::table('event_galleries')->where('event_id',$eventId)->firstOrFail();
         Storage::assertExists($image->path);
 
@@ -71,5 +76,6 @@ class TagoreGalleryTest extends TestCase
             'photos'=>[UploadedFile::fake()->image('teacher-upload.jpg',900,600)],
         ])->assertForbidden();
         $this->actingAs($teacher)->delete(route('tagore.gallery.images.destroy',999999))->assertForbidden();
+        $this->actingAs($teacher)->patch(route('tagore.gallery.events.social-link',$eventId),['social_url'=>'https://www.instagram.com/p/unauthorized/'])->assertForbidden();
     }
 }

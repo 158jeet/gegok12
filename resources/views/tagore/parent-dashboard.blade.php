@@ -3,6 +3,7 @@
 <body class="tg-app tg-standalone-module">
 <div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div><div class="tg-shell">
 <header class="tg-topbar"><a class="tg-brand" href="{{ route('tagore.parent.dashboard') }}" style="text-decoration:none"><img class="tg-logo" src="/uploads/tgi-logo.webp" alt="Tagore Group of Institutions"><div><strong>Tagore ERP</strong><span>Parent workspace</span></div></a><div class="tg-top-actions"><div class="tg-user"><div class="tg-avatar">{{ strtoupper(substr(auth()->user()->name ?? 'P',0,1)) }}</div><span>{{ auth()->user()->name ?? 'Parent' }}</span></div><a class="tg-btn" href="{{ route('tagore.profile.edit') }}">My profile</a><form method="POST" action="{{ route('logout') }}" style="margin:0">@csrf<button type="submit" class="tg-btn" dusk="tagore-logout" aria-label="Log out of Tagore ERP">Logout</button></form></div></header>
+@include('tagore.partials.live-feed', ['items' => $liveFeed ?? collect(), 'feedHome' => route('tagore.parent.dashboard')])
 <main class="tg-main">
 @if(session('success'))<div class="tg-card" role="status" style="margin-bottom:14px">{{ session('success') }}</div>@endif
 @if(session('error'))<div class="tg-card" role="alert" style="margin-bottom:14px;border-color:#e5a6a6;color:#9b1c1c">{{ session('error') }}</div>@endif

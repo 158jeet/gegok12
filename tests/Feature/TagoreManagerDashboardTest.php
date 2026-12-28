@@ -112,7 +112,9 @@ class TagoreManagerDashboardTest extends TestCase
             ->assertSee('Top outstanding fee balances')->assertSee($academic->student_name)
             ->assertSee('₹9,876,543')->assertSee("Today's timetable", false)
             ->assertSee('Dashboard QA Room')->assertSee('Upcoming campus events')
-            ->assertSee($eventTitle);
+            ->assertSee($eventTitle)
+            ->assertSee('Live feed')
+            ->assertSee('View event & media');
     }
 
     public function test_dashboard_renders_real_fee_admission_and_academic_trends_with_role_gating(): void
