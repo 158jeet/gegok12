@@ -47,7 +47,7 @@
     <div class="tg-section-head"><div><h2>{{ $canManageGallery ? "Event photo uploads" : "School events" }}</h2><p>{{ $canManageGallery ? "Choose an existing school event and upload up to 20 JPG, PNG or WebP images (5 MB each)." : "Published and scheduled campus events for your institution." }}</p></div><span class="tg-status success">{{ $events->count() }} events</span></div>
     <div class="tg-gallery-events">
       @forelse($events as $event)
-        <article class="tg-gallery-event">
+        <article class="tg-gallery-event" id="event-{{ $event->id }}">
           <h3>{{ $event->title }}</h3>
           <p>{{ ucfirst($event->category ?: 'School event') }} · {{ $event->start_date ? \Carbon\Carbon::parse($event->start_date)->format('d M Y') : 'Date not set' }}</p>
           <p>{{ $event->location ?: 'Campus location not specified' }}</p>

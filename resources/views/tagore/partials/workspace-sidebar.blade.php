@@ -261,7 +261,8 @@ document.addEventListener('DOMContentLoaded', () => {
       summary.appendChild(user);
       const panel = document.createElement('div');
       panel.className = 'tg-user-menu-panel';
-      if (profile) panel.appendChild(profile);
+      if (profile) profile.textContent = 'Edit profile';
+      panel.appendChild(profile);
       const controls = document.createElement('div');
       controls.className = 'tg-menu-divider';
       panel.appendChild(controls);
@@ -271,7 +272,7 @@ document.addEventListener('DOMContentLoaded', () => {
         panel.appendChild(logout);
       }
       menu.append(summary, panel);
-      actions.insertBefore(menu, profile || logout || null);
+      actions.appendChild(menu);
       const compact = panel.querySelector('[data-tg-compact]');
       const contrast = panel.querySelector('[data-tg-contrast]');
       compact.checked = localStorage.getItem('tagore-ui-compact') === '1';
