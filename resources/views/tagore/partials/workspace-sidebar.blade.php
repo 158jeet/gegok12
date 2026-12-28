@@ -228,6 +228,7 @@
 .tg-user-menu{position:relative}
 .tg-user-menu>summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none}
 .tg-user-menu>summary::-webkit-details-marker{display:none}
+.tg-user-menu>summary:after{content:'⌄';color:#94a3b8;font-size:13px}
 .tg-user-menu-panel{position:absolute;right:0;top:calc(100% + 9px);z-index:120;min-width:230px;padding:9px;background:#fff;border:1px solid #e5eaf1;border-radius:13px;box-shadow:0 16px 40px rgba(23,36,58,.15)}
 .tg-user-menu-panel>a,.tg-user-menu-panel button{display:flex;width:100%;align-items:center;gap:9px;padding:9px 10px;border:0;border-radius:8px;background:transparent;color:#344256;text-decoration:none;text-align:left;font:inherit;font-size:12px;cursor:pointer}
 .tg-user-menu-panel>a:hover,.tg-user-menu-panel button:hover{background:#f3f6fb}
@@ -239,7 +240,8 @@ body.tg-compact-ui .tg-section{margin-top:12px!important}
 body.tg-high-contrast-ui{filter:contrast(1.08)}
 @media(max-width:760px){
  .tg-global-search{order:3;max-width:none;width:100%}
- .tg-user-menu-panel{right:auto;left:0}
+ .tg-user-menu-panel{right:0;left:auto}
+ .tg-topbar.tg-user-menu-open,.tg-shell-topbar.tg-user-menu-open{overflow:visible!important;position:relative;z-index:140}
  .tg-side-group{flex:0 0 100%}
  .tg-shell-sidebar .tg-side-group-links{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
 }
@@ -360,6 +362,10 @@ document.addEventListener('DOMContentLoaded', () => {
         panel.appendChild(logout);
       }
       menu.append(summary, panel);
+      menu.addEventListener('toggle', () => {
+        const bar = menu.closest('.tg-topbar, .tg-shell-topbar');
+        if (bar) bar.classList.toggle('tg-user-menu-open', menu.open);
+      });
       actions.appendChild(menu);
       const compact = panel.querySelector('[data-tg-compact]');
       const contrast = panel.querySelector('[data-tg-contrast]');
