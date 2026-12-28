@@ -780,7 +780,7 @@ test('role dashboards expose the grouped workspace, live feed, profile controls 
 
   await authenticate(page, 'owner');
   await expect(page.locator('.tg-vertical-chart').first()).toBeVisible();
-  await expect(page.locator('.tg-vertical-chart').count()).resolves.toBeGreaterThanOrEqual(3);
+  expect(await page.locator('.tg-vertical-chart').count()).toBeGreaterThanOrEqual(3);
 
   const moduleResponse = await page.goto('/tagore/operations', { waitUntil: 'domcontentloaded' });
   expect(moduleResponse?.status()).toBe(200);
