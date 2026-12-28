@@ -288,7 +288,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  const topbar = document.querySelector('.tg-topbar');
+  const topbar = document.querySelector('.tg-topbar, .tg-shell-topbar');
   let actions = topbar?.querySelector('.tg-top-actions');
   const profileUrl = @json(route('tagore.profile.edit'));
   const logoutUrl = @json(route('logout'));
