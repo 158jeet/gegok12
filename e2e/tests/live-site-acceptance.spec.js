@@ -1,7 +1,7 @@
 const { test, expect } = require('@playwright/test');
 
 const enabled = process.env.TAGORE_LIVE_ACCEPTANCE_ENABLED === 'true';
-const requiredRoles = ['owner', 'principal', 'coordinator', 'teacher', 'parent', 'student', 'accounts', 'fee-editor', 'cashier'];
+const requiredRoles = ['owner', 'branch-admin', 'principal', 'coordinator', 'teacher', 'parent', 'student', 'accounts', 'fee-editor', 'cashier'];
 
 function getAccounts() {
   if (!enabled) return {};
@@ -53,15 +53,6 @@ test.describe('Tagore live-site acceptance', () => {
       test.setTimeout(150000);
       const accounts = getAccounts();
       if (!accounts[role] || !accounts[role].email || !accounts[role].password) {
-        if (role === 'cashier') {
-          console.log(JSON.stringify({
-            environment: process.env.TAGORE_LIVE_ENVIRONMENT || 'unspecified',
-            role,
-            status: 'not-provisioned',
-            note: 'No production cashier account is created until a staff member is assigned; isolated automated acceptance covers this role.',
-          }));
-          return;
-        }
         throw new Error('Dedicated live acceptance account is not configured for required role: ' + role);
       }
 

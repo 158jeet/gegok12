@@ -1,0 +1,239 @@
+name: Tagore Parallel Live Role Acceptance
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/parallel-live-role-acceptance.yml'
+      - 'e2e/tests/live-site-acceptance.spec.js'
+  workflow_dispatch:
+    inputs:
+      base_url:
+        description: HTTPS URL of the deployed Tagore ERP (staging preferred; production is read-only)
+        required: true
+        type: string
+      environment_label:
+        description: Environment label for the report
+        required: true
+        default: staging
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: tagore-parallel-live-role-acceptance-${{ github.event_name }}-${{ github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  validate-workflow:
+    if: github.event_name == 'pull_request'
+    name: Validate role matrix and Playwright test discovery
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser test dependencies
+        working-directory: e2e
+        run: npm ci --no-audit --no-fund
+      - name: Verify all role tests are discoverable
+        working-directory: e2e
+        run: |
+          npx playwright test tests/live-site-acceptance.spec.js --list
+          node -e "const fs=require('fs'); const s=fs.readFileSync('tests/live-site-acceptance.spec.js','utf8'); for (const r of ['owner','branch-admin','principal','coordinator','teacher','parent','student','accounts','fee-editor','cashier']) { if (!s.includes(\"'\"+r+\"'\")) throw new Error('Missing role test: '+r); }"
+
+  synthetic-role-acceptance:
+    if: github.event_name == 'pull_request'
+    name: Synthetic acceptance — ${{ matrix.role }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        role:
+          - owner
+          - branch-admin
+          - principal
+          - coordinator
+          - teacher
+          - parent
+          - student
+          - accounts
+          - fee-editor
+          - cashier
+    env:
+      APP_ENV: testing
+      DB_CONNECTION: sqlite
+      DB_DATABASE: database/e2e.sqlite
+      CACHE_STORE: file
+      SESSION_DRIVER: file
+      QUEUE_CONNECTION: sync
+      MAIL_MAILER: array
+      APP_URL: http://127.0.0.1:8000
+      APP_KEY: base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=
+      TAGORE_E2E_ENABLED: 'true'
+      TAGORE_OLYMPIAD_INTAKE_ENABLED: 'true'
+      TAGORE_OLYMPIAD_INSTITUTION_ID: '1'
+      TIMEZONE: Asia/Kolkata
+      CI: 'true'
+    steps:
+      - name: Checkout exact PR candidate
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, bcmath, sqlite3, pdo_sqlite, intl, pdo_mysql
+          coverage: none
+      - name: Install backend dependencies
+        run: composer install --no-interaction --prefer-dist --no-progress
+      - name: Prepare isolated synthetic role database
+        run: |
+          rm -f database/e2e.sqlite
+          mkdir -p database
+          touch database/e2e.sqlite
+          php artisan optimize:clear --no-interaction
+          php artisan migrate --force --no-interaction
+          php artisan db:seed --force --no-interaction
+      - name: Setup Node and build frontend
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Build frontend assets
+        run: |
+          npm ci --no-audit --no-fund
+          npm run production
+      - name: Install browser dependencies
+        working-directory: e2e
+        run: |
+          npm ci --no-audit --no-fund
+          npx playwright install --with-deps chromium
+      - name: Prepare runtime directories and logo asset
+        run: |
+          mkdir -p storage/framework/sessions storage/framework/views storage/framework/cache/data storage/logs public/uploads
+          chmod -R ug+rwX storage bootstrap/cache
+          git show HEAD:public/uploads/tgi-logo.webp > public/uploads/tgi-logo.webp
+          test -s public/uploads/tgi-logo.webp
+      - name: Start isolated application and verify health
+        run: |
+          PHP_CLI_SERVER_WORKERS=4 nohup php artisan serve --no-reload --host=127.0.0.1 --port=8000 >/tmp/tagore-role-e2e.log 2>&1 &
+          ready=0
+          for i in {1..60}; do
+            if curl -fsS http://127.0.0.1:8000/__e2e/health >/dev/null; then ready=1; break; fi
+            sleep 1
+          done
+          if [ "$ready" -ne 1 ]; then cat /tmp/tagore-role-e2e.log; exit 1; fi
+      - name: Run isolated role acceptance on desktop and mobile
+        working-directory: e2e
+        env:
+          ACCEPTANCE_ROLE: ${{ matrix.role }}
+          E2E_BASE_URL: http://127.0.0.1:8000
+        run: |
+          npx playwright test tests/tagore-human-style.spec.js \
+            --grep "${ACCEPTANCE_ROLE} — dashboard, visible navigation and reachable authenticated screens" \
+            --project=desktop --project=mobile --workers=1 --retries=0
+      - name: Upload role acceptance evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tagore-synthetic-role-${{ matrix.role }}-${{ github.run_id }}
+          path: |
+            e2e/test-results
+            e2e/playwright-report
+            /tmp/tagore-role-e2e.log
+          if-no-files-found: warn
+          retention-days: 30
+
+  validate-target-and-accounts:
+    if: github.event_name == 'workflow_dispatch'
+    name: Validate target and all role accounts
+    runs-on: ubuntu-latest
+    outputs:
+      target_host: ${{ steps.validate.outputs.target_host }}
+    env:
+      E2E_BASE_URL: ${{ inputs.base_url }}
+      TAGORE_LIVE_ACCEPTANCE_ACCOUNTS_JSON: ${{ secrets.TAGORE_LIVE_ACCEPTANCE_ACCOUNTS_JSON }}
+    steps:
+      - name: Validate HTTPS target and require every role account
+        id: validate
+        shell: bash
+        run: |
+          set -euo pipefail
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const url = new URL(process.env.E2E_BASE_URL || '');
+          if (url.protocol !== 'https:') throw new Error('Live acceptance requires HTTPS.');
+          if (url.username || url.password || url.search || url.hash) throw new Error('Do not put credentials, query strings, or fragments in the base URL.');
+          if (['localhost', '127.0.0.1', '::1'].includes(url.hostname)) throw new Error('A GitHub-hosted runner cannot test localhost.');
+          let accounts;
+          try { accounts = JSON.parse(process.env.TAGORE_LIVE_ACCEPTANCE_ACCOUNTS_JSON || '{}'); }
+          catch { throw new Error('TAGORE_LIVE_ACCEPTANCE_ACCOUNTS_JSON must be valid JSON.'); }
+          const roles = ['owner', 'branch-admin', 'principal', 'coordinator', 'teacher', 'parent', 'student', 'accounts', 'fee-editor', 'cashier'];
+          const missing = roles.filter(role => !accounts[role]?.email || !accounts[role]?.password);
+          if (missing.length) throw new Error('Dedicated acceptance accounts missing for required roles: ' + missing.join(', ') + '. No role will be silently skipped.');
+          fs.appendFileSync(process.env.GITHUB_OUTPUT, 'target_host=' + url.hostname + '\n');
+          console.log('HTTPS target validated. All 10 dedicated role accounts are configured; secret values are withheld.');
+          NODE
+
+  role-acceptance:
+    if: github.event_name == 'workflow_dispatch'
+    name: Live acceptance — ${{ matrix.role }}
+    needs: validate-target-and-accounts
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 10
+      matrix:
+        role:
+          - owner
+          - branch-admin
+          - principal
+          - coordinator
+          - teacher
+          - parent
+          - student
+          - accounts
+          - fee-editor
+          - cashier
+    env:
+      E2E_BASE_URL: ${{ inputs.base_url }}
+      TAGORE_LIVE_ENVIRONMENT: ${{ inputs.environment_label }}
+      TAGORE_LIVE_ACCEPTANCE_ENABLED: 'true'
+      TAGORE_LIVE_ACCEPTANCE_ACCOUNTS_JSON: ${{ secrets.TAGORE_LIVE_ACCEPTANCE_ACCOUNTS_JSON }}
+      CI: 'true'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install browser test dependencies
+        working-directory: e2e
+        run: npm ci --no-audit --no-fund
+      - name: Install Chromium
+        working-directory: e2e
+        run: npx playwright install --with-deps chromium
+      - name: Run this role's desktop and mobile acceptance only
+        working-directory: e2e
+        env:
+          ACCEPTANCE_ROLE: ${{ matrix.role }}
+        run: |
+          npx playwright test tests/live-site-acceptance.spec.js \
+            --grep "${ACCEPTANCE_ROLE}: sign in, dashboard and render visible navigation pages" \
+            --project=desktop --project=mobile --workers=1 --retries=0
+      - name: Upload role-specific evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: tagore-live-role-${{ matrix.role }}-${{ github.run_id }}
+          path: |
+            e2e/test-results
+            e2e/playwright-report
+          if-no-files-found: warn
+          retention-days: 30
