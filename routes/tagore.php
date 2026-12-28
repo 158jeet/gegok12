@@ -196,6 +196,7 @@ Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->pref
 
     Route::get('/gallery', [GalleryController::class, 'index'])->name('tagore.gallery.index');
     Route::post('/gallery/events/{eventId}/images', [GalleryController::class, 'upload'])->whereNumber('eventId')->name('tagore.gallery.events.upload');
+    Route::patch('/gallery/events/{eventId}/social-link', [GalleryController::class, 'updateSocialLink'])->whereNumber('eventId')->name('tagore.gallery.events.social-link');
     Route::delete('/gallery/images/{imageId}', [GalleryController::class, 'destroy'])->whereNumber('imageId')->name('tagore.gallery.images.destroy');
 
     Route::get('/admissions', [AdmissionsController::class, 'index'])->name('tagore.admissions.index');

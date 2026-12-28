@@ -52,6 +52,14 @@
           <p>{{ ucfirst($event->category ?: 'School event') }} · {{ $event->start_date ? \Carbon\Carbon::parse($event->start_date)->format('d M Y') : 'Date not set' }}</p>
           <p>{{ $event->location ?: 'Campus location not specified' }}</p>
           @if($canManageGallery)
+
+            <form class="tg-gallery-upload" method="POST" action="{{ route('tagore.gallery.events.social-link',$event->id) }}" style="margin-top:12px">
+              @csrf @method('PATCH')
+              <label style="flex:1 1 260px;min-width:0;color:#64748b;font-size:11px;font-weight:700">Original social post URL
+                <input type="url" name="social_url" value="{{ old('social_url', $event->url) }}" placeholder="https://instagram.com/p/… or Facebook / YouTube link" maxlength="2048" style="display:block;width:100%;margin-top:5px;padding:9px;border:1px solid #dce4ee;border-radius:8px;color:#17243a" aria-label="Original social post URL for {{ $event->title }}">
+              </label>
+              <button class="tg-btn" type="submit">Save post link</button>
+            </form>
             <form class="tg-gallery-upload" method="POST" enctype="multipart/form-data" action="{{ route('tagore.gallery.events.upload',$event->id) }}">
               @csrf
               <input type="file" name="photos[]" accept="image/jpeg,image/png,image/webp" multiple required aria-label="Photos for {{ $event->title }}">

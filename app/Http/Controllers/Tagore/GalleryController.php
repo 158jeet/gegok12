@@ -51,12 +51,36 @@ class GalleryController extends Controller
         [, $schoolIds, $canManageGallery]=$this->context($request);
         $events=DB::table('events')->whereIn('school_id',$schoolIds)->whereNull('deleted_at')
             ->orderByDesc('start_date')->orderByDesc('id')->limit(100)->get([
-                'id','school_id','title','category','start_date','end_date','location','status',
+                'id','school_id','title','category','start_date','end_date','location','status','url',
             ]);
         $images=EventGallery::query()->with('event')->whereIn('school_id',$schoolIds)
             ->orderByDesc('id')->paginate(48)->withQueryString();
 
         return view('tagore.gallery.index',compact('events','images','canManageGallery'));
+    }
+
+
+    public function updateSocialLink(Request $request, int $eventId)
+    {
+        [, $schoolIds] = $this->context($request, true);
+        $event = DB::table('events')->where('id', $eventId)->whereIn('school_id', $schoolIds)
+            ->whereNull('deleted_at')->first(['id']);
+        abort_unless($event, 404);
+
+        $data = $request->validate([
+            'social_url' => ['nullable', 'url', 'max:2048', function ($attribute, $value, $fail) {
+                if ($value && !in_array(strtolower((string) parse_url($value, PHP_URL_SCHEME)), ['http', 'https'], true)) {
+                    $fail('Use a secure HTTPS or HTTP social post URL.');
+                }
+            }],
+        ]);
+
+        DB::table('events')->where('id', $eventId)->update([
+            'url' => $data['social_url'] ?? null,
+            'updated_at' => now(),
+        ]);
+
+        return back()->with('success', 'Social post link updated for this event.');
     }
 
     public function upload(Request $request, int $eventId)
