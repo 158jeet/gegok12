@@ -58,6 +58,8 @@
     </div>
   </section>
 
+  @include('tagore.partials.live-feed', ['items' => $dashboardPanels['live_feed'] ?? collect()])
+
   @if($roles->contains('PARENT'))
   <section class="tg-grid" aria-label="Family dashboard summary">
     <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">My children</span><span class="tg-kpi-icon">●</span></div><div class="tg-kpi-value">{{ number_format($stats['children']) }}</div><div class="tg-kpi-meta">Linked student accounts</div></div>

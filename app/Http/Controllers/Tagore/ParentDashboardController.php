@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\View\View;
+use App\Services\Tagore\LiveFeedService;
 
 class ParentDashboardController extends Controller
 {
@@ -177,7 +178,12 @@ class ParentDashboardController extends Controller
             ];
         });
 
-        return view('tagore.parent-dashboard', compact('cards', 'familySummary', 'feeObligations', 'hostelResidents', 'hostelRollCalls', 'hostelOutpasses'));
+        $studentStandardIds = DB::table('student_academics')->whereIn('user_id', $studentIds)
+            ->whereIn('school_id', $children->pluck('school_id'))->whereNull('deleted_at')
+            ->pluck('standardLink_id')->filter()->unique()->values();
+        $liveFeed = LiveFeedService::forSchools($children->pluck('school_id'), $studentStandardIds, true, 10);
+
+        return view('tagore.parent-dashboard', compact('liveFeed', 'cards', 'familySummary', 'feeObligations', 'hostelResidents', 'hostelRollCalls', 'hostelOutpasses'));
     }
 
     public function onlineExams(Request $request): View
