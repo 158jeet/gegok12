@@ -728,7 +728,7 @@ class DashboardController extends Controller
                 ->where('teacher_id', $userId)->where('status', 1)->whereNull('deleted_at')
                 ->pluck('standardLink_id')->filter()->unique()->values();
         }
-        $dashboardPanels['live_feed'] = LiveFeedService::forSchools($feedSchoolIds, $feedStandardIds, $restrictFeedAudience, 10);
+        $dashboardPanels['live_feed'] = LiveFeedService::forSchools($feedSchoolIds, $feedStandardIds, $restrictFeedAudience, 10, $isParent ? route('tagore.parent.dashboard') : route('tagore.dashboard'));
 
         return view('tagore.dashboard', compact('roles', 'children', 'stats', 'erp', 'institutions', 'managerCommand', 'analyticsDays', 'ownerConsole', 'driverRecord', 'globalOwner', 'dashboardPanels'));
     }

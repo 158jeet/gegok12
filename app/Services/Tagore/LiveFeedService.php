@@ -15,7 +15,7 @@ class LiveFeedService
      * @param iterable<int> $schoolIds
      * @param iterable<int> $standardLinkIds
      */
-    public static function forSchools(iterable $schoolIds, iterable $standardLinkIds = [], bool $restrictToAudience = false, int $limit = 10): Collection
+    public static function forSchools(iterable $schoolIds, iterable $standardLinkIds = [], bool $restrictToAudience = false, int $limit = 10, ?string $feedUrl = null): Collection
     {
         $schools = collect($schoolIds)->filter()->unique()->values();
         if ($schools->isEmpty()) {
@@ -65,7 +65,7 @@ class LiveFeedService
                 $path = $event->gallery_path ?: $event->image;
                 $event->media_url = self::mediaUrl($path);
                 $event->external_url = self::safeExternalUrl($event->url);
-                $event->href = $event->external_url ?: route('tagore.gallery.index') . '#event-' . $event->id;
+                $event->href = $event->external_url ?: rtrim($feedUrl ?: route('tagore.dashboard'), '/') . '#live-feed-item-' . $event->id;
                 $event->is_external = (bool) $event->external_url;
                 $event->published_at = $event->start_date ?: $event->created_at;
                 $event->excerpt = trim(strip_tags((string) $event->description));

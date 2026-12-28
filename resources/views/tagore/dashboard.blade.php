@@ -67,7 +67,7 @@
     </div>
   </section>
 
-  @include('tagore.partials.live-feed', ['items' => $dashboardPanels['live_feed'] ?? collect()])
+  @include('tagore.partials.live-feed', ['items' => $dashboardPanels['live_feed'] ?? collect(), 'feedHome' => $roles->contains('PARENT') ? route('tagore.parent.dashboard') : route('tagore.dashboard')])
 
   @if($roles->contains('PARENT'))
   <section class="tg-grid" aria-label="Family dashboard summary">

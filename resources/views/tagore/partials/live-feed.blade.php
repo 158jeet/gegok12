@@ -1,12 +1,12 @@
-<section class="tg-live-feed" aria-label="Live school feed">
+<section class="tg-live-feed" id="live-feed" aria-label="Live school feed">
   <div class="tg-live-feed-head">
     <div><span class="tg-live-feed-eyebrow">Campus stories & updates</span><h2>Live feed</h2><p>School events, functions, announcements and posts shared by your institution.</p></div>
-    <a href="{{ route('tagore.gallery.index') }}" class="tg-live-feed-all">Open media & events <span aria-hidden="true">→</span></a>
+    <a href="{{ $feedHome ?? route('tagore.dashboard') }}#live-feed" class="tg-live-feed-all">View all updates <span aria-hidden="true">→</span></a>
   </div>
   @if(($items ?? collect())->isNotEmpty())
     <div class="tg-live-feed-list">
       @foreach($items as $item)
-        <a class="tg-live-feed-item" href="{{ $item->href }}" @if($item->is_external) target="_blank" rel="noopener noreferrer" @endif>
+        <a class="tg-live-feed-item" id="live-feed-item-{{ $item->id }}" href="{{ $item->href }}" @if($item->is_external) target="_blank" rel="noopener noreferrer" @endif>
           @if($item->media_url)
             <span class="tg-live-feed-media"><img src="{{ $item->media_url }}" alt="" loading="lazy"></span>
           @else
