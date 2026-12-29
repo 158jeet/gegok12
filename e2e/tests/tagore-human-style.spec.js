@@ -150,6 +150,8 @@ test.describe('Tagore ERP human-style authenticated UI', () => {
       const feed = page.locator('.tg-live-ticker');
       await expect(feed, role + ' compact rotating live ticker should render').toBeVisible();
       await expect(feed).toContainText('LIVE');
+      const tickerBox = await feed.boundingBox();
+      expect(tickerBox.height, role + ' live feed should remain a slim ticker').toBeLessThanOrEqual(52);
       await expect(feed).not.toContainText(/login activity|signed in|recent sign-ins/i);
       await expect(page.getByRole('searchbox', { name: 'Search Tagore ERP' })).toBeVisible();
 
@@ -761,6 +763,20 @@ test('role dashboards expose the shared workspace shell, live ticker, profile me
     await expect(menu.getByRole('link', { name: 'Preferences' })).toBeVisible();
     await expect(menu.getByRole('button', { name: /sign out/i })).toBeVisible();
     await page.locator('.tg-user-menu > summary').click();
+
+    // The same shared shell must also be present on inner Tagore pages, not just the dashboard.
+    const profileResponse = await page.goto('/tagore/profile', { waitUntil: 'domcontentloaded' });
+    expect(profileResponse?.status()).toBe(200);
+    await expect(page.locator('.tg-shell-topbar')).toBeVisible();
+    await expect(page.getByRole('searchbox', { name: 'Search Tagore ERP' })).toBeVisible();
+
+    if (role === 'parent') {
+      const parentResponse = await page.goto('/tagore/parent', { waitUntil: 'domcontentloaded' });
+      expect(parentResponse?.status()).toBe(200);
+      await expect(page.locator('.tg-shell-topbar')).toBeVisible();
+      await expect(page.locator('.tg-live-ticker')).toBeVisible();
+      await expect(page.getByRole('searchbox', { name: 'Search Tagore ERP' })).toBeVisible();
+    }
   }
 
   await authenticate(page, 'owner');
