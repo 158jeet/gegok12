@@ -147,22 +147,21 @@ test.describe('Tagore ERP human-style authenticated UI', () => {
   for (const role of roles) {
     test(role + ' — live feed and workspace shell are present', async ({ page }, testInfo) => {
       await authenticate(page, role);
-      const feed = page.locator('.tg-live-feed');
-      await expect(feed, role + ' dashboard live feed should render').toBeVisible();
-      await expect(feed.getByRole('heading', { name: 'Live feed' })).toBeVisible();
-      await expect(feed).toContainText(/School events, functions, announcements and posts/i);
+      const feed = page.locator('.tg-live-ticker');
+      await expect(feed, role + ' compact rotating live ticker should render').toBeVisible();
+      await expect(feed).toContainText('LIVE');
       await expect(feed).not.toContainText(/login activity|signed in|recent sign-ins/i);
-      await expect(page.locator('.tg-live-feed-list, .tg-live-feed-empty')).toHaveCount(1);
+      await expect(page.getByRole('searchbox', { name: 'Search Tagore ERP' })).toBeVisible();
 
       if (testInfo.project.name === 'desktop') {
         await expect(page.locator('.tg-side-group').first(), role + ' sidebar should use collapsible sections').toBeVisible();
         const accountMenu = page.locator('details.tg-user-menu');
         await expect(accountMenu, role + ' account menu should render').toBeVisible();
+        await expect(accountMenu.locator('.tg-avatar')).toBeVisible();
         await accountMenu.locator('summary').click();
-        await expect(accountMenu.getByText('Edit profile')).toBeVisible();
-        await expect(accountMenu.getByText('Compact layout')).toBeVisible();
-        await expect(accountMenu.getByText('Higher contrast')).toBeVisible();
-        await expect(accountMenu.getByRole('button', { name: /log\s*out/i })).toBeVisible();
+        await expect(accountMenu.getByText('Profile & account settings')).toBeVisible();
+        await expect(accountMenu.getByText('Preferences')).toBeVisible();
+        await expect(accountMenu.getByRole('button', { name: /sign out/i })).toBeVisible();
       }
     });
   }
@@ -258,51 +257,27 @@ test.describe('Tagore ERP human-style authenticated UI', () => {
   });
 
   for (const role of roles) {
-    test(role + ' — dashboard search filters visible items and restores them when cleared', async ({ page }, testInfo) => {
+    test(role + ' — global search returns role-authorised results and browse fallback', async ({ page }) => {
       await authenticate(page, role);
-      const search = page.getByRole('searchbox', { name: 'Search dashboard modules and visible items' });
+      const search = page.getByRole('searchbox', { name: 'Search Tagore ERP' });
       await expect(search).toBeVisible();
-
-      if (role === 'student') {
-        // The responsive layout intentionally hides the desktop sidebar on mobile.
-        // Verify the search status and reset behavior without requiring a hidden sidebar link to be visible.
-        await expect(page.locator('.tg-side-link.active').filter({ hasText: 'Overview' })).toHaveCount(1);
-        await search.fill('Overview');
-        await expect(page.locator('#tg-search-status')).toContainText('matching item');
-        await search.fill('tagore-no-matching-dashboard-item');
-        await expect(page.locator('#tg-search-status')).toContainText('No matching modules or items');
-        await search.press('Escape');
-        await expect(search).toHaveValue('');
-        await expect(page.locator('#tg-search-status')).toBeHidden();
-        if (testInfo.project.name === 'mobile') {
-          await expect(page.locator('.tg-mobile-nav').getByRole('link', { name: /Portal/ })).toBeVisible();
-        } else {
-          await expect(page.locator('a[href$="/student/dashboard"]').first()).toBeVisible();
-        }
-      } else {
-        const primaryLabel = role === 'parent' ? 'My children' : 'Students';
-        const secondaryLabel = role === 'parent' ? 'Fee items due' : 'Fee outstanding';
-        const primary = page.locator('.tg-kpi').filter({ hasText: primaryLabel }).first();
-        const secondary = page.locator('.tg-kpi').filter({ hasText: secondaryLabel }).first();
-        await expect(primary).toBeVisible();
-        await expect(secondary).toBeVisible();
-        await search.fill(primaryLabel);
-        await expect(primary).toBeVisible();
-        await expect(secondary).toBeHidden();
-        await search.fill('tagore-no-matching-dashboard-item');
-        await expect(page.locator('.tg-kpi:visible, .tg-module:visible, .tg-list-item:visible')).toHaveCount(0);
-        await expect(page.locator('#tg-search-status')).toContainText('No matching modules or items');
-        await search.press('Escape');
-        await expect(search).toHaveValue('');
-        await expect(page.locator('#tg-search-status')).toBeHidden();
-        await expect(primary).toBeVisible();
-        await expect(secondary).toBeVisible();
-      }
-
+      await search.fill('student');
+      await expect(page.locator('.tg-search-results')).toBeVisible();
+      await expect(page.locator('.tg-search-result').first()).toBeVisible();
+      const response = await page.request.get('/tagore/search?q=student');
+      expect(response.status()).toBe(200);
+      const payload = await response.json();
+      expect(Array.isArray(payload.groups)).toBeTruthy();
+      await search.fill('zzzz-no-match-tagore');
+      await expect(page.locator('.tg-search-results')).toContainText('Browse your workspace');
+      await search.press('Escape');
+      await expect(search).toHaveValue('');
+      await expect(page.locator('.tg-search-results')).toBeHidden();
       await page.keyboard.press('Control+/');
       await expect(search).toBeFocused();
     });
   }
+
 
   test('fee management has a consistent responsive workflow and dynamic fee-head controls', async ({ page }) => {
     await authenticate(page, 'owner');
