@@ -55,7 +55,7 @@ class LiveFeedService
             });
         }
 
-        return $query
+        $events = $query
             ->orderByRaw('COALESCE(e.start_date, e.created_at) DESC')
             ->orderByDesc('e.id')
             ->limit(max(1, min($limit, 30)))
@@ -66,9 +66,10 @@ class LiveFeedService
             ])
             ->map(function ($event) use ($feedUrl) {
                 $path = $event->gallery_path ?: $event->image;
+                $event->feed_key = 'event-' . $event->id;
                 $event->media_url = self::mediaUrl($path);
                 $event->external_url = self::safeExternalUrl($event->url);
-                $event->href = $event->external_url ?: rtrim($feedUrl ?: route('tagore.dashboard'), '/') . '#live-feed-item-' . $event->id;
+                $event->href = $event->external_url ?: rtrim($feedUrl ?: route('tagore.dashboard'), '/') . '#live-feed-item-' . $event->feed_key;
                 $event->is_external = (bool) $event->external_url;
                 $event->published_at = $event->start_date ?: $event->created_at;
                 $event->excerpt = trim(strip_tags((string) $event->description));
@@ -79,6 +80,44 @@ class LiveFeedService
 
                 return $event;
             });
+
+        // Include posts that administrators and teachers have published to
+        // the internal ERP social feed. Drafts must never appear on dashboards.
+        // The school scope is inherited from the already-authorized dashboard
+        // context, so this does not widen the viewer's institution access.
+        $socialPosts = DB::table('tagore_social_posts as p')
+            ->join('tagore_institutions as i', 'i.id', '=', 'p.institution_id')
+            ->whereIn('i.school_id', $schools)
+            ->where('i.status', 'active')
+            ->whereNull('i.deleted_at')
+            ->where('p.status', 'published')
+            ->orderByDesc('p.created_at')
+            ->orderByDesc('p.id')
+            ->limit(max(1, min($limit, 30)))
+            ->get([
+                'p.id', 'p.institution_id', 'p.group_name', 'p.title', 'p.body',
+                'p.attachment_path', 'p.created_at',
+            ])
+            ->map(function ($post) use ($feedUrl) {
+                $post->feed_key = 'social-' . $post->id;
+                $post->category = $post->group_name ?: 'Social post';
+                $post->source_label = 'Tagore community';
+                $post->media_url = self::mediaUrl($post->attachment_path);
+                $post->published_at = $post->created_at;
+                $post->excerpt = trim(strip_tags((string) $post->body));
+                $post->excerpt = mb_strlen($post->excerpt) > 180 ? mb_substr($post->excerpt, 0, 177) . '…' : $post->excerpt;
+                $post->title = trim((string) $post->title) !== '' ? $post->title : mb_substr($post->excerpt, 0, 90);
+                $post->external_url = null;
+                $post->is_external = false;
+                $post->href = rtrim($feedUrl ?: route('tagore.dashboard'), '/') . '#live-feed-item-' . $post->feed_key;
+
+                return $post;
+            });
+
+        return $events->concat($socialPosts)
+            ->sortByDesc(fn ($item) => $item->published_at)
+            ->take(max(1, min($limit, 30)))
+            ->values();
     }
 
     private static function safeExternalUrl(?string $url): ?string
