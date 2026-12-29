@@ -123,6 +123,46 @@ class TagoreOwnerPlatformAdministrationTest extends TestCase
         ])->assertForbidden();
     }
 
+    public function test_published_internal_social_posts_appear_in_the_dashboard_feed_but_drafts_do_not(): void
+    {
+        $institutionId = (int) DB::table('tagore_institutions')
+            ->where('status', 'active')->whereNull('deleted_at')->orderBy('id')->value('id');
+        $this->assertGreaterThan(0, $institutionId);
+
+        DB::table('tagore_social_posts')->insert([
+            [
+                'institution_id' => $institutionId,
+                'author_id' => $this->teacher->id,
+                'group_name' => 'Campus updates',
+                'title' => 'QA published campus update',
+                'body' => 'A published update should appear in the dashboard live feed.',
+                'attachment_path' => null,
+                'status' => 'published',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+            [
+                'institution_id' => $institutionId,
+                'author_id' => $this->teacher->id,
+                'group_name' => 'Drafts',
+                'title' => 'QA unpublished draft',
+                'body' => 'Draft content must remain private until publication.',
+                'attachment_path' => null,
+                'status' => 'draft',
+                'created_at' => now(),
+                'updated_at' => now(),
+            ],
+        ]);
+
+        $this->actingAs($this->owner)
+            ->get(route('tagore.dashboard'))
+            ->assertOk()
+            ->assertSee('QA published campus update')
+            ->assertSee('A published update should appear in the dashboard live feed.')
+            ->assertDontSee('QA unpublished draft')
+            ->assertDontSee('Draft content must remain private until publication.');
+    }
+
     private function secondActiveInstitution(): int
     {
         $activeIds = DB::table('tagore_institutions')
