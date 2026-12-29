@@ -28,13 +28,7 @@
 <body class="tg-app tg-standalone-module">
 <div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div>
 <div class="tg-gallery">
-  <header class="tg-topbar">
-    <a class="tg-brand" href="{{ route('tagore.dashboard') }}" style="text-decoration:none">
-      <img class="tg-logo" src="{{ asset('uploads/tgi-logo.webp') }}" alt="Tagore Group of Institutions">
-      <div><strong>Tagore ERP</strong><span>Events & Gallery</span></div>
-    </a>
-    <a class="tg-btn" href="{{ route('tagore.dashboard') }}">ERP Home</a>
-  </header>
+  @include('tagore.partials.workspace-navigation')
 
   @if(session('success'))<div class="tg-alert success" role="status">{{ session('success') }}</div>@endif
   @if($errors->any())<div class="tg-alert danger" role="alert">{{ $errors->first() }}</div>@endif
