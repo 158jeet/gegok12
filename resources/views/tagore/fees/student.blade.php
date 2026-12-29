@@ -10,17 +10,7 @@
 <style>body.tg-app .metric{background:#222d3a!important;color:#edf2f7!important}body.tg-app .metric b{color:#fff!important}body.tg-app .muted{color:#a2afbf!important}</style><link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261217-sidebar1' }}"></head>
 <body class="tg-app tg-standalone-module">
 <div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div><div class="wrap">
-    <header class="tg-topbar">
-      <a class="tg-brand" href="{{ route('tagore.dashboard') }}" style="text-decoration:none">
-        <img class="tg-logo" src="{{ asset('uploads/tgi-logo.webp') }}" alt="Tagore Group of Institutions">
-        <div><strong>Tagore ERP</strong><span>Fee statement</span></div>
-      </a>
-      @if($roles->contains('PARENT'))
-        <a class="tg-btn" href="{{ route('tagore.parent.dashboard') }}">← Parent home</a>
-      @else
-        <a class="tg-btn" href="{{ route('tagore.dashboard') }}">← ERP Home</a>
-      @endif
-    </header>
+    @include('tagore.partials.workspace-navigation')
     @if(session('success'))<div class="success">{{ session('success') }}</div>@endif
     @if(session('error'))<div class="error">{{ session('error') }}</div>@endif
     <div class="card"><h1>Fee Statement</h1><div>{{ $student->name }}</div><div class="muted">{{ $student->institution }} · Student #{{ $student->id }}</div></div>
