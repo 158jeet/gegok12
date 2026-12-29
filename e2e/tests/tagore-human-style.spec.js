@@ -144,6 +144,29 @@ test.describe('Tagore ERP human-style authenticated UI', () => {
     });
   }
 
+  for (const role of roles) {
+    test(role + ' — live feed and workspace shell are present', async ({ page }, testInfo) => {
+      await authenticate(page, role);
+      const feed = page.locator('.tg-live-feed');
+      await expect(feed, role + ' dashboard live feed should render').toBeVisible();
+      await expect(feed.getByRole('heading', { name: 'Live feed' })).toBeVisible();
+      await expect(feed).toContainText(/School events, functions, announcements and posts/i);
+      await expect(feed).not.toContainText(/login activity|signed in|recent sign-ins/i);
+      await expect(page.locator('.tg-live-feed-list, .tg-live-feed-empty')).toHaveCount(1);
+
+      if (testInfo.project.name === 'desktop') {
+        await expect(page.locator('.tg-side-group').first(), role + ' sidebar should use collapsible sections').toBeVisible();
+        const accountMenu = page.locator('details.tg-user-menu');
+        await expect(accountMenu, role + ' account menu should render').toBeVisible();
+        await accountMenu.locator('summary').click();
+        await expect(accountMenu.getByText('Edit profile')).toBeVisible();
+        await expect(accountMenu.getByText('Compact layout')).toBeVisible();
+        await expect(accountMenu.getByText('Higher contrast')).toBeVisible();
+        await expect(accountMenu.getByRole('button', { name: /logout/i })).toBeVisible();
+      }
+    });
+  }
+
   test('accounts dashboard supports responsive family and payment search without exposing transaction history to parents', async ({ page }) => {
     await authenticate(page, 'accounts');
     await page.setViewportSize({ width: 1280, height: 900 });
