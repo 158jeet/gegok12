@@ -2,7 +2,7 @@
 @section('base-content')
 <link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261214-visual-system1' }}">
 <div class="tg-app"><div class="tg-shell">
-  <header class="tg-topbar"><div class="tg-brand"><div class="tg-logo">T</div><div><strong>Tagore ERP</strong><span>Communication preferences</span></div></div><a class="tg-btn" href="{{ route('tagore.dashboard') }}">ERP Home</a></header>
+  
   @if(session('success'))<div class="tg-alert success" role="status">{{ session('success') }}</div>@endif
   @if($errors->any())<div class="tg-alert danger" role="alert">{{ $errors->first() }}</div>@endif
   <section class="tg-hero"><div><span class="tg-eyebrow">Your privacy choices</span><h1>Marketing communication consent</h1><p>Marketing messages are sent only where you have explicitly opted in for the institution and channel. Transactional notices such as fee receipts, attendance alerts and essential school operations are managed separately.</p></div></section>
