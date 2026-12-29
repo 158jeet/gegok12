@@ -6,7 +6,7 @@
   @if(($items ?? collect())->isNotEmpty())
     <div class="tg-live-feed-list">
       @foreach($items as $item)
-        <a class="tg-live-feed-item" id="live-feed-item-{{ $item->id }}" href="{{ $item->href }}" @if($item->is_external) target="_blank" rel="noopener noreferrer" @endif>
+        <a class="tg-live-feed-item" id="live-feed-item-{{ $item->feed_key ?? $item->id }}" href="{{ $item->href }}" @if($item->is_external) target="_blank" rel="noopener noreferrer" @endif>
           @if($item->media_url)
             <span class="tg-live-feed-media"><img src="{{ $item->media_url }}" alt="" loading="lazy"></span>
           @else
@@ -16,7 +16,7 @@
             <span class="tg-live-feed-meta">{{ ucfirst($item->category ?: 'Update') }} · {{ $item->source_label }} · {{ \Illuminate\Support\Carbon::parse($item->published_at)->diffForHumans() }}</span>
             <strong>{{ $item->title }}</strong>
             @if($item->excerpt !== '')<span class="tg-live-feed-excerpt">{{ $item->excerpt }}</span>@endif
-            <span class="tg-live-feed-open">{{ $item->is_external ? 'View original post' : 'View event & media' }} <span aria-hidden="true">↗</span></span>
+            <span class="tg-live-feed-open">{{ $item->is_external ? 'View original post' : (($item->feed_key ?? '') && str_starts_with($item->feed_key, 'social-') ? 'View published update' : 'View event & media') }} <span aria-hidden="true">↗</span></span>
           </span>
         </a>
       @endforeach
