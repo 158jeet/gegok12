@@ -14,6 +14,7 @@ class LiveFeedService
      *
      * @param iterable<int> $schoolIds
      * @param iterable<int> $standardLinkIds
+     * @param iterable<int> $institutionIds
      */
     public static function forSchools(iterable $schoolIds, iterable $standardLinkIds = [], bool $restrictToAudience = false, int $limit = 10, ?string $feedUrl = null, iterable $academicYearIds = [], bool $includeTeacherNotices = false, iterable $institutionIds = []): Collection
     {
