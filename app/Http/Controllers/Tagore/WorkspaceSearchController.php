@@ -70,11 +70,14 @@ class WorkspaceSearchController extends Controller
                 ['Hostel & boarding', 'Residents, roll call, mess and laundry', 'tagore.hostel.index', ['OWNER','PRINCIPAL','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE']],
                 ['Transport & fleet', 'Vehicles, routes and trip register', 'tagore.transport.index', ['OWNER','PRINCIPAL','TRANSPORT','TRANSPORT_INCHARGE']],
                 ['Inventory & assets', 'Stock, purchasing and asset records', 'tagore.inventory.index', ['OWNER','PRINCIPAL','ACCOUNTS','STORE_INCHARGE']],
-                ['Events & gallery', 'Published campus events and media', 'tagore.gallery.index', ['OWNER','PRINCIPAL','COORDINATOR','TEACHER','PARENT']],
+                ['Events & gallery', 'Published campus events and media', 'tagore.gallery.index', ['OWNER','PRINCIPAL','COORDINATOR','TEACHER']],
                 ['Communications', 'Announcements and parent communication', 'tagore.communication.index', ['OWNER','PRINCIPAL','COORDINATOR','TEACHER','MARKETING']],
                 ['Reports & analytics', 'Operational reports and decision support', 'tagore.reports.index', ['OWNER','PRINCIPAL','ACCOUNTS','HR']],
                 ['All operations', 'Browse the role-authorised module directory', 'tagore.operations.index', ['OWNER','PRINCIPAL','COORDINATOR','ACCOUNTS','HR','TEACHER','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE','LIBRARIAN']],
             ];
+            if ($roles->contains('PARENT') && Route::has('tagore.parent.gallery')) {
+                $destinations[] = ['Events & gallery', 'Published campus events and media for your family', 'tagore.parent.gallery', ['PARENT']];
+            }
             $matches = [];
             foreach ($destinations as [$title, $subtitle, $routeName, $allowedRoles]) {
                 if ($roles->intersect($allowedRoles)->isEmpty() || !Route::has($routeName)) continue;
@@ -113,7 +116,7 @@ class WorkspaceSearchController extends Controller
         if (!$groups) {
             $browseUrl = $roles->contains('PARENT') ? route('tagore.parent.dashboard')
                 : ($roles->contains('STUDENT') ? route('tagore.dashboard')
-                : (Route::has('tagore.operations.index') ? route('tagore.operations.index') : route('tagore.dashboard')));
+                : ($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','ACCOUNTS','HR','TEACHER','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE','LIBRARIAN'])->isNotEmpty() && Route::has('tagore.operations.index') ? route('tagore.operations.index') : route('tagore.dashboard')));
             $groups[] = ['label' => 'Browse', 'items' => [[
                 'title' => 'Browse your workspace',
                 'subtitle' => 'Open the sections and tools available to your role',
