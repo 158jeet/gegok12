@@ -1,5 +1,5 @@
 @if(($items ?? collect())->isNotEmpty())
-  <section class="tg-live-ticker" aria-label="Latest school updates">
+  <section class="tg-live-ticker" id="live-feed" aria-label="Latest school updates">
     <span class="tg-live-ticker-label"><span class="tg-live-ticker-dot" aria-hidden="true"></span> LIVE</span>
     <div class="tg-live-ticker-window">
       <div class="tg-live-ticker-track">
@@ -24,7 +24,7 @@
     <a class="tg-live-ticker-all" href="{{ $feedHome ?? route('tagore.dashboard') }}#live-feed" aria-label="Open all school updates">All updates <span aria-hidden="true">↗</span></a>
   </section>
 @else
-  <section class="tg-live-ticker tg-live-ticker-empty" aria-label="School updates">
+  <section class="tg-live-ticker tg-live-ticker-empty" id="live-feed" aria-label="School updates">
     <span class="tg-live-ticker-label"><span class="tg-live-ticker-dot" aria-hidden="true"></span> LIVE</span>
     <span class="tg-live-ticker-empty-text">School announcements, events and published social updates will appear here.</span>
   </section>
