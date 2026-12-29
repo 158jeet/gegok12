@@ -657,12 +657,12 @@ test.describe('Tagore ERP human-style authenticated UI', () => {
   test('global search returns destinations from the complete role-authorised workspace', async ({ page }) => {
     await authenticate(page, 'owner');
     const search = page.getByRole('searchbox', { name: 'Search Tagore ERP' });
-    await search.fill('Platform');
+    await search.fill('operations');
     await expect(page.locator('.tg-search-results')).toContainText('Browse your workspace');
     const response = await page.request.get('/tagore/search?q=Platform');
     expect(response.status()).toBe(200);
     const payload = await response.json();
-    expect(payload.groups.some(group => group.items.some(item => /Platform|operations/i.test(item.title)))).toBeTruthy();
+    expect(payload.groups.some(group => group.items.some(item => /operations/i.test(item.title)))).toBeTruthy();
   });
 
   test('CCTV connector is restricted to owner/principal and safely reports unconfigured status', async ({ page }) => {
