@@ -163,7 +163,7 @@ test.describe('Tagore ERP human-style authenticated UI', () => {
         await accountMenu.locator('summary').click();
         await expect(accountMenu.getByText('Profile & account settings')).toBeVisible();
         await expect(accountMenu.getByText('Preferences')).toBeVisible();
-        await expect(accountMenu.getByRole('button', { name: /sign out/i })).toBeVisible();
+        await expect(accountMenu.getByRole('button', { name: /logout/i })).toBeVisible();
       }
     });
   }
@@ -769,7 +769,7 @@ test('role dashboards expose the shared workspace shell, live ticker, profile me
     await expect(page.locator('body')).toHaveClass(/tg-compact-ui/);
     await menu.locator('[data-tg-reset]').click();
     await expect(page.locator('body')).not.toHaveClass(/tg-compact-ui/);
-    await expect(menu.getByRole('button', { name: /sign out/i })).toBeVisible();
+    await expect(menu.getByRole('button', { name: /logout/i })).toBeVisible();
     await page.locator('.tg-user-menu > summary').click();
 
     // The same shared shell must also be present on inner Tagore pages, not just the dashboard.
