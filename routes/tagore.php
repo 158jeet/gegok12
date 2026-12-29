@@ -64,6 +64,7 @@ Route::post('/tagore/communications/twilio/status', [\App\Http\Controllers\Tagor
 Route::get('/tagore/security/gatepass/verify/{token}', [SecurityController::class, 'verifyPass'])->middleware('throttle:30,1')->name('tagore.security.gatepass.verify');
 
 Route::middleware(['auth', \App\Http\Middleware\TagorePerformance::class])->prefix('tagore')->group(function () {
+    Route::get('/search', [\\App\\Http\\Controllers\\Tagore\\WorkspaceSearchController::class, '__invoke'])->middleware('throttle:60,1')->name('tagore.search');
     Route::get('/profile', [\App\Http\Controllers\Tagore\ProfileController::class, 'edit'])->name('tagore.profile.edit');
     Route::patch('/profile', [\App\Http\Controllers\Tagore\ProfileController::class, 'update'])->name('tagore.profile.update');
     Route::put('/profile/password', [\App\Http\Controllers\Tagore\ProfileController::class, 'updatePassword'])->name('tagore.profile.password');
