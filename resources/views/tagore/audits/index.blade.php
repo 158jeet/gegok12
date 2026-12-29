@@ -2,7 +2,7 @@
 @section('base-content')
 <link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261214-visual-system1' }}">
 <div class="tg-app"><div class="tg-shell">
-<header class="tg-topbar"><a class="tg-brand" href="{{ route('tagore.dashboard') }}"><img class="tg-logo" src="{{ asset('uploads/tgi-logo.webp') }}" alt="Tagore Group"><div><strong>Tagore ERP</strong><span>Operational assurance</span></div></a><a class="tg-btn" href="{{ route('tagore.dashboard') }}">ERP Home</a></header>
+
 @if(session('success'))<div class="tg-alert success" role="status">{{ session('success') }}</div>@endif
 @if($errors->any())<div class="tg-alert danger" role="alert">{{ $errors->first() }}</div>@endif
 <section class="tg-hero"><span class="tg-eyebrow">Owner / institution leadership</span><h1>Operational audit & alerts</h1><p>Review overdue and failed controls, inspect submitted evidence, acknowledge ownership, and assign follow-up to an active institution role. All actions are recorded in event history.</p></section>
