@@ -70,7 +70,7 @@ class LiveFeedService
                 $event->feed_key = 'event-' . $event->id;
                 $event->media_url = self::mediaUrl($path);
                 $event->external_url = self::safeExternalUrl($event->url);
-                $event->href = $event->external_url ?: rtrim($feedUrl ?: route('tagore.dashboard'), '/') . '#live-feed-item-' . $event->feed_key;
+                $event->href = $event->external_url ?: route('tagore.feed.event.show', ['eventId' => $event->id]);
                 $event->is_external = (bool) $event->external_url;
                 $event->published_at = $event->start_date ?: $event->created_at;
                 $event->excerpt = trim(strip_tags((string) $event->description));
