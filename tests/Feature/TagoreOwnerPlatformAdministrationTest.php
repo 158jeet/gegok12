@@ -252,6 +252,15 @@ class TagoreOwnerPlatformAdministrationTest extends TestCase
             ->assertOk()
             ->assertSee('QA family-visible announcement')
             ->assertDontSee('QA teacher-only announcement');
+
+        $familyNoticeId = (int) DB::table('notice_board')->where('title', 'QA family-visible announcement')->value('id');
+        $teacherNoticeId = (int) DB::table('notice_board')->where('title', 'QA teacher-only announcement')->value('id');
+        $this->assertGreaterThan(0, $familyNoticeId);
+        $this->assertGreaterThan(0, $teacherNoticeId);
+        $this->actingAs($parent)->get(route('tagore.feed.notice.show', ['noticeId' => $familyNoticeId]))
+            ->assertOk()->assertSee('QA family-visible announcement');
+        $this->actingAs($parent)->get(route('tagore.feed.notice.show', ['noticeId' => $teacherNoticeId]))
+            ->assertNotFound();
     }
 
     private function secondActiveInstitution(): int
