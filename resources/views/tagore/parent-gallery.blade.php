@@ -2,7 +2,7 @@
 @section('base-content')
 <link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261224-parent-gallery1' }}">
 <div class="tg-app"><div class="tg-shell">
-  <header class="tg-topbar"><div class="tg-brand"><div><strong>Tagore Group</strong><span>Family gallery</span></div></div><div class="tg-actions"><a class="tg-btn" href="{{ route('tagore.parent.dashboard') }}">Parent home</a><a class="tg-btn primary" href="{{ route('tagore.parent.gallery') }}">Refresh</a></div></header>
+  
   <section class="tg-hero"><div><span class="tg-eyebrow">School life &amp; memories</span><h1>School gallery</h1><p>Photographs from published school-wide and linked-class events across your children's institutions.</p></div></section>
   @if($photos->isEmpty())
     <section class="tg-card"><div class="tg-empty"><strong>No gallery photographs yet</strong><span>Photos from eligible school and class events will appear here when published.</span></div></section>
