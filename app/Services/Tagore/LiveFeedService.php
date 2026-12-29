@@ -114,7 +114,59 @@ class LiveFeedService
                 return $post;
             });
 
-        return $events->concat($socialPosts)
+        // Published notice-board announcements are another first-class
+        // school update. Parents and students receive only school-wide or
+        // their own class notices; staff dashboards can also see teacher notices.
+        $noticesQuery = DB::table('notice_board as n')
+            ->whereIn('n.school_id', $schools)
+            ->where('n.status', 1)
+            ->whereNull('n.deleted_at')
+            ->where(function ($dates) {
+                $dates->whereNull('n.publish_date')->orWhere('n.publish_date', '<=', now());
+            })
+            ->where(function ($dates) {
+                $dates->whereNull('n.expire_date')->orWhere('n.expire_date', '>=', now());
+            });
+
+        if ($restrictToAudience) {
+            $noticesQuery->where(function ($audience) use ($standards, $academicYears) {
+                $audience->where('n.type', 'school');
+                if ($standards->isNotEmpty() && $academicYears->isNotEmpty()) {
+                    $audience->orWhere(function ($classNotices) use ($standards, $academicYears) {
+                        $classNotices->where('n.type', 'class')
+                            ->whereIn('n.standardLink_id', $standards)
+                            ->whereIn('n.academic_year_id', $academicYears);
+                    });
+                }
+            });
+        } else {
+            $noticesQuery->whereIn('n.type', ['school', 'class', 'teacher']);
+        }
+
+        $notices = $noticesQuery
+            ->orderByDesc('n.publish_date')
+            ->orderByDesc('n.id')
+            ->limit(max(1, min($limit, 30)))
+            ->get([
+                'n.id', 'n.school_id', 'n.type', 'n.title', 'n.description',
+                'n.attachment_file', 'n.publish_date', 'n.created_at',
+            ])
+            ->map(function ($notice) use ($feedUrl) {
+                $notice->feed_key = 'notice-' . $notice->id;
+                $notice->category = 'Announcement';
+                $notice->source_label = 'Notice board';
+                $notice->media_url = self::mediaUrl($notice->attachment_file);
+                $notice->published_at = $notice->publish_date ?: $notice->created_at;
+                $notice->excerpt = trim(strip_tags((string) $notice->description));
+                $notice->excerpt = mb_strlen($notice->excerpt) > 180 ? mb_substr($notice->excerpt, 0, 177) . '…' : $notice->excerpt;
+                $notice->external_url = null;
+                $notice->is_external = false;
+                $notice->href = rtrim($feedUrl ?: route('tagore.dashboard'), '/') . '#live-feed-item-' . $notice->feed_key;
+
+                return $notice;
+            });
+
+        return $events->concat($socialPosts)->concat($notices)
             ->sortByDesc(fn ($item) => $item->published_at)
             ->take(max(1, min($limit, 30)))
             ->values();
