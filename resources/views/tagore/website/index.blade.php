@@ -27,7 +27,7 @@ $formLocale = $formSnapshot['locale'] ?? ($editingPage->locale ?? 'en');
 @media(max-width:640px){.tg-builder-fields{grid-template-columns:1fr}.tg-builder-head{align-items:flex-start}}
 </style>
 <div class="tg-app"><div class="tg-shell">
-<header class="tg-topbar"><div class="tg-brand"><div class="tg-logo">T</div><div><strong>TagoreK12</strong><span>Website Management</span></div></div><a class="tg-btn" href="{{ route('tagore.dashboard') }}">ERP Home</a></header>
+
 @if(session('success'))<div class="tg-alert success" role="status">{{ session('success') }}</div>@endif
 @if($errors->any())<div class="tg-alert danger" role="alert">{{ $errors->first() }}</div>@endif
 <section class="tg-hero"><div><span class="tg-eyebrow">Website CMS</span><h1>Manage institution websites</h1><p>Create pages, preview drafts and publish approved public content without changing application code.</p></div></section>
