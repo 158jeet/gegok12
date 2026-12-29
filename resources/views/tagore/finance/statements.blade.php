@@ -9,7 +9,7 @@
 @media(max-width:760px){.tg-app .tg-grid{grid-template-columns:minmax(0,1fr)!important}.tg-app .tg-grid>div{min-width:0;width:100%}}
 </style>
 <div class="tg-app"><div class="tg-shell">
-<header class="tg-topbar"><div class="tg-brand"><div class="tg-logo">T</div><div><strong>TagoreK12</strong><span>Financial statements</span></div></div><a class="tg-btn" href="{{ route('tagore.parity-workflows.index') }}">Finance workflows</a></header>
+
 <section class="tg-hero"><div><span class="tg-eyebrow">Posted-ledger reporting</span><h1>Financial statements</h1><p>{{ $institution->display_name }} · {{ \Carbon\Carbon::parse($from)->format('d M Y') }} to {{ \Carbon\Carbon::parse($to)->format('d M Y') }}</p></div></section>
 <section class="tg-card"><form method="GET" action="{{ route('tagore.parity-workflows.finance.statements') }}" class="tg-form"><div class="tg-grid">
 <label class="tg-field"><span>Institution</span><select name="institution_id">@foreach($institutions as $i)<option value="{{ $i->id }}" @selected((int)$i->id === (int)$institutionId)>{{ $i->display_name }}</option>@endforeach</select></label>
