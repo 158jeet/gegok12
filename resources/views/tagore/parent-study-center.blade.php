@@ -2,7 +2,7 @@
 @section('base-content')
 <link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261224-parent-study-center1' }}">
 <div class="tg-app"><div class="tg-shell">
-  <header class="tg-topbar"><div class="tg-brand"><div><strong>Tagore Group</strong><span>Family learning</span></div></div><div class="tg-actions"><a class="tg-btn" href="{{ route('tagore.parent.dashboard') }}">Parent home</a><a class="tg-btn primary" href="{{ route('tagore.parent.study-center') }}">Refresh</a></div></header>
+  
   <section class="tg-hero"><div><span class="tg-eyebrow">Academics &amp; learning</span><h1>Study center &amp; courses</h1><p>Published learning resources and course enrolments associated with your linked children’s schools.</p></div></section>
   <section class="tg-grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">
     <article class="tg-card"><span class="tg-muted">Linked children</span><h2>{{ $children->count() }}</h2></article>
