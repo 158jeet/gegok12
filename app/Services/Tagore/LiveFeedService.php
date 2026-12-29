@@ -15,7 +15,7 @@ class LiveFeedService
      * @param iterable<int> $schoolIds
      * @param iterable<int> $standardLinkIds
      */
-    public static function forSchools(iterable $schoolIds, iterable $standardLinkIds = [], bool $restrictToAudience = false, int $limit = 10, ?string $feedUrl = null, iterable $academicYearIds = []): Collection
+    public static function forSchools(iterable $schoolIds, iterable $standardLinkIds = [], bool $restrictToAudience = false, int $limit = 10, ?string $feedUrl = null, iterable $academicYearIds = [], bool $includeTeacherNotices = false): Collection
     {
         $schools = collect($schoolIds)->filter()->unique()->values();
         if ($schools->isEmpty()) {
@@ -129,8 +129,11 @@ class LiveFeedService
             });
 
         if ($restrictToAudience) {
-            $noticesQuery->where(function ($audience) use ($standards, $academicYears) {
+            $noticesQuery->where(function ($audience) use ($standards, $academicYears, $includeTeacherNotices) {
                 $audience->where('n.type', 'school');
+                if ($includeTeacherNotices) {
+                    $audience->orWhere('n.type', 'teacher');
+                }
                 if ($standards->isNotEmpty() && $academicYears->isNotEmpty()) {
                     $audience->orWhere(function ($classNotices) use ($standards, $academicYears) {
                         $classNotices->where('n.type', 'class')
