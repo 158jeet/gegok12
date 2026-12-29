@@ -89,7 +89,7 @@
 .tg-display-device input{accent-color:#315fda}
 .tg-shell-topbar .tg-user-menu-panel .tg-display-reset{justify-content:center;margin-top:3px;padding:7px;color:#64748b;font-size:10px}
 
-@media(max-width:760px){.tg-shell-topbar{flex-wrap:wrap;padding:10px 13px;gap:10px}.tg-shell-topbar .tg-top-actions{flex:1 1 100%;justify-content:space-between;gap:9px}.tg-shell-topbar .tg-global-search{width:auto;flex:1}.tg-shell-topbar .tg-global-search kbd{display:none}.tg-user-summary{display:none}.tg-search-results{top:100%;right:10px}.tg-shell-topbar .tg-user-menu-panel{position:fixed;top:auto;right:12px;bottom:12px;width:min(300px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow-y:auto}.tg-shell-topbar .tg-user-menu-panel .tg-display-options button{min-height:34px;padding:8px 10px}}
+@media(max-width:760px){.tg-shell-topbar{flex-wrap:wrap;padding:10px 13px;gap:10px}.tg-shell-topbar .tg-top-actions{flex:1 1 100%;justify-content:space-between;gap:9px}.tg-shell-topbar .tg-global-search{width:auto;flex:1}.tg-shell-topbar .tg-global-search kbd{display:none}.tg-user-summary{display:none}.tg-search-results{top:100%;right:10px}.tg-shell-topbar .tg-user-menu-panel{position:fixed;top:110px;right:12px;bottom:auto;width:min(300px,calc(100vw - 24px));max-height:calc(100dvh - 124px);overflow-y:auto;display:flex;flex-direction:column}.tg-shell-topbar .tg-user-menu-panel .tg-display-settings{order:-1}.tg-shell-topbar .tg-user-menu-panel .tg-display-options button{min-height:34px;padding:8px 10px}}
 </style>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
