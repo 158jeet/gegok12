@@ -3,7 +3,7 @@
 <link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261214-visual-system1' }}">
 <link rel="stylesheet" href="{{ asset('css/parent-timetable.css') . '?v=20261217-parent-timetable1' }}">
 <div class="tg-app parent-timetable"><div class="tg-shell">
-  <header class="tg-topbar"><div class="tg-brand"><div><strong>Tagore Group</strong><span>Family academics</span></div></div><div class="tg-actions"><a class="tg-btn" href="{{ route('tagore.parent.dashboard') }}">Parent home</a><a class="tg-btn primary" href="{{ route('tagore.parent.timetable') }}">Refresh</a></div></header>
+  
   <section class="tg-hero"><div><span class="tg-eyebrow">Academics & learning</span><h1>My children's timetable</h1><p>Weekly class periods, subjects, teachers and any approved substitute teacher for today.</p></div></section>
   @if($children->isEmpty())
     <section class="tg-card"><div class="tg-empty"><strong>No linked children found</strong><span>Active child links will appear here.</span></div></section>
