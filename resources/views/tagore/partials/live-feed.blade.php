@@ -4,7 +4,7 @@
     <div class="tg-live-ticker-window">
       <div class="tg-live-ticker-track">
         @foreach($items as $item)
-          <a class="tg-live-ticker-item" href="{{ $item->href }}" @if($item->is_external) target="_blank" rel="noopener noreferrer" @endif>
+          <a class="tg-live-ticker-item" id="live-feed-item-{{ $item->feed_key ?? $item->id }}" href="{{ $item->href }}" @if($item->is_external) target="_blank" rel="noopener noreferrer" @endif>
             <span class="tg-live-ticker-category">{{ ucfirst($item->category ?: 'Update') }}</span>
             <span class="tg-live-ticker-title">{{ $item->title }}</span>
             <span class="tg-live-ticker-time">{{ \Illuminate\Support\Carbon::parse($item->published_at)->diffForHumans() }}</span>
