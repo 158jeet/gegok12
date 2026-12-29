@@ -28,10 +28,7 @@
 <link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261217-sidebar1' }}"></head>
 <body class="tg-app">
 <div class="tg-shell">
-<header class="tg-topbar">
-  <a class="tg-brand" href="{{ route('tagore.dashboard') }}" style="text-decoration:none"><img class="tg-logo" src="{{ asset('uploads/tgi-logo.webp') }}" alt="Tagore Group of Institutions"><div><strong>Tagore ERP</strong><span>Cashier workspace</span></div></a>
-  <div class="tg-top-actions"><div class="tg-user"><div class="tg-avatar">{{ strtoupper(substr(auth()->user()->name ?? 'T',0,1)) }}</div><span>{{ auth()->user()->name ?? 'User' }}</span></div><a class="tg-btn" href="{{ route('tagore.profile.edit') }}">My profile</a><a class="tg-btn" href="{{ route('tagore.dashboard') }}">Dashboard</a><form method="POST" action="{{ route('logout') }}" style="margin:0">@csrf<button class="tg-btn" type="submit" aria-label="Log out of Tagore ERP">Logout</button></form></div>
-</header>
+@include('tagore.partials.workspace-navigation')
 @if(session('success'))<div class="tg-alert success" role="status">{{ session('success') }}</div>@endif
 @if(session('warning'))<div class="tg-alert" role="status">{{ session('warning') }}</div>@endif
 @if($errors->any())<div class="tg-alert danger" role="alert">{{ $errors->first() }}</div>@endif
