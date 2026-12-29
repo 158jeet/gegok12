@@ -154,11 +154,33 @@ class TagoreOwnerPlatformAdministrationTest extends TestCase
             ],
         ]);
 
+        $schoolId = (int) DB::table('tagore_institutions')->where('id', $institutionId)->value('school_id');
+        $academicYearId = (int) DB::table('academic_years')->where('school_id', $schoolId)
+            ->where('status', 1)->whereNull('deleted_at')->orderByDesc('id')->value('id');
+        $this->assertGreaterThan(0, $academicYearId);
+        DB::table('notice_board')->insert([
+            'school_id' => $schoolId,
+            'academic_year_id' => $academicYearId,
+            'standardLink_id' => null,
+            'background_id' => null,
+            'type' => 'school',
+            'title' => 'QA published school announcement',
+            'publish_date' => now()->subMinute(),
+            'expire_date' => now()->addDays(7),
+            'description' => 'Important school announcement for the whole institution.',
+            'attachment_file' => null,
+            'status' => 1,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
         $this->actingAs($this->owner)
             ->get(route('tagore.dashboard'))
             ->assertOk()
             ->assertSee('QA published campus update')
             ->assertSee('A published update should appear in the dashboard live feed.')
+            ->assertSee('QA published school announcement')
+            ->assertSee('Important school announcement for the whole institution.')
             ->assertDontSee('QA unpublished draft')
             ->assertDontSee('Draft content must remain private until publication.');
     }
