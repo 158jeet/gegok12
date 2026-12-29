@@ -22,7 +22,7 @@
       @endforeach
     </div>
   @else
-    <div class="tg-live-feed-empty"><strong>No updates published yet</strong><span>Approved events and photos uploaded by your school team will appear here.</span></div>
+    <div class="tg-live-feed-empty"><strong>No updates published yet</strong><span>Published announcements, school events, and social updates will appear here.</span></div>
   @endif
 </section>
 <style>
