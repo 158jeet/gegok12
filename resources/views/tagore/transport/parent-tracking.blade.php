@@ -2,7 +2,7 @@
 @section('base-content')
 <link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261217-parent-transport1' }}">
 <div class="tg-app"><div class="tg-shell">
-  <header class="tg-topbar"><div class="tg-brand"><div><strong>Tagore Group</strong><span>Family transport</span></div></div><div class="tg-actions"><a class="tg-btn" href="{{ route('tagore.parent.dashboard') }}">Parent home</a><a class="tg-btn primary" href="{{ route('tagore.parent.transport') }}">Refresh location</a></div></header>
+  
   <section class="tg-hero"><div><span class="tg-eyebrow">Family services</span><h1>Transport tracking</h1><p>View the transport route assigned to your linked children, the latest trip status and the most recent GPS signal reported by the vehicle.</p></div></section>
   @if($assignments->isEmpty())
     <section class="tg-card"><div class="tg-empty"><strong>No active transport assignment found</strong><span>When a linked child is assigned to a school transport route, the route and trip status will appear here.</span></div></section>
