@@ -110,7 +110,7 @@ class LiveFeedService
                 $post->title = trim((string) $post->title) !== '' ? $post->title : mb_substr($post->excerpt, 0, 90);
                 $post->external_url = null;
                 $post->is_external = false;
-                $post->href = rtrim($feedUrl ?: route('tagore.dashboard'), '/') . '#live-feed-item-' . $post->feed_key;
+                $post->href = route('tagore.feed.social.show', ['postId' => $post->id]);
 
                 return $post;
             });
