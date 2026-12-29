@@ -10,7 +10,7 @@
     <div class="tg-top-actions">
         <label class="tg-global-search" for="tg-global-search-input">
             <span aria-hidden="true">⌕</span>
-            <input id="tg-global-search-input" type="search" aria-label="Search Tagore ERP" placeholder="Search students, pages, records…" autocomplete="off">
+            <input id="tg-global-search-input" type="search" aria-label="Search Tagore ERP" placeholder="Search students, pages & tools…" autocomplete="off">
             <kbd>Ctrl /</kbd>
         </label>
         <div class="tg-search-results" id="tg-global-search-results" hidden role="listbox" aria-label="Search results"></div>
