@@ -5,7 +5,7 @@
     <div class="tg-live-ticker-window">
       <div class="tg-live-ticker-track">
         @foreach($items as $item)
-          <a class="tg-live-ticker-item" id="live-feed-item-{{ $item->feed_key ?? $item->id }}" href="{{ $item->href }}" @if($item->is_external) target="_blank" rel="noopener noreferrer" @endif>
+          <a class="tg-live-ticker-item" id="live-feed-item-{{ $item->feed_key ?? $item->id }}" href="{{ $item->href }}" aria-label="{{ str_starts_with((string) ($item->feed_key ?? ''), 'event-') ? 'View event & media: ' . $item->title : $item->title }}" @if($item->is_external) target="_blank" rel="noopener noreferrer" @endif>
             <span class="tg-live-ticker-category">{{ ucfirst($item->category ?: 'Update') }}</span>
             <span class="tg-live-ticker-title">{{ $item->title }}</span>
             @if(!empty($item->excerpt))<span class="tg-live-ticker-excerpt" hidden>{{ $item->excerpt }}</span>@endif
