@@ -2,7 +2,7 @@
 @section('base-content')
 <link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261214-visual-system1' }}">
 <div class="tg-app"><div class="tg-shell">
-<header class="tg-topbar"><div class="tg-brand"><div class="tg-logo">T</div><div><strong>TagoreK12</strong><span>Offline Campus Safety</span></div></div><a class="tg-btn" href="{{ route('tagore.dashboard') }}">ERP Home</a></header>
+
 <section class="tg-hero"><div><span class="tg-eyebrow">Guard desk · offline-first</span><h1>Campus incident capture</h1><p>Record an incident even when the network is unavailable. Entries are stored on this device and synchronised automatically when the connection returns.</p></div></section>
 @if($errors->any())<div class="tg-alert danger">{{ $errors->first() }}</div>@endif
 <section class="tg-card"><h2>New incident</h2><form id="offline-incident-form" class="tg-form">
