@@ -33,7 +33,6 @@
                         <button type="button" data-tg-scale="90">Fit screen</button>
                         <button type="button" data-tg-scale="80">80%</button>
                         <button type="button" data-tg-scale="85">85%</button>
-                        <button type="button" data-tg-scale="90">90%</button>
                         <button type="button" data-tg-scale="110">110%</button>
                     </div>
                     <span class="tg-display-label">Spacing</span>
@@ -72,7 +71,7 @@
 .tg-user-summary strong{max-width:160px;overflow:hidden;color:#24354b;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
 .tg-user-summary small,.tg-user-menu-identity small{color:#8491a2;font-size:9px}
 .tg-user-chevron{color:#8491a2;font-size:14px}
-.tg-shell-topbar .tg-user-menu-panel{position:absolute;top:calc(100% + 12px);right:0;z-index:180;width:250px;padding:9px;border:1px solid #e4eaf1;border-radius:14px;background:#fff;box-shadow:0 18px 45px rgba(23,36,58,.17)}
+.tg-shell-topbar .tg-user-menu-panel{position:absolute;top:calc(100% + 12px);right:0;z-index:180;width:250px;max-height:min(72vh,560px);overflow-y:auto;overscroll-behavior:contain;padding:9px;border:1px solid #e4eaf1;border-radius:14px;background:#fff;box-shadow:0 18px 45px rgba(23,36,58,.17)}
 .tg-user-menu-identity{display:flex;align-items:center;gap:10px;padding:8px 8px 12px;border-bottom:1px solid #edf0f5;margin-bottom:6px}
 .tg-user-menu-identity>span:last-child{display:flex;flex-direction:column;gap:3px;min-width:0}
 .tg-user-menu-identity strong{color:#25364c;font-size:12px}
@@ -90,7 +89,7 @@
 .tg-display-device input{accent-color:#315fda}
 .tg-shell-topbar .tg-user-menu-panel .tg-display-reset{justify-content:center;margin-top:3px;padding:7px;color:#64748b;font-size:10px}
 
-@media(max-width:760px){.tg-shell-topbar{flex-wrap:wrap;padding:10px 13px;gap:10px}.tg-shell-topbar .tg-top-actions{flex:1 1 100%;justify-content:space-between;gap:9px}.tg-shell-topbar .tg-global-search{width:auto;flex:1}.tg-shell-topbar .tg-global-search kbd{display:none}.tg-user-summary{display:none}.tg-search-results{top:100%;right:10px}.tg-shell-topbar .tg-user-menu-panel{right:0}}
+@media(max-width:760px){.tg-shell-topbar{flex-wrap:wrap;padding:10px 13px;gap:10px}.tg-shell-topbar .tg-top-actions{flex:1 1 100%;justify-content:space-between;gap:9px}.tg-shell-topbar .tg-global-search{width:auto;flex:1}.tg-shell-topbar .tg-global-search kbd{display:none}.tg-user-summary{display:none}.tg-search-results{top:100%;right:10px}.tg-shell-topbar .tg-user-menu-panel{position:fixed;top:auto;right:12px;bottom:12px;width:min(300px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow-y:auto}.tg-shell-topbar .tg-user-menu-panel .tg-display-options button{min-height:34px;padding:8px 10px}}
 </style>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
@@ -102,9 +101,9 @@ document.addEventListener('DOMContentLoaded', () => {
   const render = (payload) => {
     panel.replaceChildren();
     const groups = payload?.groups || [];
-    if (groups.some(group => group.label === 'Browse sections')) {
+    if (groups.length) {
       const empty = document.createElement('div'); empty.className='tg-search-result';
-      empty.innerHTML='<strong>No exact match found</strong><small>Browse the available sections for your role below.</small>';
+      empty.innerHTML='<strong>Browse your workspace</strong><small>Jump to any section available to your role.</small>';
       panel.appendChild(empty);
     }
     if (!groups.length) {
