@@ -73,7 +73,7 @@
 @media(max-width:760px){.parent-calendar-day{min-height:88px;padding:6px}.parent-calendar-event{font-size:9px;padding:3px 4px}.parent-calendar-month h2{font-size:16px;min-width:130px}}
 </style>
 <div class="tg-app"><div class="tg-shell">
-  <header class="tg-topbar"><div class="tg-brand"><div><strong>Tagore Group</strong><span>Family calendar</span></div></div><div class="tg-actions"><a class="tg-btn" href="{{ route('tagore.parent.dashboard') }}">Parent home</a><a class="tg-btn primary" href="{{ route('tagore.parent.calendar') }}">Refresh</a></div></header>
+  
   <section class="tg-hero"><div><span class="tg-eyebrow">Academics &amp; school life</span><h1>School calendar &amp; events</h1><p>Published school-wide events and class events for your linked children.</p></div></section>
   <section class="tg-card" aria-label="Student activity calendar">
     <div class="parent-calendar-toolbar">
