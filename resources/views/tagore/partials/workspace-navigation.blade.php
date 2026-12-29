@@ -45,7 +45,7 @@
                     <button type="button" class="tg-display-reset" data-tg-reset>Reset display</button>
                 </div>
                 <div class="tg-menu-divider"></div>
-                <form method="POST" action="{{ route('logout') }}">@csrf<button type="submit"><span aria-hidden="true">↪</span> Sign out</button></form>
+                <form method="POST" action="{{ route('logout') }}">@csrf<button type="submit" id="tagore-logout"><span aria-hidden="true">↪</span> Logout</button></form>
             </div>
         </details>
     </div>
