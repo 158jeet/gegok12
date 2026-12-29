@@ -761,6 +761,14 @@ test('role dashboards expose the shared workspace shell, live ticker, profile me
     const menu = page.locator('.tg-user-menu-panel');
     await expect(menu.getByRole('link', { name: 'Profile & account settings' })).toBeVisible();
     await expect(menu.getByRole('link', { name: 'Preferences' })).toBeVisible();
+    await expect(menu.getByText('Display size')).toBeVisible();
+    await expect(menu.locator('[data-tg-scale="85"]')).toBeVisible();
+    await menu.locator('[data-tg-scale="85"]').click();
+    await expect(page.locator('html')).toHaveCSS('zoom', '0.85');
+    await menu.locator('[data-tg-density="compact"]').click();
+    await expect(page.locator('body')).toHaveClass(/tg-compact-ui/);
+    await menu.locator('[data-tg-reset]').click();
+    await expect(page.locator('body')).not.toHaveClass(/tg-compact-ui/);
     await expect(menu.getByRole('button', { name: /sign out/i })).toBeVisible();
     await page.locator('.tg-user-menu > summary').click();
 
