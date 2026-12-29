@@ -15,7 +15,7 @@ class LiveFeedService
      * @param iterable<int> $schoolIds
      * @param iterable<int> $standardLinkIds
      */
-    public static function forSchools(iterable $schoolIds, iterable $standardLinkIds = [], bool $restrictToAudience = false, int $limit = 10, ?string $feedUrl = null, iterable $academicYearIds = [], bool $includeTeacherNotices = false): Collection
+    public static function forSchools(iterable $schoolIds, iterable $standardLinkIds = [], bool $restrictToAudience = false, int $limit = 10, ?string $feedUrl = null, iterable $academicYearIds = [], bool $includeTeacherNotices = false, iterable $institutionIds = []): Collection
     {
         $schools = collect($schoolIds)->filter()->unique()->values();
         if ($schools->isEmpty()) {
@@ -87,7 +87,7 @@ class LiveFeedService
         // context, so this does not widen the viewer's institution access.
         $socialPosts = DB::table('tagore_social_posts as p')
             ->join('tagore_institutions as i', 'i.id', '=', 'p.institution_id')
-            ->whereIn('i.school_id', $schools)
+            ->whereIn('p.institution_id', collect($institutionIds)->filter()->unique()->values())
             ->where('i.status', 'active')
             ->whereNull('i.deleted_at')
             ->where('p.status', 'published')
