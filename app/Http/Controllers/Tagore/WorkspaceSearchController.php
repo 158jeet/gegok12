@@ -99,24 +99,31 @@ class WorkspaceSearchController extends Controller
             $addGroup('Workspace', array_slice($matches, 0, 8));
 
             if ($roles->intersect(['OWNER','PRINCIPAL','BRANCH_ADMIN','COORDINATOR','TEACHER','ACCOUNTS','CASHIER','PARENT'])->isNotEmpty() && $institutionIds->isNotEmpty()) {
-                $students = DB::table('users as u')->join('student_academics as sa', 'sa.user_id', '=', 'u.id')
-                    ->join('tagore_institutions as i', 'i.school_id', '=', 'sa.school_id')
-                    ->whereIn('i.id', $institutionIds)->where('u.usergroup_id', 6)->where('u.status', 'active')
-                    ->whereNull('u.deleted_at')->whereNull('sa.deleted_at')
-                    ->where(function ($query) use ($term) {
-                        $like = '%'.$term.'%';
-                        $query->where('u.name', 'like', $like)->orWhere('u.email', 'like', $like)->orWhere('u.mobile_no', 'like', $like);
-                    });
-                if ($roles->contains('TEACHER') && $roles->intersect(['OWNER','PRINCIPAL','BRANCH_ADMIN','COORDINATOR'])->isEmpty()) {
-                    $assigned = DB::table('class_teacher_links')->where('teacher_id', $user->id)
-                        ->where('status', 1)->whereNull('deleted_at')->pluck('standardLink_id');
-                    $students->whereIn('sa.standardLink_id', $assigned);
-                }
-                if ($roles->contains('PARENT')) {
+                $parentOnly = $roles->contains('PARENT')
+                    && $roles->intersect(['OWNER','PRINCIPAL','BRANCH_ADMIN','COORDINATOR','TEACHER','ACCOUNTS','CASHIER'])->isEmpty();
+                if ($parentOnly) {
                     $linked = DB::table('tagore_parent_students')->where('parent_user_id', $user->id)
                         ->where('status', 'active')->pluck('student_id');
-                    $students->whereIn('u.id', $linked);
+                    $students = DB::table('users as u')
+                        ->join('tagore_institutions as i', 'i.school_id', '=', 'u.school_id')
+                        ->whereIn('u.id', $linked)->whereIn('i.id', $institutionIds)
+                        ->where('u.usergroup_id', 6)->where('u.status', 'active')->whereNull('u.deleted_at');
+                } else {
+                    $students = DB::table('users as u')
+                        ->join('student_academics as sa', 'sa.user_id', '=', 'u.id')
+                        ->join('tagore_institutions as i', 'i.school_id', '=', 'sa.school_id')
+                        ->whereIn('i.id', $institutionIds)->where('u.usergroup_id', 6)
+                        ->where('u.status', 'active')->whereNull('u.deleted_at')->whereNull('sa.deleted_at');
+                    if ($roles->contains('TEACHER') && $roles->intersect(['OWNER','PRINCIPAL','BRANCH_ADMIN','COORDINATOR'])->isEmpty()) {
+                        $assigned = DB::table('class_teacher_links')->where('teacher_id', $user->id)
+                            ->where('status', 1)->whereNull('deleted_at')->pluck('standardLink_id');
+                        $students->whereIn('sa.standardLink_id', $assigned);
+                    }
                 }
+                $students->where(function ($query) use ($term) {
+                    $like = '%'.$term.'%';
+                    $query->where('u.name', 'like', $like)->orWhere('u.email', 'like', $like)->orWhere('u.mobile_no', 'like', $like);
+                });
                 $studentResults = $students->select('u.id','u.name','u.email','u.mobile_no')->distinct()->orderBy('u.name')->limit(8)->get()
                     ->map(fn ($student) => ['title' => $student->name,
                         'subtitle' => trim(($student->email ?: '').' '.($student->mobile_no ?: '')) ?: 'Student profile',
