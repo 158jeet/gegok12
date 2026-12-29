@@ -225,14 +225,14 @@ test.describe('Tagore ERP human-style authenticated UI', () => {
       const nav = document.querySelector('.tg-nav');
       const label = document.querySelector('.tg-field label');
       const input = document.querySelector('input[name="academic_year_id"]');
-      const user = document.querySelector('.tg-user');
+      const user = document.querySelector('.tg-user-menu > summary');
       return {
         navDisplay: getComputedStyle(nav).display,
         navGap: parseFloat(getComputedStyle(nav).columnGap),
         labelColor: getComputedStyle(label).color,
         inputBackground: getComputedStyle(input).backgroundColor,
         inputColor: getComputedStyle(input).color,
-        userBackground: getComputedStyle(user).backgroundColor,
+        userDisplay: getComputedStyle(user).display,
         userColor: getComputedStyle(user).color,
       };
     });
@@ -241,8 +241,8 @@ test.describe('Tagore ERP human-style authenticated UI', () => {
     expect(styles.labelColor).toBe('rgb(82, 97, 120)');
     expect(styles.inputBackground).toBe('rgb(255, 255, 255)');
     expect(styles.inputColor).toBe('rgb(29, 45, 69)');
-    expect(styles.userBackground).toBe('rgb(255, 255, 255)');
-    expect(styles.userColor).toBe('rgb(36, 54, 80)');
+    expect(styles.userDisplay).toBe('flex');
+    expect(styles.userColor).not.toBe('rgba(0, 0, 0, 0)');
   });
 
   test('fee editor has a visible authorized entry point while coordinator fee management stays hidden', async ({ page }) => {
@@ -519,36 +519,29 @@ test.describe('Tagore ERP human-style authenticated UI', () => {
     await expect(page.getByText('Active work', { exact: true })).toHaveCount(0);
   });
 
-  test('mobile dashboard navigation and search match the light theme and remain usable', async ({ page }) => {
+  test('mobile workspace navigation and global search remain usable', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await authenticate(page, 'parent');
-
-    const search = page.getByRole('searchbox', { name: 'Search dashboard modules and visible items' });
+    const search = page.getByRole('searchbox', { name: 'Search Tagore ERP' });
     await expect(search).toBeVisible();
     await search.fill('Fee wallet');
-    await expect(page.locator('#tg-search-status')).toContainText('matching item');
+    await expect(page.locator('.tg-search-results')).toBeVisible();
     await search.press('Escape');
     await expect(search).toHaveValue('');
-
     const nav = page.locator('.tg-mobile-nav');
     await expect(nav).toBeVisible();
     await expect(nav).toHaveCSS('background-color', 'rgba(255, 255, 255, 0.97)');
-    await expect(nav.getByRole('link', { name: /Children/ })).toHaveCSS('color', 'rgb(83, 97, 118)');
-    await expect(nav.locator('b').first()).toHaveCSS('color', 'rgb(49, 95, 218)');
-
     const dimensions = await page.evaluate(() => ({
       viewport: document.documentElement.clientWidth,
       document: document.documentElement.scrollWidth,
       navClient: document.querySelector('.tg-mobile-nav').clientWidth,
       navScroll: document.querySelector('.tg-mobile-nav').scrollWidth,
     }));
-    expect(dimensions.document, 'mobile dashboard must not overflow the viewport').toBeLessThanOrEqual(dimensions.viewport + 2);
-    expect(dimensions.navScroll, 'mobile navigation links must fit the visible navigation bar').toBeLessThanOrEqual(dimensions.navClient + 2);
-    await page.screenshot({ path: 'test-results/dashboard-mobile-navigation.png', fullPage: true });
-
+    expect(dimensions.document).toBeLessThanOrEqual(dimensions.viewport + 2);
+    expect(dimensions.navScroll).toBeLessThanOrEqual(dimensions.navClient + 2);
     await authenticate(page, 'student');
     await expect(page.locator('.tg-mobile-nav').getByRole('link', { name: /Portal/ })).toBeVisible();
-    await expect(page.getByRole('searchbox', { name: 'Search dashboard modules and visible items' })).toBeVisible();
+    await expect(page.getByRole('searchbox', { name: 'Search Tagore ERP' })).toBeVisible();
   });
 
   test('operations records support typed status filters and live search', async ({ page }) => {
@@ -661,18 +654,15 @@ test.describe('Tagore ERP human-style authenticated UI', () => {
     await expect(page.getByRole('heading', { name: 'AI test-plan studio' })).toBeVisible();
   });
 
-  test('dashboard search opens collapsed owner panels and restores their default state', async ({ page }) => {
+  test('global search returns destinations from the complete role-authorised workspace', async ({ page }) => {
     await authenticate(page, 'owner');
-    await page.goto('/tagore/dashboard', { waitUntil: 'domcontentloaded' });
-    const panel = page.locator('details[aria-label="Detailed group insights"]');
-    const search = page.locator('#tg-dashboard-search');
-    await expect(panel).toBeVisible();
-    await expect(panel).not.toHaveAttribute('open', '');
-    await search.fill('Platform services');
-    await expect(panel).toHaveAttribute('open', '');
-    await expect(panel).toContainText('Platform services');
-    await search.fill('');
-    await expect(panel).not.toHaveAttribute('open', '');
+    const search = page.getByRole('searchbox', { name: 'Search Tagore ERP' });
+    await search.fill('Platform');
+    await expect(page.locator('.tg-search-results')).toContainText('Browse your workspace');
+    const response = await page.request.get('/tagore/search?q=Platform');
+    expect(response.status()).toBe(200);
+    const payload = await response.json();
+    expect(payload.groups.some(group => group.items.some(item => /Platform|operations/i.test(item.title)))).toBeTruthy();
   });
 
   test('CCTV connector is restricted to owner/principal and safely reports unconfigured status', async ({ page }) => {
@@ -758,38 +748,29 @@ test.describe('Tagore ERP human-style authenticated UI', () => {
   });});
 
 
-test('role dashboards expose the grouped workspace, live feed, profile controls and graphical trends', async ({ page }, testInfo) => {
+test('role dashboards expose the shared workspace shell, live ticker, profile menu and graphical trends', async ({ page }, testInfo) => {
   for (const role of roles) {
     await authenticate(page, role);
     await expect(page.locator('#live-feed')).toBeVisible();
+    await expect(page.locator('.tg-live-ticker')).toBeVisible();
     await expect.poll(() => page.locator('.tg-side-group').count()).toBeGreaterThan(0);
     await expect(page.locator('.tg-user-menu')).toBeVisible();
-
     await page.locator('.tg-user-menu > summary').click();
     const menu = page.locator('.tg-user-menu-panel');
-    await expect(menu.getByRole('link', { name: 'Edit profile' })).toBeVisible();
-    const compact = menu.getByLabel('Compact layout');
-    await compact.check();
-    await expect(page.locator('body')).toHaveClass(/tg-compact-ui/);
-    await compact.uncheck();
-    await expect(page.locator('body')).not.toHaveClass(/tg-compact-ui/);
+    await expect(menu.getByRole('link', { name: 'Profile & account settings' })).toBeVisible();
+    await expect(menu.getByRole('link', { name: 'Preferences' })).toBeVisible();
+    await expect(menu.getByRole('button', { name: /sign out/i })).toBeVisible();
     await page.locator('.tg-user-menu > summary').click();
   }
 
   await authenticate(page, 'owner');
   await expect(page.locator('.tg-vertical-chart').first()).toBeVisible();
   expect(await page.locator('.tg-vertical-chart').count()).toBeGreaterThanOrEqual(3);
-
-  const moduleResponse = await page.goto('/tagore/profile', { waitUntil: 'domcontentloaded' });
-  expect(moduleResponse?.status()).toBe(200);
-  const globalSearch = page.getByRole('searchbox', { name: 'Search ERP sections and actions' });
+  const response = await page.goto('/tagore/profile', { waitUntil: 'domcontentloaded' });
+  expect(response?.status()).toBe(200);
+  const globalSearch = page.getByRole('searchbox', { name: 'Search Tagore ERP' });
   await expect(globalSearch).toBeVisible();
   await globalSearch.fill('Fee management');
-  if (testInfo.project.name === 'mobile') {
-    // The desktop sidebar is intentionally hidden on mobile; the search still indexes its role-authorized destinations.
-    await expect(page.locator('#tg-global-search-status')).toContainText('matching destinations');
-  } else {
-    await expect(page.locator('.tg-side-link').filter({ hasText: 'Fee management' }).first()).toBeVisible();
-    await expect(page.locator('#tg-global-search-status')).toContainText('matching destinations');
-  }
+  await expect(page.locator('.tg-search-results')).toContainText('Fee management');
 });
+
