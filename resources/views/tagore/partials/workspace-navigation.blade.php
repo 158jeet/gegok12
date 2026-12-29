@@ -1,9 +1,10 @@
 @php
     $tgUser = auth()->user();
+    $tgHome = (int) ($tgUser->usergroup_id ?? 0) === 7 ? route('tagore.parent.dashboard') : route('tagore.dashboard');
     $tgInitials = collect(preg_split('/\\s+/', trim((string) ($tgUser->name ?? 'User'))))->filter()->take(2)->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode('');
 @endphp
 <header class="tg-topbar tg-shell-topbar">
-    <a class="tg-brand" href="{{ route('tagore.dashboard') }}" style="text-decoration:none">
+    <a class="tg-brand" href="{{ $tgHome }}" style="text-decoration:none">
         <img class="tg-logo" src="{{ asset('uploads/tgi-logo.webp') }}" alt="Tagore Group of Institutions">
         <div><strong>Tagore ERP</strong><span>Tagore Group of Institutions</span></div>
     </a>
