@@ -1,6 +1,6 @@
 <div id="live-feed">
 @if(($items ?? collect())->isNotEmpty())
-  <section class="tg-live-ticker" aria-label="Latest school updates">
+  <section class="tg-live-ticker" aria-label="Live feed: Latest school updates">
     <span class="tg-live-ticker-label"><span class="tg-live-ticker-dot" aria-hidden="true"></span> LIVE</span>
     <div class="tg-live-ticker-window">
       <div class="tg-live-ticker-track">
@@ -8,6 +8,7 @@
           <a class="tg-live-ticker-item" id="live-feed-item-{{ $item->feed_key ?? $item->id }}" href="{{ $item->href }}" @if($item->is_external) target="_blank" rel="noopener noreferrer" @endif>
             <span class="tg-live-ticker-category">{{ ucfirst($item->category ?: 'Update') }}</span>
             <span class="tg-live-ticker-title">{{ $item->title }}</span>
+            @if(!empty($item->excerpt))<span class="tg-live-ticker-excerpt" hidden>{{ $item->excerpt }}</span>@endif
             <span class="tg-live-ticker-time">{{ \Illuminate\Support\Carbon::parse($item->published_at)->diffForHumans() }}</span>
           </a>
           <span class="tg-live-ticker-separator" aria-hidden="true">◆</span>
@@ -25,7 +26,7 @@
     <a class="tg-live-ticker-all" href="{{ $feedHome ?? route('tagore.dashboard') }}#live-feed" aria-label="Open all school updates">All updates <span aria-hidden="true">↗</span></a>
   </section>
 @else
-  <section class="tg-live-ticker tg-live-ticker-empty" aria-label="School updates">
+  <section class="tg-live-ticker tg-live-ticker-empty" aria-label="Live feed: School updates">
     <span class="tg-live-ticker-label"><span class="tg-live-ticker-dot" aria-hidden="true"></span> LIVE</span>
     <span class="tg-live-ticker-empty-text">School announcements, events and published social updates will appear here.</span>
   </section>
