@@ -183,6 +183,18 @@ class TagoreOwnerPlatformAdministrationTest extends TestCase
             ->assertSee('Important school announcement for the whole institution.')
             ->assertDontSee('QA unpublished draft')
             ->assertDontSee('Draft content must remain private until publication.');
+
+        $publishedPostId = (int) DB::table('tagore_social_posts')->where('title', 'QA published campus update')->value('id');
+        $this->assertGreaterThan(0, $publishedPostId);
+        $this->actingAs($this->owner)->get(route('tagore.feed.social.show', ['postId' => $publishedPostId]))
+            ->assertOk()
+            ->assertSee('QA published campus update')
+            ->assertSee('A published update should appear in the dashboard live feed.');
+
+        $this->actingAs($this->owner)->getJson(route('tagore.search', ['q' => 'operations']))
+            ->assertOk()
+            ->assertJsonStructure(['groups' => [['label', 'items']]])
+            ->assertJsonFragment(['title' => 'All operations']);
     }
 
     public function test_parent_feed_hides_teacher_only_notices(): void
