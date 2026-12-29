@@ -46,7 +46,7 @@
 .tg-search-group{padding:8px 10px 4px;color:#8491a2;font-size:9px;font-weight:850;letter-spacing:.1em;text-transform:uppercase}
 .tg-user-menu{position:relative;flex:0 0 auto}
 .tg-shell-topbar .tg-user-menu>summary{display:flex;align-items:center;gap:9px;cursor:pointer;list-style:none}
-.tg-shell-topbar .tg-user-menu>summary::-webkit-details-marker{display:none}
+.tg-shell-topbar .tg-user-menu>summary::-webkit-details-marker{display:none}\n.tg-shell-topbar .tg-user-menu>summary:after{content:none}
 .tg-user-menu .tg-avatar{display:grid;place-items:center;width:38px;height:38px;border:2px solid #e7edfa;border-radius:50%;background:linear-gradient(145deg,#eaf0ff,#dce6fb);color:#294f9f;font-size:12px;font-weight:850}
 .tg-user-summary{display:flex;flex-direction:column;gap:2px;min-width:0}
 .tg-user-summary strong{max-width:160px;overflow:hidden;color:#24354b;font-size:11px;text-overflow:ellipsis;white-space:nowrap}
