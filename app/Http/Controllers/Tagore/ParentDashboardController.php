@@ -185,7 +185,8 @@ class ParentDashboardController extends Controller
             ->get(['sa.standardLink_id', 'sa.academic_year_id']);
         $studentStandardIds = $studentAcademicScopes->pluck('standardLink_id')->filter()->unique()->values();
         $studentAcademicYearIds = $studentAcademicScopes->pluck('academic_year_id')->filter()->unique()->values();
-        $liveFeed = LiveFeedService::forSchools($children->pluck('school_id'), $studentStandardIds, true, 10, route('tagore.parent.dashboard'), $studentAcademicYearIds);
+        $feedInstitutionIds = DB::table('tagore_institutions')->whereIn('school_id', $children->pluck('school_id'))->where('status', 'active')->whereNull('deleted_at')->pluck('id');
+        $liveFeed = LiveFeedService::forSchools($children->pluck('school_id'), $studentStandardIds, true, 10, route('tagore.parent.dashboard'), $studentAcademicYearIds, false, $feedInstitutionIds);
 
         return view('tagore.parent-dashboard', compact('liveFeed', 'cards', 'familySummary', 'feeObligations', 'hostelResidents', 'hostelRollCalls', 'hostelOutpasses'));
     }
