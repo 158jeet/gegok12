@@ -25,6 +25,25 @@
                 <a href="{{ route('tagore.profile.edit') }}"><span aria-hidden="true">◉</span> Profile &amp; account settings</a>
                 <a href="{{ route('tagore.communication.preferences') }}"><span aria-hidden="true">⚙</span> Preferences</a>
                 <div class="tg-menu-divider"></div>
+                <div class="tg-display-settings">
+                    <span class="tg-display-label">Display size</span>
+                    <div class="tg-display-options">
+                        <button type="button" data-tg-scale="100">Default</button>
+                        <button type="button" data-tg-scale="90">Fit screen</button>
+                        <button type="button" data-tg-scale="80">80%</button>
+                        <button type="button" data-tg-scale="85">85%</button>
+                        <button type="button" data-tg-scale="90">90%</button>
+                        <button type="button" data-tg-scale="110">110%</button>
+                    </div>
+                    <span class="tg-display-label">Spacing</span>
+                    <div class="tg-display-options">
+                        <button type="button" data-tg-density="normal">Default</button>
+                        <button type="button" data-tg-density="compact">Compact</button>
+                    </div>
+                    <label class="tg-display-device"><input type="checkbox" data-tg-local checked> Only on this device</label>
+                    <button type="button" class="tg-display-reset" data-tg-reset>Reset display</button>
+                </div>
+                <div class="tg-menu-divider"></div>
                 <form method="POST" action="{{ route('logout') }}">@csrf<button type="submit"><span aria-hidden="true">↪</span> Sign out</button></form>
             </div>
         </details>
@@ -61,6 +80,15 @@
 .tg-shell-topbar .tg-user-menu-panel form{margin:0}
 .tg-shell-topbar .tg-user-menu-panel button{color:#b54747}
 .tg-menu-divider{height:1px;margin:5px 0;background:#edf0f5}
+.tg-display-settings{padding:7px 8px 5px}
+.tg-display-label{display:block;margin:3px 0 7px;color:#8793a4;font-size:9px;font-weight:850;letter-spacing:.09em;text-transform:uppercase}
+.tg-display-options{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:10px}
+.tg-display-options button{width:auto;padding:6px 8px;border:1px solid #e5eaf1;border-radius:7px;background:#f8fafc;color:#526178;font-size:9px}
+.tg-display-options button[aria-pressed="true"]{border-color:#a9bced;background:#eef3ff;color:#315fda;font-weight:800}
+.tg-display-device{display:flex;align-items:center;gap:7px;padding:5px 0;color:#718096;font-size:10px}
+.tg-display-device input{accent-color:#315fda}
+.tg-shell-topbar .tg-user-menu-panel .tg-display-reset{justify-content:center;margin-top:3px;padding:7px;color:#64748b;font-size:10px}
+
 @media(max-width:760px){.tg-shell-topbar{flex-wrap:wrap;padding:10px 13px;gap:10px}.tg-shell-topbar .tg-top-actions{flex:1 1 100%;justify-content:space-between;gap:9px}.tg-shell-topbar .tg-global-search{width:auto;flex:1}.tg-shell-topbar .tg-global-search kbd{display:none}.tg-user-summary{display:none}.tg-search-results{top:100%;right:10px}.tg-shell-topbar .tg-user-menu-panel{right:0}}
 </style>
 <script>
@@ -115,6 +143,47 @@ document.addEventListener('DOMContentLoaded', () => {
   search.addEventListener('focus',()=>{if(panel.childElementCount)panel.hidden=false;});
   search.addEventListener('keydown',event=>{if(event.key==='Escape'){search.value='';panel.hidden=true;search.blur();}if(event.key==='Enter'){const first=panel.querySelector('a');if(first)location.href=first.href;}});
   document.addEventListener('click',event=>{if(!panel.contains(event.target)&&!search.contains(event.target))panel.hidden=true;});
+
+  const menu=document.querySelector('.tg-shell-topbar .tg-user-menu-panel');
+  if(menu && !menu.dataset.displayBound){
+    menu.dataset.displayBound='1';
+    const scaleButtons=[...menu.querySelectorAll('[data-tg-scale]')];
+    const densityButtons=[...menu.querySelectorAll('[data-tg-density]')];
+    const localToggle=menu.querySelector('[data-tg-local]');
+    const scaleKey='tagore-display-scale',densityKey='tagore-display-density';
+    const applyScale=value=>{
+      const scale=String(value||'100');
+      document.documentElement.style.zoom=scale==='100'?'1':(scale+'%');
+      scaleButtons.forEach(button=>button.setAttribute('aria-pressed',button.dataset.tgScale===scale?'true':'false'));
+    };
+    const applyDensity=value=>{
+      const compact=value==='compact';
+      document.body.classList.toggle('tg-compact-ui',compact);
+      densityButtons.forEach(button=>button.setAttribute('aria-pressed',button.dataset.tgDensity===(compact?'compact':'normal')?'true':'false'));
+    };
+    const loadSettings=()=>{
+      applyScale(localStorage.getItem(scaleKey)||'100');
+      applyDensity(localStorage.getItem(densityKey)||'normal');
+    };
+    scaleButtons.forEach(button=>button.addEventListener('click',()=>{
+      applyScale(button.dataset.tgScale);
+      if(localToggle?.checked)localStorage.setItem(scaleKey,button.dataset.tgScale);
+    }));
+    densityButtons.forEach(button=>button.addEventListener('click',()=>{
+      applyDensity(button.dataset.tgDensity);
+      if(localToggle?.checked)localStorage.setItem(densityKey,button.dataset.tgDensity);
+    }));
+    localToggle?.addEventListener('change',()=>{
+      if(!localToggle.checked){localStorage.removeItem(scaleKey);localStorage.removeItem(densityKey);}
+      else {localStorage.setItem(scaleKey,document.documentElement.style.zoom==='1'?'100':document.documentElement.style.zoom.replace('%',''));localStorage.setItem(densityKey,document.body.classList.contains('tg-compact-ui')?'compact':'normal');}
+    });
+    menu.querySelector('[data-tg-reset]')?.addEventListener('click',()=>{
+      localStorage.removeItem(scaleKey);localStorage.removeItem(densityKey);
+      if(localToggle)localToggle.checked=true;
+      applyScale('100');applyDensity('normal');
+    });
+    loadSettings();
+  }
   document.addEventListener('keydown',event=>{if((event.ctrlKey||event.metaKey)&&event.key==='/'){event.preventDefault();search.focus();search.select();}});
 });
 </script>
