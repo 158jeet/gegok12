@@ -73,6 +73,11 @@ document.addEventListener('DOMContentLoaded', () => {
   const render = (payload) => {
     panel.replaceChildren();
     const groups = payload?.groups || [];
+    if (groups.some(group => group.label === 'Browse sections')) {
+      const empty = document.createElement('div'); empty.className='tg-search-result';
+      empty.innerHTML='<strong>No exact match found</strong><small>Browse the available sections for your role below.</small>';
+      panel.appendChild(empty);
+    }
     if (!groups.length) {
       const empty = document.createElement('div'); empty.className='tg-search-result';
       empty.innerHTML='<strong>No exact match found</strong><small>Try a student name, module, or browse the available sections below.</small>';
@@ -93,10 +98,10 @@ document.addEventListener('DOMContentLoaded', () => {
   };
   search.addEventListener('input', () => {
     clearTimeout(timer);
+    const requestId=++activeRequest;
     const q=search.value.trim();
     if(q.length<2){panel.hidden=true;panel.replaceChildren();return;}
     timer=setTimeout(async()=>{
-      const requestId=++activeRequest;
       try{
         const response=await fetch('{{ route('tagore.search') }}?q='+encodeURIComponent(q),{headers:{'Accept':'application/json','X-Requested-With':'XMLHttpRequest'},credentials:'same-origin'});
         if(!response.ok) throw new Error('Search unavailable');
