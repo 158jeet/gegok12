@@ -41,17 +41,7 @@
 <link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261217-sidebar1' }}"><link rel="stylesheet" href="{{ asset('css/fee-analytics.css') . '?v=20261217-fee-analytics1' }}"></head>
 <body class="tg-app tg-accounts-page">
 <div class="tg-shell">
-<header class="tg-topbar">
-  <a class="tg-brand" href="{{ route('tagore.dashboard') }}" style="text-decoration:none">
-    <img class="tg-logo" src="{{ asset('uploads/tgi-logo.webp') }}" alt="Tagore Group of Institutions">
-    <div><strong>Tagore ERP</strong><span>Tagore Group of Institutions</span></div>
-  </a>
-  <div class="tg-top-actions">
-    <label class="tg-search" for="tg-accounts-search" style="display:flex;align-items:center;gap:8px">⌕ <input id="tg-accounts-search" type="search" placeholder="Search this page…" aria-label="Search fee accounts and transactions" autocomplete="off" style="min-width:0;width:190px;border:0;outline:0;background:transparent;color:inherit;font:inherit"></label>
-    <div class="tg-user"><div class="tg-avatar">{{ strtoupper(substr(auth()->user()->name ?? 'T',0,1)) }}</div><span>{{ auth()->user()->name ?? 'User' }}</span></div>
-    <a class="tg-btn" href="{{ route('tagore.dashboard') }}">← Dashboard</a>
-  </div>
-</header>
+@include('tagore.partials.workspace-navigation')
 @if(session('success'))<div class="tg-alert success" role="status">{{ session('success') }}</div>@endif
 @if($errors->any())<div class="tg-alert danger" role="alert">{{ $errors->first() }}</div>@endif
 
