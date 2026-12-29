@@ -76,8 +76,19 @@ class WorkspaceSearchController extends Controller
                 ['Reports & analytics', 'Operational reports and decision support', 'tagore.reports.index', ['OWNER','PRINCIPAL','ACCOUNTS','HR']],
                 ['All operations', 'Browse the role-authorised module directory', 'tagore.operations.index', ['OWNER','PRINCIPAL','COORDINATOR','ACCOUNTS','HR','TEACHER','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE','LIBRARIAN']],
             ];
-            if ($roles->contains('PARENT') && Route::has('tagore.parent.gallery')) {
-                $destinations[] = ['Events & gallery', 'Published campus events and media for your family', 'tagore.parent.gallery', ['PARENT']];
+            if ($roles->contains('PARENT')) {
+                $destinations = array_merge($destinations, [
+                    ['Family dashboard', 'Your linked children, school updates and actions', 'tagore.parent.dashboard', ['PARENT']],
+                    ['Family timetable', 'Weekly class periods and teacher substitutions', 'tagore.parent.timetable', ['PARENT']],
+                    ['Family documents', 'School records shared with your parent account', 'tagore.parent.documents', ['PARENT']],
+                    ['Online exam progress', 'Attempts and published scores for linked children', 'tagore.parent.online-exams', ['PARENT']],
+                    ['Study center', 'Learning resources and course enrolments', 'tagore.parent.study-center', ['PARENT']],
+                    ['Campus visits', 'Request and track school visits', 'tagore.parent.visits', ['PARENT']],
+                    ['Events & gallery', 'Published campus events and media for your family', 'tagore.parent.gallery', ['PARENT']],
+                ]);
+            }
+            if ($roles->contains('STUDENT')) {
+                $destinations[] = ['Student portal', 'Your learning, school updates and personal dashboard', 'tagore.dashboard', ['STUDENT']];
             }
             $matches = [];
             foreach ($destinations as [$title, $subtitle, $routeName, $allowedRoles]) {
