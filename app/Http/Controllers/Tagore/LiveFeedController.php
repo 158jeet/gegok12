@@ -53,6 +53,11 @@ class LiveFeedController extends Controller
             ->where('i.status', 'active')->whereNull('i.deleted_at')
             ->first(['p.id','p.title','p.body','p.group_name','p.attachment_path','p.created_at','i.display_name as institution_name']);
         abort_unless($post, 404);
-        return view('tagore.feed.social-post', compact('post'));
+        $mediaUrl = null;
+        if (trim((string) $post->attachment_path) !== '') {
+            $path = trim((string) $post->attachment_path);
+            $mediaUrl = preg_match('/^https?:\\/\\//i', $path) ? $path : Storage::url(ltrim($path, '/'));
+        }
+        return view('tagore.feed.social-post', compact('post', 'mediaUrl'));
     }
 }
