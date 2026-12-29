@@ -75,7 +75,7 @@
 .tg-user-menu-identity{display:flex;align-items:center;gap:10px;padding:8px 8px 12px;border-bottom:1px solid #edf0f5;margin-bottom:6px}
 .tg-user-menu-identity>span:last-child{display:flex;flex-direction:column;gap:3px;min-width:0}
 .tg-user-menu-identity strong{color:#25364c;font-size:12px}
-.tg-shell-topbar .tg-user-menu-panel>a,.tg-shell-topbar .tg-shell-topbar .tg-user-menu-panel button{display:flex;align-items:center;gap:10px;width:100%;padding:10px;border:0;border-radius:8px;background:transparent;color:#415168;font:inherit;font-size:11px;text-align:left;text-decoration:none;cursor:pointer}
+.tg-shell-topbar .tg-user-menu-panel>a,.tg-shell-topbar .tg-user-menu-panel button{display:flex;align-items:center;gap:10px;width:100%;padding:10px;border:0;border-radius:8px;background:transparent;color:#415168;font:inherit;font-size:11px;text-align:left;text-decoration:none;cursor:pointer}
 .tg-shell-topbar .tg-user-menu-panel>a:hover,.tg-shell-topbar .tg-user-menu-panel button:hover{background:#f3f6fb}
 .tg-shell-topbar .tg-user-menu-panel form{margin:0}
 .tg-shell-topbar .tg-user-menu-panel form button{color:#b54747}
