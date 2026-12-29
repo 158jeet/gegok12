@@ -2,7 +2,7 @@
 @section('base-content')
 <link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261225-parent-visits1' }}">
 <div class="tg-app"><div class="tg-shell">
-  <header class="tg-topbar"><div class="tg-brand"><div><strong>Tagore Group</strong><span>{{ $isParent ? 'Family portal · campus visits' : 'Campus visit approvals' }}</span></div></div><div class="tg-actions">@if($isParent)<a class="tg-btn" href="{{ route('tagore.parent.dashboard') }}">Parent home</a>@else<a class="tg-btn" href="{{ route('tagore.dashboard') }}">Workspace</a>@endif<a class="tg-btn" href="{{ route('tagore.parent.visits') }}">Refresh</a></div></header>
+  
   @if(session('success'))<div class="tg-card" role="status">{{ session('success') }}</div>@endif
   @if($errors->any())<div class="tg-card" role="alert" style="border-color:#e5a6a6;color:#9b1c1c"><strong>Check the visit request details:</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif
   @if($isParent)
