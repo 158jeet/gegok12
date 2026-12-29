@@ -13,7 +13,8 @@ body.tg-app.tg-standalone-module .panel table th{background:#f8fafc!important;co
 body.tg-app.tg-standalone-module .panel table td{color:#172033!important}
 </style></head>
 <body class="tg-app tg-standalone-module">
-<div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div><main class="shell"><header class="panel"><h1>JEE / NEET CBT Management</h1><a href="{{ route('tagore.dashboard') }}">Back to dashboard</a></header>
+<div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div>
+@include('tagore.partials.workspace-navigation')<main class="shell"><header class="panel"><h1>JEE / NEET CBT Management</h1><a href="{{ route('tagore.dashboard') }}">Back to dashboard</a></header>
 <div id="notice" class="panel muted">Create a question bank, add or import questions, then assemble and publish an exam. Publishing locks the exam questions.</div>
 <div class="grid"><section class="panel"><h2>Question banks</h2><form id="bank"><label>Institution ID<input name="institution_id" type="number" min="1" required></label><label>Academic year ID (optional)<input name="academic_year_id" type="number" min="1"></label><label>Bank name<input name="name" required maxlength="160"></label><label>Exam track<select name="exam_track"><option>JEE_MAIN</option><option>JEE_ADVANCED</option><option>NEET</option></select></label><button>Create bank</button></form>
 <h3>Existing banks</h3>@foreach($banks as $bank)<div class="item"><strong>{{ $bank->name }}</strong> · {{ $bank->exam_track }} · ID {{ $bank->id }}</div>@endforeach</section>
