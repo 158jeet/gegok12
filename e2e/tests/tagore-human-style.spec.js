@@ -162,7 +162,7 @@ test.describe('Tagore ERP human-style authenticated UI', () => {
         await expect(accountMenu.getByText('Edit profile')).toBeVisible();
         await expect(accountMenu.getByText('Compact layout')).toBeVisible();
         await expect(accountMenu.getByText('Higher contrast')).toBeVisible();
-        await expect(accountMenu.getByRole('button', { name: /logout/i })).toBeVisible();
+        await expect(accountMenu.getByRole('button', { name: /log\\s*out/i })).toBeVisible();
       }
     });
   }
