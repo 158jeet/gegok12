@@ -2,7 +2,7 @@
 @section('base-content')
 <link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261226-parent-online-exams1' }}">
 <div class="tg-app"><div class="tg-shell">
-  <header class="tg-topbar"><div class="tg-brand"><div><strong>Tagore Group</strong><span>Family learning</span></div></div><div class="tg-actions"><a class="tg-btn" href="{{ route('tagore.parent.dashboard') }}">Parent home</a><a class="tg-btn primary" href="{{ route('tagore.parent.online-exams') }}">Refresh</a></div></header>
+  
   <section class="tg-hero"><div><span class="tg-eyebrow">Family workspace</span><h1>Online exam progress</h1><p>Review online examination attempts and published scores for your linked children. This is a read-only parent view.</p></div></section>
   <section class="tg-grid" style="grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px">
     <article class="tg-card"><span class="tg-muted">Linked children</span><h2>{{ $children->count() }}</h2></article>
