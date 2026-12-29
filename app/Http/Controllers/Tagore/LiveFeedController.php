@@ -134,8 +134,10 @@ class LiveFeedController extends Controller
         }
         $notice = $query->first(['n.id','n.title','n.description','n.attachment_file','n.type','n.publish_date','n.expire_date','n.school_id']);
         abort_unless($notice, 404);
-        $attachmentUrl = trim((string) $notice->attachment_file) !== ''
-            ? Storage::url(ltrim((string) $notice->attachment_file, '/')) : null;
+        $attachmentPath = trim((string) $notice->attachment_file);
+        $attachmentUrl = $attachmentPath === '' ? null : (filter_var($attachmentPath, FILTER_VALIDATE_URL)
+            && in_array(strtolower((string) parse_url($attachmentPath, PHP_URL_SCHEME)), ['http', 'https'], true)
+            ? $attachmentPath : Storage::url(ltrim($attachmentPath, '/')));
         return view('tagore.feed.notice', compact('notice', 'attachmentUrl'));
     }
 
@@ -211,7 +213,10 @@ class LiveFeedController extends Controller
         abort_unless($event, 404);
         $galleryPath = DB::table('event_galleries')->where('event_id', $event->id)->orderByDesc('id')->value('path');
         $mediaPath = $galleryPath ?: $event->image;
-        $mediaUrl = trim((string) $mediaPath) !== '' ? Storage::url(ltrim((string) $mediaPath, '/')) : null;
+        $mediaPath = trim((string) $mediaPath);
+        $mediaUrl = $mediaPath === '' ? null : (filter_var($mediaPath, FILTER_VALIDATE_URL)
+            && in_array(strtolower((string) parse_url($mediaPath, PHP_URL_SCHEME)), ['http', 'https'], true)
+            ? $mediaPath : Storage::url(ltrim($mediaPath, '/')));
         $externalUrl = filter_var((string) $event->url, FILTER_VALIDATE_URL)
             && in_array(strtolower((string) parse_url((string) $event->url, PHP_URL_SCHEME)), ['http', 'https'], true)
             ? $event->url : null;
