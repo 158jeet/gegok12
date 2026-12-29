@@ -165,7 +165,7 @@ class LiveFeedService
                 $notice->excerpt = mb_strlen($notice->excerpt) > 180 ? mb_substr($notice->excerpt, 0, 177) . '…' : $notice->excerpt;
                 $notice->external_url = null;
                 $notice->is_external = false;
-                $notice->href = rtrim($feedUrl ?: route('tagore.dashboard'), '/') . '#live-feed-item-' . $notice->feed_key;
+                $notice->href = route('tagore.feed.notice.show', ['noticeId' => $notice->id]);
 
                 return $notice;
             });
