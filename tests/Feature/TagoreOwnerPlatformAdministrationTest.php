@@ -185,6 +185,63 @@ class TagoreOwnerPlatformAdministrationTest extends TestCase
             ->assertDontSee('Draft content must remain private until publication.');
     }
 
+    public function test_parent_feed_hides_teacher_only_notices(): void
+    {
+        $institution = DB::table('tagore_institutions')
+            ->where('status', 'active')->whereNull('deleted_at')->orderBy('id')->first();
+        $this->assertNotNull($institution);
+
+        $parent = User::factory()->create([
+            'school_id' => $institution->school_id,
+            'usergroup_id' => 7,
+            'status' => 'active',
+            'name' => 'QA Feed Parent',
+            'email' => 'qa-feed-parent-' . bin2hex(random_bytes(4)) . '@tagore-demo.local',
+        ]);
+        $student = User::factory()->create([
+            'school_id' => $institution->school_id,
+            'usergroup_id' => 6,
+            'status' => 'active',
+            'name' => 'QA Feed Student',
+            'email' => 'qa-feed-student-' . bin2hex(random_bytes(4)) . '@tagore-demo.local',
+        ]);
+        DB::table('tagore_parent_students')->insert([
+            'parent_user_id' => $parent->id,
+            'student_id' => $student->id,
+            'relationship' => 'parent',
+            'status' => 'active',
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $academicYearId = (int) DB::table('academic_years')->where('school_id', $institution->school_id)
+            ->where('status', 1)->whereNull('deleted_at')->orderByDesc('id')->value('id');
+        $this->assertGreaterThan(0, $academicYearId);
+        foreach (['school', 'teacher'] as $type) {
+            DB::table('notice_board')->insert([
+                'school_id' => $institution->school_id,
+                'academic_year_id' => $academicYearId,
+                'standardLink_id' => null,
+                'background_id' => null,
+                'type' => $type,
+                'title' => $type === 'school' ? 'QA family-visible announcement' : 'QA teacher-only announcement',
+                'publish_date' => now()->subMinute(),
+                'expire_date' => now()->addDays(7),
+                'description' => 'Audience scope verification for ' . $type . ' notice.',
+                'attachment_file' => null,
+                'status' => 1,
+                'created_at' => now(),
+                'updated_at' => now(),
+            ]);
+        }
+
+        $this->actingAs($parent)
+            ->get(route('tagore.dashboard'))
+            ->assertOk()
+            ->assertSee('QA family-visible announcement')
+            ->assertDontSee('QA teacher-only announcement');
+    }
+
     private function secondActiveInstitution(): int
     {
         $activeIds = DB::table('tagore_institutions')
