@@ -12,13 +12,7 @@
 <body class="tg-app tg-standalone-module">
 <div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div>
 <div class="wrap">
-    <header class="tg-topbar">
-      <a class="tg-brand" href="{{ route('tagore.dashboard') }}" style="text-decoration:none">
-        <img class="tg-logo" src="{{ asset('uploads/tgi-logo.webp') }}" alt="Tagore Group of Institutions">
-        <div><strong>Tagore ERP</strong><span>Administration workspace</span></div>
-      </a>
-      <a class="tg-btn" href="{{ route('tagore.dashboard') }}">← Dashboard</a>
-    </header>
+    @include('tagore.partials.workspace-navigation')
     <h1>Tagore Administration</h1>
     <p class="muted">Group, institution, academic-year and role administration. Owner access only.</p>
     @if(session('success'))<div class="msg">{{ session('success') }}</div>@endif
