@@ -754,7 +754,8 @@ test('role dashboards expose the shared workspace shell, live ticker, profile me
   for (const role of roles) {
     await authenticate(page, role);
     await expect(page.locator('#live-feed')).toBeVisible();
-    await expect(page.locator('.tg-live-ticker')).toBeVisible();\n    await expect(page.getByRole('searchbox', { name: 'Search Tagore ERP' })).toBeVisible();
+    await expect(page.locator('.tg-live-ticker')).toBeVisible();
+    await expect(page.getByRole('searchbox', { name: 'Search Tagore ERP' })).toBeVisible();
     await expect.poll(() => page.locator('.tg-side-group').count()).toBeGreaterThan(0);
     await expect(page.locator('.tg-user-menu')).toBeVisible();
     await page.locator('.tg-user-menu > summary').click();
