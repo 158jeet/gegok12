@@ -57,6 +57,7 @@ class WorkspaceSearchController extends Controller
             if ($items) $groups[] = ['label' => $label, 'items' => $items];
         };
 
+        $destinations = [];
         if (mb_strlen($term) >= 2) {
             $destinations = [
                 ['Student directory', 'Search authorised student records and profiles', 'tagore.students.index', ['OWNER','PRINCIPAL','BRANCH_ADMIN','COORDINATOR','TEACHER','ACCOUNTS','CASHIER']],
@@ -117,11 +118,16 @@ class WorkspaceSearchController extends Controller
             $browseUrl = $roles->contains('PARENT') ? route('tagore.parent.dashboard')
                 : ($roles->contains('STUDENT') ? route('tagore.dashboard')
                 : ($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR','ACCOUNTS','HR','TEACHER','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE','LIBRARIAN'])->isNotEmpty() && Route::has('tagore.operations.index') ? route('tagore.operations.index') : route('tagore.dashboard')));
-            $groups[] = ['label' => 'Browse', 'items' => [[
+            $browseItems = [[
                 'title' => 'Browse your workspace',
                 'subtitle' => 'Open the sections and tools available to your role',
                 'url' => $browseUrl,
-            ]]];
+            ]];
+            foreach ($destinations as [$title, $subtitle, $routeName, $allowedRoles]) {
+                if ($roles->intersect($allowedRoles)->isEmpty() || !Route::has($routeName)) continue;
+                $browseItems[] = ['title' => $title, 'subtitle' => $subtitle, 'url' => route($routeName)];
+            }
+            $groups[] = ['label' => 'Browse sections', 'items' => array_slice($browseItems, 0, 30)];
         }
         return response()->json(['groups' => $groups]);
     }
