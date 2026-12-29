@@ -7,7 +7,7 @@
           <a class="tg-live-ticker-item" href="{{ $item->href }}" @if($item->is_external) target="_blank" rel="noopener noreferrer" @endif>
             <span class="tg-live-ticker-category">{{ ucfirst($item->category ?: 'Update') }}</span>
             <span class="tg-live-ticker-title">{{ $item->title }}</span>
-            <span class="tg-live-ticker-time">{{ \\Illuminate\\Support\\Carbon::parse($item->published_at)->diffForHumans() }}</span>
+            <span class="tg-live-ticker-time">{{ \Illuminate\Support\Carbon::parse($item->published_at)->diffForHumans() }}</span>
           </a>
           <span class="tg-live-ticker-separator" aria-hidden="true">◆</span>
         @endforeach
@@ -15,7 +15,7 @@
           <a class="tg-live-ticker-item" href="{{ $item->href }}" tabindex="-1" aria-hidden="true">
             <span class="tg-live-ticker-category">{{ ucfirst($item->category ?: 'Update') }}</span>
             <span class="tg-live-ticker-title">{{ $item->title }}</span>
-            <span class="tg-live-ticker-time">{{ \\Illuminate\\Support\\Carbon::parse($item->published_at)->diffForHumans() }}</span>
+            <span class="tg-live-ticker-time">{{ \Illuminate\Support\Carbon::parse($item->published_at)->diffForHumans() }}</span>
           </a>
           <span class="tg-live-ticker-separator" aria-hidden="true">◆</span>
         @endforeach
