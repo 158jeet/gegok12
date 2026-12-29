@@ -159,7 +159,7 @@ test.describe('Tagore ERP human-style authenticated UI', () => {
         await expect(page.locator('.tg-side-group').first(), role + ' sidebar should use collapsible sections').toBeVisible();
         const accountMenu = page.locator('details.tg-user-menu');
         await expect(accountMenu, role + ' account menu should render').toBeVisible();
-        await expect(accountMenu.locator('.tg-avatar')).toBeVisible();
+        await expect(accountMenu.locator('summary .tg-avatar')).toBeVisible();
         await accountMenu.locator('summary').click();
         await expect(accountMenu.getByText('Profile & account settings')).toBeVisible();
         await expect(accountMenu.getByText('Preferences')).toBeVisible();
