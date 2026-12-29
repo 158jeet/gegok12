@@ -785,6 +785,20 @@ test('role dashboards expose the shared workspace shell, live ticker, profile me
       await expect(page.locator('.tg-live-ticker')).toBeVisible();
       await expect(page.getByRole('searchbox', { name: 'Search Tagore ERP' })).toBeVisible();
     }
+    if (role === 'teacher') {
+      const staffResponse = await page.goto('/tagore/staff/me', { waitUntil: 'domcontentloaded' });
+      expect(staffResponse?.status()).toBe(200);
+      await expect(page.locator('.tg-shell-topbar')).toBeVisible();
+      await expect(page.getByRole('searchbox', { name: 'Search Tagore ERP' })).toBeVisible();
+    }
+    if (role === 'owner') {
+      for (const path of ['/tagore/staff/leave', '/tagore/olympiad']) {
+        const standaloneResponse = await page.goto(path, { waitUntil: 'domcontentloaded' });
+        expect(standaloneResponse?.status(), path + ' should render').toBe(200);
+        await expect(page.locator('.tg-shell-topbar')).toBeVisible();
+        await expect(page.getByRole('searchbox', { name: 'Search Tagore ERP' })).toBeVisible();
+      }
+    }
   }
 
   await authenticate(page, 'owner');
