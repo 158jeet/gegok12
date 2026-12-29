@@ -70,6 +70,10 @@
     </div>
   </section>
 
+  <div class="tg-accounts-tools" style="margin:0 0 14px">
+    <input id="tg-accounts-search" type="search" placeholder="Search fee accounts and transactions…" aria-label="Search fee accounts and transactions" autocomplete="off">
+    <span class="tg-accounts-subtle">Search the balances, receipts and reconciliation tables on this page.</span>
+  </div>
   <section class="tg-grid" aria-label="Fee summary">
     <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Gross fees</span><span class="tg-kpi-icon">₹</span></div><div class="tg-kpi-value">₹{{ number_format($summary->gross ?? 0,0) }}</div><div class="tg-kpi-meta">Before reductions</div></div>
     <div class="tg-card tg-kpi"><div class="tg-kpi-top"><span class="tg-kpi-label">Discounts</span><span class="tg-kpi-icon">↘</span></div><div class="tg-kpi-value">₹{{ number_format($summary->discount ?? 0,0) }}</div><div class="tg-kpi-meta">Configured fee discounts</div></div>
