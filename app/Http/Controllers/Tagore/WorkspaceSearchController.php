@@ -63,10 +63,10 @@ class WorkspaceSearchController extends Controller
                 ['Admissions pipeline', 'Enquiries, follow-ups and enrolment', 'tagore.admissions.index', ['OWNER','PRINCIPAL','BRANCH_ADMIN','COORDINATOR','CRM_MANAGER','ADMISSIONS','TELECALLER','MARKETING']],
                 ['Examinations & results', 'Exam schedules, marks and published results', 'tagore.examinations.index', ['OWNER','PRINCIPAL','COORDINATOR','TEACHER']],
                 ['Work management', 'Tasks, assignments and approvals', 'tagore.tasks.index', ['OWNER','PRINCIPAL','BRANCH_ADMIN','COORDINATOR']],
-                ['Fee management', 'Fee structures, demands and assignments', 'tagore.accounts.fees.manage', ['OWNER','PRINCIPAL','COORDINATOR','ACCOUNTS','CASHIER']],
+                ['Fee management', 'Fee structures, demands and assignments', 'tagore.fees.manage', ['OWNER','PRINCIPAL','COORDINATOR','ACCOUNTS','CASHIER']],
                 ['Accounts & collection', 'Collections, receipts and reconciliation', 'tagore.fees.accounts', ['OWNER','PRINCIPAL','COORDINATOR','ACCOUNTS','CASHIER']],
                 ['Payroll management', 'Payroll runs, approvals and payslips', 'tagore.payroll.index', ['OWNER','ACCOUNTS','HR']],
-                ['My staff workspace', 'Personal staff actions and leave', 'tagore.staff.me', ['OWNER','PRINCIPAL','COORDINATOR','TEACHER','ACCOUNTS','HR']],
+                ['My staff workspace', 'Personal staff actions and leave', 'tagore.staff.self', ['OWNER','PRINCIPAL','COORDINATOR','TEACHER','ACCOUNTS','HR']],
                 ['Hostel & boarding', 'Residents, roll call, mess and laundry', 'tagore.hostel.index', ['OWNER','PRINCIPAL','HOSTEL_SUPERINTENDENT','WARDEN','MESS_INCHARGE']],
                 ['Transport & fleet', 'Vehicles, routes and trip register', 'tagore.transport.index', ['OWNER','PRINCIPAL','TRANSPORT','TRANSPORT_INCHARGE']],
                 ['Inventory & assets', 'Stock, purchasing and asset records', 'tagore.inventory.index', ['OWNER','PRINCIPAL','ACCOUNTS','STORE_INCHARGE']],
@@ -83,7 +83,7 @@ class WorkspaceSearchController extends Controller
             }
             $addGroup('Workspace', array_slice($matches, 0, 8));
 
-            if ($roles->intersect(['OWNER','PRINCIPAL','BRANCH_ADMIN','COORDINATOR','TEACHER','ACCOUNTS','CASHIER'])->isNotEmpty() && $institutionIds->isNotEmpty()) {
+            if ($roles->intersect(['OWNER','PRINCIPAL','BRANCH_ADMIN','COORDINATOR','TEACHER','ACCOUNTS','CASHIER','PARENT'])->isNotEmpty() && $institutionIds->isNotEmpty()) {
                 $students = DB::table('users as u')->join('student_academics as sa', 'sa.user_id', '=', 'u.id')
                     ->join('tagore_institutions as i', 'i.school_id', '=', 'sa.school_id')
                     ->whereIn('i.id', $institutionIds)->where('u.usergroup_id', 6)->where('u.status', 'active')
