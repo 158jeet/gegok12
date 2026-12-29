@@ -2,11 +2,7 @@
 @section('base-content')
 <link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261220-undo-center' }}">
 <div class="tg-app"><div class="tg-shell">
-  <header class="tg-topbar">
-    <a class="tg-brand" href="{{ route('tagore.dashboard') }}" style="text-decoration:none"><img class="tg-logo" src="{{ asset('uploads/tgi-logo.webp') }}" alt="Tagore Group of Institutions"><div><strong>Tagore ERP</strong><span>Operations Undo Center</span></div></a>
-    <a class="tg-btn" href="{{ route('tagore.operations.index') }}">Operations</a>
-    <a class="tg-btn" href="{{ route('tagore.dashboard') }}">ERP Home</a>
-  </header>
+  
   @if(session('success'))<div class="tg-alert success">{{ session('success') }}</div>@endif
   @if($errors->any())<div class="tg-alert danger">{{ $errors->first() }}</div>@endif
   <section class="tg-hero"><div><span class="tg-eyebrow">Owner governance</span><h1>Operations Undo Center</h1><p>Reverse supported Operations Hub record changes from their recorded audit snapshots. This does not reverse student, fee, payroll or academic workflows. Newer edits must be reversed first.</p></div></section>
