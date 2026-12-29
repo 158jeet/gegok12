@@ -1,5 +1,6 @@
+<div id="live-feed">
 @if(($items ?? collect())->isNotEmpty())
-  <section class="tg-live-ticker" id="live-feed" aria-label="Latest school updates">
+  <section class="tg-live-ticker" aria-label="Latest school updates">
     <span class="tg-live-ticker-label"><span class="tg-live-ticker-dot" aria-hidden="true"></span> LIVE</span>
     <div class="tg-live-ticker-window">
       <div class="tg-live-ticker-track">
@@ -24,11 +25,12 @@
     <a class="tg-live-ticker-all" href="{{ $feedHome ?? route('tagore.dashboard') }}#live-feed" aria-label="Open all school updates">All updates <span aria-hidden="true">↗</span></a>
   </section>
 @else
-  <section class="tg-live-ticker tg-live-ticker-empty" id="live-feed" aria-label="School updates">
+  <section class="tg-live-ticker tg-live-ticker-empty" aria-label="School updates">
     <span class="tg-live-ticker-label"><span class="tg-live-ticker-dot" aria-hidden="true"></span> LIVE</span>
     <span class="tg-live-ticker-empty-text">School announcements, events and published social updates will appear here.</span>
   </section>
 @endif
+</div>
 <style>
 .tg-live-ticker{display:flex;align-items:center;gap:0;width:100%;min-width:0;height:46px;margin:0 0 18px;overflow:hidden;border:1px solid #e5eaf1;border-radius:11px;background:#fff;box-shadow:0 2px 8px rgba(25,42,70,.035)}
 .tg-live-ticker-label{display:flex;flex:0 0 auto;align-items:center;gap:7px;height:100%;padding:0 14px;background:#172b4d;color:#fff;font-size:10px;font-weight:850;letter-spacing:.11em}
