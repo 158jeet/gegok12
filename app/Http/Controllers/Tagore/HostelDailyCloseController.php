@@ -94,7 +94,7 @@ class HostelDailyCloseController extends Controller
             $existing = DB::table('tagore_hostel_daily_closes')->where('institution_id', $institutionId)
                 ->whereDate('close_date', $data['close_date'])->lockForUpdate()->exists();
             abort_if($existing, 409, 'This institution day has already been closed.');
-            DB::table('tagore_hostel_daily_closes')->insert($snapshot + [
+            $closeId = DB::table('tagore_hostel_daily_closes')->insertGetId($snapshot + [
                 'institution_id' => $institutionId,
                 'close_date' => $data['close_date'],
                 'attendance_reviewed' => true,
@@ -113,13 +113,25 @@ class HostelDailyCloseController extends Controller
                 'actor_user_id' => $request->user()->id,
                 'event_type' => 'HOSTEL_DAILY_CLOSE_RECORDED',
                 'subject_type' => 'hostel_daily_close',
-                'subject_id' => DB::getPdo()->lastInsertId(),
+                'subject_id' => $closeId,
                 'payload_json' => json_encode($snapshot, JSON_THROW_ON_ERROR),
                 'occurred_at' => now(),
             ]);
         });
         return redirect()->route('tagore.hostel.daily-close.index', ['institution_id' => $institutionId, 'close_date' => $data['close_date']])
             ->with('success', 'Hostel daily close recorded with the operating snapshot and exception notes.');
+    }
+
+    public function myLaundry(Request $request): View
+    {
+        $tickets = DB::table('tagore_hostel_laundry_tickets as l')
+            ->join('tagore_institutions as i', 'i.id', '=', 'l.institution_id')
+            ->where('l.student_id', $request->user()->id)
+            ->whereNull('i.deleted_at')
+            ->orderByDesc('l.created_at')
+            ->limit(100)
+            ->get(['l.*', 'i.display_name as institution_name']);
+        return view('tagore.hostel-daily-close.my-laundry', compact('tickets'));
     }
 
     public function acknowledgeLaundry(Request $request, int $ticketId)
