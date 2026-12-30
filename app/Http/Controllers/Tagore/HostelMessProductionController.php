@@ -54,6 +54,7 @@ class HostelMessProductionController extends Controller
     {
         [$roles,$ids]=$this->scope($request);
         abort_unless($roles->intersect(['OWNER','PRINCIPAL','HOSTEL','HOSTEL_SUPERINTENDENT','MESS_INCHARGE'])->isNotEmpty(),403);
+        $request->merge(['lines'=>collect($request->input('lines',[]))->filter(fn($line)=>filled($line['stock_item_id']??null) && filled($line['quantity_per_batch']??null))->values()->all()]);
         $d=$request->validate([
             'institution_id'=>'required|integer','name'=>'required|string|max:160','meal_slot'=>'required|in:breakfast,lunch,evening_snacks,dinner',
             'serving_unit'=>'required|string|max:40','base_servings'=>'required|integer|min:1|max:100000',
@@ -62,6 +63,7 @@ class HostelMessProductionController extends Controller
         ]);
         abort_unless(in_array((int)$d['institution_id'],$ids,true),403);
         DB::transaction(function()use($d,$request){
+            abort_if(DB::table('tagore_hostel_mess_recipes')->where('institution_id',$d['institution_id'])->whereRaw('LOWER(name)=?', [mb_strtolower(trim($d['name']))])->exists(),422,'A recipe with this name already exists in the institution.');
             foreach($d['lines'] as $line) abort_unless(DB::table('tagore_hostel_mess_stock_items')->where('id',$line['stock_item_id'])->where('institution_id',$d['institution_id'])->where('status','active')->exists(),422,'Recipe ingredients must be active stock items in the selected institution.');
             $id=DB::table('tagore_hostel_mess_recipes')->insertGetId([
                 'institution_id'=>$d['institution_id'],'name'=>trim($d['name']),'meal_slot'=>$d['meal_slot'],
