@@ -1,11 +1,11 @@
 <?php
 
-namespace App\\Http\\Controllers\\Tagore;
+namespace App\Http\Controllers\Tagore;
 
-use App\\Http\\Controllers\\Controller;
-use Illuminate\\Http\\Request;
-use Illuminate\\Support\\Facades\\DB;
-use Illuminate\\View\\View;
+use App\Http\Controllers\Controller;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\View\View;
 
 class HostelDailyCloseController extends Controller
 {
@@ -56,7 +56,7 @@ class HostelDailyCloseController extends Controller
         abort_unless(in_array($institutionId, $ids, true), 403);
         $institutions = DB::table('tagore_institutions')->whereIn('id', $ids)->where('status', 'active')->orderBy('display_name')->get(['id', 'display_name']);
         $date = $request->query('close_date', today()->toDateString());
-        abort_unless(preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $date) === 1, 422);
+        abort_unless(preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) === 1, 422);
         $snapshot = $this->snapshot($institutionId, $date);
         $closes = DB::table('tagore_hostel_daily_closes as c')->join('users as u', 'u.id', '=', 'c.closed_by')
             ->where('c.institution_id', $institutionId)->orderByDesc('c.close_date')->limit(30)
