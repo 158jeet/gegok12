@@ -99,7 +99,7 @@ class HostelMessProductionController extends Controller
                 $item=DB::table('tagore_hostel_mess_stock_items')->where('id',$line->stock_item_id)->where('institution_id',$d['institution_id'])->lockForUpdate()->first();
                 abort_unless($item && $item->status==='active',422,'A recipe ingredient is no longer active.');
                 $qty=round((float)$line->quantity_per_batch*((int)$d['servings']/(int)$recipe->base_servings),3);
-                abort_if($qty<=0 || (float)$item->quantity+0.0001<$qty,422,'Insufficient stock for '.$item->name.'. No production was posted.');
+                if($qty<=0 || (float)$item->quantity+0.0001<$qty) throw ValidationException::withMessages(['servings'=>'Insufficient stock for '.$item->name.'. No production was posted.']);
                 $lineCost=round($qty*(float)$item->unit_cost,2);$cost+=$lineCost;
                 $deductions[]=[$item,$qty,$lineCost];
             }
