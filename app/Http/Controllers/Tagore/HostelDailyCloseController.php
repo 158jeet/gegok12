@@ -87,6 +87,7 @@ class HostelDailyCloseController extends Controller
             'incidents_reviewed' => 'required|accepted',
             'laundry_reviewed' => 'required|accepted',
             'hygiene_checked' => 'required|accepted',
+            'hygiene_evidence' => 'required|string|min:20|max:2000',
             'exceptions_and_actions' => 'nullable|string|max:5000',
         ]);
         $institutionId = (int) $data['institution_id'];
@@ -110,6 +111,7 @@ class HostelDailyCloseController extends Controller
                 'incidents_reviewed' => true,
                 'laundry_reviewed' => true,
                 'hygiene_checked' => true,
+                'hygiene_evidence' => $data['hygiene_evidence'],
                 'exceptions_and_actions' => $data['exceptions_and_actions'] ?? null,
                 'closed_by' => $request->user()->id,
                 'closed_at' => now(),
