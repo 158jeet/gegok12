@@ -91,7 +91,7 @@ class TagoreHostelDailyCloseTest extends TestCase
             'laundry_reviewed' => '1', 'hygiene_checked' => '1',
             'hygiene_evidence' => 'Kitchen and dining hall inspected; washrooms cleaned and supplies replenished.',
         ];
-        $this->actingAs($owner)->from(route('tagore.hostel.daily-close.index'))->post(route('tagore.hostel.daily-close.store'), $payload)
+        $this->actingAs($owner)->from(route('tagore.hostel.daily-close.index', ['institution_id' => $institution->id, 'close_date' => today()->toDateString()]))->post(route('tagore.hostel.daily-close.store'), $payload)
             ->assertRedirect(route('tagore.hostel.daily-close.index', ['institution_id' => $institution->id, 'close_date' => today()->toDateString()]))
             ->assertSessionHasErrors('exceptions_and_actions');
         $this->assertDatabaseMissing('tagore_hostel_daily_closes', [
