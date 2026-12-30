@@ -44,6 +44,7 @@
             <label class="tg-field" style="display:flex;align-items:center;gap:9px"><input type="checkbox" name="{{ $key }}" value="1" required style="width:auto"> {{ $label }}</label>
           @endforeach
         </div>
+        <label class="tg-field"><span>Hygiene inspection evidence (areas checked, cleaning status, corrective action; required)</span><textarea name="hygiene_evidence" rows="3" minlength="20" maxlength="2000" required placeholder="Example: Kitchen, dining hall, washrooms and common corridors inspected; dining hall sanitised after lunch; washroom supplies replenished."></textarea></label>
         <label class="tg-field"><span>Exceptions, corrective action and responsible person (required when any exception remains)</span><textarea name="exceptions_and_actions" rows="4" maxlength="5000" placeholder="Example: Night roll call missing for 2 residents — Warden to reconcile before 9:00 AM."></textarea></label>
         <button class="tg-btn primary">Record and lock daily close</button>
       </form>
