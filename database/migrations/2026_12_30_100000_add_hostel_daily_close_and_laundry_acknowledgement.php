@@ -30,6 +30,7 @@ return new class extends Migration {
             $table->boolean('incidents_reviewed');
             $table->boolean('laundry_reviewed');
             $table->boolean('hygiene_checked');
+            $table->text('hygiene_evidence');
             $table->text('exceptions_and_actions')->nullable();
             $table->unsignedInteger('closed_by');
             $table->foreign('closed_by')->references('id')->on('users')->restrictOnDelete();
