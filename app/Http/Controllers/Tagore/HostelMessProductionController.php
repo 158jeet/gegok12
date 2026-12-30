@@ -111,7 +111,7 @@ class HostelMessProductionController extends Controller
                 DB::table('tagore_hostel_mess_stock_items')->where('id',$item->id)->update(['quantity'=>round((float)$item->quantity-$qty,3),'updated_at'=>now()]);
                 DB::table('tagore_hostel_mess_stock_movements')->insert([
                     'institution_id'=>$d['institution_id'],'stock_item_id'=>$item->id,'movement_type'=>'consumed',
-                    'quantity'=>$qty,'unit_cost'=>$item->unit_cost,'reference'=>'MEAL-RUN-'.$runId,
+                    'quantity'=>$qty,'unit_cost'=>$item->unit_cost,'reference'=>'MEAL-RUN-'.$runId,'performed_by'=>$request->user()->id,
                     'notes'=>'Recipe '.$recipe->name.'; '.$d['servings'].' servings; cost INR '.$lineCost,
                     'created_at'=>now(),'updated_at'=>now(),
                 ]);
