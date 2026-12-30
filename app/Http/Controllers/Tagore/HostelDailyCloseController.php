@@ -73,7 +73,7 @@ class HostelDailyCloseController extends Controller
         [, $ids] = $this->scope($request);
         $data = $request->validate([
             'institution_id' => 'required|integer',
-            'close_date' => 'required|date|before_or_equal:today',
+            'close_date' => 'required|date|date_equals:today',
             'attendance_reviewed' => 'required|accepted',
             'outpasses_reviewed' => 'required|accepted',
             'incidents_reviewed' => 'required|accepted',
@@ -124,6 +124,7 @@ class HostelDailyCloseController extends Controller
 
     public function myLaundry(Request $request): View
     {
+        abort_unless((int) $request->user()->usergroup_id === 6, 403);
         $tickets = DB::table('tagore_hostel_laundry_tickets as l')
             ->join('tagore_institutions as i', 'i.id', '=', 'l.institution_id')
             ->where('l.student_id', $request->user()->id)
@@ -136,6 +137,7 @@ class HostelDailyCloseController extends Controller
 
     public function acknowledgeLaundry(Request $request, int $ticketId)
     {
+        abort_unless((int) $request->user()->usergroup_id === 6, 403);
         $ticket = DB::table('tagore_hostel_laundry_tickets')->where('id', $ticketId)->first();
         abort_unless($ticket && (int) $ticket->student_id === (int) $request->user()->id, 404);
         abort_unless($ticket->status === 'returned', 409, 'Laundry can only be acknowledged after staff mark it returned.');
