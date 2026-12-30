@@ -35,8 +35,17 @@ class HostelDailyCloseController extends Controller
         $residents = DB::table('tagore_hostel_allocations as a')
             ->join('tagore_hostel_rooms as r', 'r.id', '=', 'a.room_id')
             ->where('r.institution_id', $institutionId)->where('a.status', 'active')->count();
-        $recorded = DB::table('tagore_hostel_roll_calls')->where('institution_id', $institutionId)
-            ->whereDate('attendance_date', $date)->count();
+        $activeStudentIds = DB::table('tagore_hostel_allocations as a')
+            ->join('tagore_hostel_rooms as r', 'r.id', '=', 'a.room_id')
+            ->where('r.institution_id', $institutionId)
+            ->where('a.status', 'active')
+            ->select('a.student_id');
+        $recorded = DB::table('tagore_hostel_roll_calls')
+            ->where('institution_id', $institutionId)
+            ->whereDate('attendance_date', $date)
+            ->whereIn('student_id', $activeStudentIds)
+            ->whereIn('session', ['morning', 'evening', 'night'])
+            ->count();
         return [
             'active_residents' => $residents,
             'roll_call_expected' => $residents * 3,
