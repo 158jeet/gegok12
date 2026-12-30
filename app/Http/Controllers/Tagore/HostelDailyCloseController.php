@@ -137,24 +137,26 @@ class HostelDailyCloseController extends Controller
     public function acknowledgeLaundry(Request $request, int $ticketId)
     {
         abort_unless((int) $request->user()->usergroup_id === 6, 403);
-        $ticket = DB::table('tagore_hostel_laundry_tickets')->where('id', $ticketId)->first();
-        abort_unless($ticket && (int) $ticket->student_id === (int) $request->user()->id, 404);
-        abort_unless($ticket->status === 'returned', 409, 'Laundry can only be acknowledged after staff mark it returned.');
-        abort_if($ticket->resident_acknowledged_at, 409, 'This laundry return has already been acknowledged.');
-        DB::table('tagore_hostel_laundry_tickets')->where('id', $ticketId)->whereNull('resident_acknowledged_at')->update([
-            'resident_acknowledged_by' => $request->user()->id,
-            'resident_acknowledged_at' => now(),
-            'updated_at' => now(),
-        ]);
-        DB::table('tagore_hostel_events')->insert([
-            'institution_id' => $ticket->institution_id,
-            'actor_user_id' => $request->user()->id,
-            'event_type' => 'LAUNDRY_RESIDENT_ACKNOWLEDGED',
-            'subject_type' => 'laundry_ticket',
-            'subject_id' => $ticketId,
-            'payload_json' => json_encode(['ticket_no' => $ticket->ticket_no], JSON_THROW_ON_ERROR),
-            'occurred_at' => now(),
-        ]);
+        DB::transaction(function () use ($request, $ticketId) {
+            $ticket = DB::table('tagore_hostel_laundry_tickets')->where('id', $ticketId)->lockForUpdate()->first();
+            abort_unless($ticket && (int) $ticket->student_id === (int) $request->user()->id, 404);
+            abort_unless($ticket->status === 'returned', 409, 'Laundry can only be acknowledged after staff mark it returned.');
+            abort_if($ticket->resident_acknowledged_at, 409, 'This laundry return has already been acknowledged.');
+            DB::table('tagore_hostel_laundry_tickets')->where('id', $ticketId)->update([
+                'resident_acknowledged_by' => $request->user()->id,
+                'resident_acknowledged_at' => now(),
+                'updated_at' => now(),
+            ]);
+            DB::table('tagore_hostel_events')->insert([
+                'institution_id' => $ticket->institution_id,
+                'actor_user_id' => $request->user()->id,
+                'event_type' => 'LAUNDRY_RESIDENT_ACKNOWLEDGED',
+                'subject_type' => 'laundry_ticket',
+                'subject_id' => $ticketId,
+                'payload_json' => json_encode(['ticket_no' => $ticket->ticket_no], JSON_THROW_ON_ERROR),
+                'occurred_at' => now(),
+            ]);
+        });
         return back()->with('success', 'Laundry return acknowledged.');
     }
 }
