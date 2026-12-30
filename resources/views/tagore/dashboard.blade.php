@@ -22,17 +22,7 @@
 </head>
 <body class="tg-app">
 <div class="tg-shell">
-<header class="tg-topbar">
-  <a class="tg-brand" href="{{ route('tagore.dashboard') }}" style="text-decoration:none">
-    <img class="tg-logo" src="{{ asset('uploads/tgi-logo.webp') }}" alt="Tagore Group of Institutions"><div><strong>Tagore ERP</strong><span>Tagore Group of Institutions</span></div>
-  </a>
-  <div class="tg-top-actions">
-    <label class="tg-search" for="tg-dashboard-search" style="display:flex;align-items:center;gap:8px">⌕ <input id="tg-dashboard-search" type="search" placeholder="Search dashboard modules and items…" aria-label="Search dashboard modules and visible items" autocomplete="off" style="min-width:0;width:220px;border:0;outline:0;background:transparent;color:inherit;font:inherit"></label>
-    <div class="tg-user"><div class="tg-avatar">{{ strtoupper(substr(auth()->user()->name ?? 'T',0,1)) }}</div><span>{{ auth()->user()->name ?? 'User' }}</span></div>
-    <a class="tg-btn" href="{{ route('tagore.profile.edit') }}">My profile</a>
-    <form method="POST" action="{{ route('logout') }}" style="margin:0">@csrf<button type="submit" class="tg-btn" dusk="tagore-logout" aria-label="Log out of Tagore ERP">Logout</button></form>
-  </div>
-</header>
+@include('tagore.partials.workspace-navigation')
 
 <p id="tg-search-status" class="tg-search-status" role="status" aria-live="polite" hidden></p>
 <div class="tg-layout">
@@ -67,7 +57,7 @@
     </div>
   </section>
 
-  @include('tagore.partials.live-feed', ['items' => $dashboardPanels['live_feed'] ?? collect(), 'feedHome' => $roles->contains('PARENT') ? route('tagore.parent.dashboard') : route('tagore.dashboard')])
+  @include('tagore.partials.live-feed', ['items' => $dashboardPanels['live_feed'] ?? collect(), 'feedHome' => $roles->contains('PARENT') ? route('tagore.parent.gallery') : route('tagore.gallery.index')])
 
   @if($roles->contains('PARENT'))
   <section class="tg-grid" aria-label="Family dashboard summary">

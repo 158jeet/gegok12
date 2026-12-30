@@ -2,7 +2,7 @@
 @section('base-content')
 <link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261214-visual-system1' }}">
 <div class="tg-app"><div class="tg-shell">
-<header class="tg-topbar"><div class="tg-brand"><div class="tg-logo">T</div><div><strong>TagoreK12</strong><span>Inventory & Finance</span></div></div><a class="tg-btn" href="{{ route('tagore.dashboard') }}">ERP Home</a></header>
+
 @if(session('success'))<div class="tg-alert success">{{ session('success') }}</div>@endif
 @if($errors->any())<div class="tg-alert danger">{{ $errors->first() }}</div>@endif
 <section class="tg-hero"><div><span class="tg-eyebrow">Operations</span><h1>Inventory, Procurement & Expenses</h1><p>Vendors, stock, purchase orders, goods receipts, issue / return, valuation and approval-controlled department expenses.</p></div></section>

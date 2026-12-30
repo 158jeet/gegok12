@@ -34,6 +34,7 @@
 <link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261217-sidebar1' }}"></head>
 <body class="tg-app tg-standalone-module">
 <div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div>
+@include('tagore.partials.workspace-navigation')
 <div class="crm-wrap">
 <header class="crm-head">
   <div><h1>CRM Growth Workspace</h1><p>Manage opportunities, admissions revenue forecasts, campaigns and attribution across your institutions.</p></div>

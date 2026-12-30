@@ -2,7 +2,7 @@
 @section('base-content')
 <link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261214-visual-system1' }}">
 <div class="tg-app"><div class="tg-shell">
-<header class="tg-topbar"><div class="tg-brand"><div class="tg-logo">T</div><div><strong>TagoreK12</strong><span>Knowledge Assistant</span></div></div><a class="tg-btn" href="{{ route('tagore.dashboard') }}">ERP Home</a></header>
+
 @if(session('success'))<div class="tg-alert success" role="status">{{ session('success') }}</div>@endif
 @if($errors->any())<div class="tg-alert danger" role="alert">{{ $errors->first() }}</div>@endif
 <section class="tg-hero"><div><span class="tg-eyebrow">Permission-aware knowledge</span><h1>Knowledge assistant</h1><p>Search approved institutional guidance with source citations. Results are restricted by your role and institution; no external AI provider or student-record export is used.</p></div></section>

@@ -23,13 +23,7 @@
 @media(max-width:760px){.tg-hostel-form .tg-grid{grid-template-columns:1fr}.tg-hostel-tools,.tg-hostel-tools label,.tg-hostel-tools select{width:100%}.tg-hostel-table{min-width:680px}.tg-hostel-table-wrap{overflow:auto}}
 </style>
 <div class="tg-app"><div class="tg-shell">
-  <header class="tg-topbar">
-    <a class="tg-brand" href="{{ route('tagore.dashboard') }}" style="text-decoration:none">
-      <img class="tg-logo" src="{{ asset('uploads/tgi-logo.webp') }}" alt="Tagore Group">
-      <div><strong>Tagore ERP</strong><span>Hostel & Boarding Operations</span></div>
-    </a>
-    <div class="tg-top-actions"><a class="tg-btn" href="{{ route('tagore.dashboard') }}">ERP Home</a></div>
-  </header>
+  
 
   @if(session('success'))<div class="tg-alert success">{{ session('success') }}</div>@endif
   @if($errors->any())<div class="tg-alert danger">{{ $errors->first() }}</div>@endif

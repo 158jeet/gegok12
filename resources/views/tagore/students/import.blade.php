@@ -17,6 +17,7 @@
 <body class="tg-app tg-standalone-module">
 <div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div>
 <div class="tg-app"><div class="tg-shell">
+@include('tagore.partials.workspace-navigation')
 <header class="tg-header"><div><span class="tg-eyebrow">Tagore Group · Data onboarding</span><h1>Student import centre</h1><p>Preview every row, validate class and parent mapping, then approve the entire workbook as one database transaction.</p></div><div class="tg-actions"><a class="tg-btn" href="{{ route('tagore.students.lifecycle.index') }}">Student lifecycle</a><a class="tg-btn" href="{{ route('tagore.student-import.index') }}">Import home</a></div></header>
 
 @if(session('success'))<div class="tg-message success">{{ session('success') }}</div>@endif

@@ -23,6 +23,7 @@
 <body class="tg-app tg-standalone-module">
 <div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div>
 <div class="tg-shell">
+@include('tagore.partials.workspace-navigation')
   <header class="tg-hero">
     <div class="tg-eyebrow">PEOPLE & OPERATIONS</div>
     <h1>Staff performance</h1>

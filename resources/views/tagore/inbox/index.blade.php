@@ -11,10 +11,7 @@
 <link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261217-sidebar1' }}"></head>
 <body class="tg-app tg-standalone-module">
 <div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div><div class="tg-shell">
-<header class="tg-topbar">
-<a class="tg-brand" href="{{ route('tagore.dashboard') }}" style="text-decoration:none"><img class="tg-logo" src="{{ asset('uploads/tgi-logo.webp') }}" alt="Tagore Group"><div><strong>Tagore ERP</strong><span>Messages & notifications</span></div></a>
-<div class="tg-top-actions"><a class="tg-btn" href="{{ route('tagore.dashboard') }}">Dashboard</a><a class="tg-btn" href="{{ route('tagore.profile.edit') }}">My profile</a><form method="POST" action="{{ route('logout') }}" style="margin:0">@csrf<button class="tg-btn" type="submit">Logout</button></form></div>
-</header>
+@include('tagore.partials.workspace-navigation')
 <main class="tg-main">
 @if(session('success'))<div class="tg-alert success" role="status">{{ session('success') }}</div>@endif
 <section class="tg-hero"><h1>Inbox</h1><p>Your private school and ERP notifications. Only messages addressed to your signed-in account are shown.</p><div class="tg-hero-actions"><span class="tg-status">{{ $unreadCount }} unread</span>@if($unreadCount > 0)<form method="POST" action="{{ route('tagore.inbox.read-all') }}">@csrf<button class="tg-btn primary" type="submit">Mark all as read</button></form>@endif</div></section>

@@ -2,7 +2,7 @@
 @section('base-content')
 <link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261214-visual-system1' }}">
 <div class="tg-app"><div class="tg-shell">
-  <header class="tg-topbar"><div class="tg-brand"><div class="tg-logo">T</div><div><strong>Tagore ERP</strong><span>Survey analytics</span></div></div><a class="tg-btn" href="{{ route('tagore.learning.index') }}">Back to Learning</a></header>
+  
   <section class="tg-hero"><div><span class="tg-eyebrow">Feedback intelligence</span><h1>{{ $survey->title }}</h1><p>Aggregated response analysis for this institution. Individual response identities and free-text answers are not exposed here.</p></div></section>
   <section class="tg-card" style="margin-top:16px"><div class="tg-analytics-grid">
     <div class="tg-analytics-tile"><span>Total responses</span><strong>{{ number_format($responses->count()) }}</strong></div>

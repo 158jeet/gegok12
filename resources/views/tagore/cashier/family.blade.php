@@ -7,7 +7,7 @@
 </style><link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261217-sidebar1' }}"></head>
 <body class="tg-app tg-standalone-module">
 <div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div><div class="family-wrap">
-<header class="tg-topbar"><a class="tg-brand" href="{{ route('tagore.cashier.index') }}" style="text-decoration:none"><img class="tg-logo" src="{{ asset('uploads/tgi-logo.webp') }}" alt="Tagore Group"><div><strong>Tagore ERP</strong><span>Family counter checkout</span></div></a><a class="tg-btn" href="{{ route('tagore.cashier.index') }}">Cashier home</a></header>
+@include('tagore.partials.workspace-navigation')
 @if(session('success'))<div class="tg-alert success">{{ session('success') }}</div>@endif
 @if(session('warning'))<div class="tg-alert">{{ session('warning') }}</div>@endif
 @if($errors->any())<div class="tg-alert danger">{{ $errors->first() }}</div>@endif

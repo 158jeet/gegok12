@@ -10,7 +10,8 @@ body{margin:0;background:#f3f6fb;color:#172033;font:15px system-ui}.shell{max-wi
 </style>
 <link rel="stylesheet" href="{{ asset('css/erp-design-system.css') . '?v=20261217-sidebar1' }}"></head>
 <body class="tg-app tg-standalone-module">
-<div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div><main class="shell">
+<div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div>
+@include('tagore.partials.workspace-navigation')<main class="shell">
 <header class="panel"><div><strong>Tagore Vedant Academy · JEE / NEET Computer Based Test</strong><p class="muted">Your answers are saved as you work. You can resume an active attempt on this device or another signed-in device.</p></div><a href="{{ route('tagore.dashboard') }}">← Dashboard</a></header>
 <div id="notice" class="panel hidden" role="status"></div>
 <section id="examList" class="panel"><h2>Available examinations</h2><div id="exams" class="muted">Loading examinations…</div></section>

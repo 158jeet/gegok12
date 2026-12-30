@@ -29,12 +29,7 @@
 </style>
 <div class="tg-app">
   <div class="tg-shell">
-    <header class="tg-topbar">
-      <a class="tg-brand" href="{{ route('tagore.dashboard') }}" style="text-decoration:none"><img class="tg-logo" src="{{ asset('uploads/tgi-logo.webp') }}" alt="Tagore Group of Institutions"><div><strong>Tagore ERP</strong><span>Operations hub</span></div></a>
-      @if($roles->intersect(['OWNER','PRINCIPAL','COORDINATOR'])->isNotEmpty())<a class="tg-btn" href="{{ route('tagore.audits.index') }}">Audit & Alerts</a>@endif
-      @if($roles->contains('OWNER'))<a class="tg-btn" href="{{ route('tagore.operations.undo.index') }}">Undo Center</a>@endif
-      <a class="tg-btn" href="{{ route('tagore.dashboard') }}">ERP Home</a>
-    </header>
+    
 
     <section class="tg-operations-switcher" aria-label="Switch operations module">
       <div class="tg-operations-switcher-copy"><strong>Extended modules</strong><p>Choose the workspace you want to manage.</p></div>

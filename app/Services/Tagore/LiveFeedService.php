@@ -14,8 +14,9 @@ class LiveFeedService
      *
      * @param iterable<int> $schoolIds
      * @param iterable<int> $standardLinkIds
+     * @param iterable<int> $institutionIds
      */
-    public static function forSchools(iterable $schoolIds, iterable $standardLinkIds = [], bool $restrictToAudience = false, int $limit = 10, ?string $feedUrl = null, iterable $academicYearIds = []): Collection
+    public static function forSchools(iterable $schoolIds, iterable $standardLinkIds = [], bool $restrictToAudience = false, int $limit = 10, ?string $feedUrl = null, iterable $academicYearIds = [], bool $includeTeacherNotices = false, iterable $institutionIds = []): Collection
     {
         $schools = collect($schoolIds)->filter()->unique()->values();
         if ($schools->isEmpty()) {
@@ -55,7 +56,7 @@ class LiveFeedService
             });
         }
 
-        return $query
+        $events = $query
             ->orderByRaw('COALESCE(e.start_date, e.created_at) DESC')
             ->orderByDesc('e.id')
             ->limit(max(1, min($limit, 30)))
@@ -66,9 +67,10 @@ class LiveFeedService
             ])
             ->map(function ($event) use ($feedUrl) {
                 $path = $event->gallery_path ?: $event->image;
+                $event->feed_key = 'event-' . $event->id;
                 $event->media_url = self::mediaUrl($path);
                 $event->external_url = self::safeExternalUrl($event->url);
-                $event->href = $event->external_url ?: rtrim($feedUrl ?: route('tagore.dashboard'), '/') . '#live-feed-item-' . $event->id;
+                $event->href = $event->external_url ?: route('tagore.feed.event.show', ['eventId' => $event->id]);
                 $event->is_external = (bool) $event->external_url;
                 $event->published_at = $event->start_date ?: $event->created_at;
                 $event->excerpt = trim(strip_tags((string) $event->description));
@@ -79,6 +81,99 @@ class LiveFeedService
 
                 return $event;
             });
+
+        // Include posts that administrators and teachers have published to
+        // the internal ERP social feed. Drafts must never appear on dashboards.
+        // The school scope is inherited from the already-authorized dashboard
+        // context, so this does not widen the viewer's institution access.
+        $socialPosts = DB::table('tagore_social_posts as p')
+            ->join('tagore_institutions as i', 'i.id', '=', 'p.institution_id')
+            ->whereIn('p.institution_id', collect($institutionIds)->filter()->unique()->values())
+            ->where('i.status', 'active')
+            ->whereNull('i.deleted_at')
+            ->where('p.status', 'published')
+            ->orderByDesc('p.created_at')
+            ->orderByDesc('p.id')
+            ->limit(max(1, min($limit, 30)))
+            ->get([
+                'p.id', 'p.institution_id', 'p.group_name', 'p.title', 'p.body',
+                'p.attachment_path', 'p.created_at',
+            ])
+            ->map(function ($post) use ($feedUrl) {
+                $post->feed_key = 'social-' . $post->id;
+                $post->category = $post->group_name ?: 'Social post';
+                $post->source_label = 'Tagore community';
+                $post->media_url = self::mediaUrl($post->attachment_path);
+                $post->published_at = $post->created_at;
+                $post->excerpt = trim(strip_tags((string) $post->body));
+                $post->excerpt = mb_strlen($post->excerpt) > 180 ? mb_substr($post->excerpt, 0, 177) . '…' : $post->excerpt;
+                $post->title = trim((string) $post->title) !== '' ? $post->title : mb_substr($post->excerpt, 0, 90);
+                $post->external_url = null;
+                $post->is_external = false;
+                $post->href = route('tagore.feed.social.show', ['postId' => $post->id]);
+
+                return $post;
+            });
+
+        // Published notice-board announcements are another first-class
+        // school update. Parents and students receive only school-wide or
+        // their own class notices; staff dashboards can also see teacher notices.
+        $noticesQuery = DB::table('notice_board as n')
+            ->whereIn('n.school_id', $schools)
+            ->where('n.status', 1)
+            ->whereNull('n.deleted_at')
+            ->where(function ($dates) {
+                $dates->whereNull('n.publish_date')->orWhere('n.publish_date', '<=', now());
+            })
+            ->where(function ($dates) {
+                $dates->whereNull('n.expire_date')->orWhere('n.expire_date', '>=', now());
+            });
+
+        if ($restrictToAudience) {
+            $noticesQuery->where(function ($audience) use ($standards, $academicYears, $includeTeacherNotices) {
+                $audience->where('n.type', 'school');
+                if ($includeTeacherNotices) {
+                    $audience->orWhere('n.type', 'teacher');
+                }
+                if ($standards->isNotEmpty() && $academicYears->isNotEmpty()) {
+                    $audience->orWhere(function ($classNotices) use ($standards, $academicYears) {
+                        $classNotices->where('n.type', 'class')
+                            ->whereIn('n.standardLink_id', $standards)
+                            ->whereIn('n.academic_year_id', $academicYears);
+                    });
+                }
+            });
+        } else {
+            $noticesQuery->whereIn('n.type', ['school', 'class', 'teacher']);
+        }
+
+        $notices = $noticesQuery
+            ->orderByDesc('n.publish_date')
+            ->orderByDesc('n.id')
+            ->limit(max(1, min($limit, 30)))
+            ->get([
+                'n.id', 'n.school_id', 'n.type', 'n.title', 'n.description',
+                'n.attachment_file', 'n.publish_date', 'n.created_at',
+            ])
+            ->map(function ($notice) use ($feedUrl) {
+                $notice->feed_key = 'notice-' . $notice->id;
+                $notice->category = 'Announcement';
+                $notice->source_label = 'Notice board';
+                $notice->media_url = self::mediaUrl($notice->attachment_file);
+                $notice->published_at = $notice->publish_date ?: $notice->created_at;
+                $notice->excerpt = trim(strip_tags((string) $notice->description));
+                $notice->excerpt = mb_strlen($notice->excerpt) > 180 ? mb_substr($notice->excerpt, 0, 177) . '…' : $notice->excerpt;
+                $notice->external_url = null;
+                $notice->is_external = false;
+                $notice->href = route('tagore.feed.notice.show', ['noticeId' => $notice->id]);
+
+                return $notice;
+            });
+
+        return $events->concat($socialPosts)->concat($notices)
+            ->sortByDesc(fn ($item) => $item->published_at)
+            ->take(max(1, min($limit, 30)))
+            ->values();
     }
 
     private static function safeExternalUrl(?string $url): ?string

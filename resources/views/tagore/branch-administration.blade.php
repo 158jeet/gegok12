@@ -12,7 +12,7 @@ body{font-family:system-ui,sans-serif;background:#f5f7f9;color:#17202a;margin:0}
 <body class="tg-app tg-standalone-module">
 <div class="tg-standalone-sidebar">@include('tagore.partials.workspace-sidebar')</div>
 <main class="wrap">
-<header class="tg-topbar"><a class="tg-brand" href="{{ route('tagore.dashboard') }}"><img class="tg-logo" src="{{ asset('uploads/tgi-logo.webp') }}" alt="Tagore Group"><div><strong>Tagore ERP</strong><span>Branch administration</span></div></a><a class="tg-btn" href="{{ route('tagore.dashboard') }}">← Dashboard</a></header>
+@include('tagore.partials.workspace-navigation')
 <h1>Branch staff administration</h1>
 <p class="muted">Manage staff role assignments only within your active institution memberships. Group settings, global accounts and privileged roles remain Owner-controlled.</p>
 @if(session('success'))<div class="msg">{{ session('success') }}</div>@endif
