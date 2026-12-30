@@ -54,7 +54,7 @@ class TagoreHostelDailyCloseTest extends TestCase
         $payload = [
             'institution_id' => $institution->id, 'close_date' => today()->toDateString(),
             'attendance_reviewed' => '1', 'outpasses_reviewed' => '1', 'incidents_reviewed' => '1',
-            'laundry_reviewed' => '1', 'hygiene_checked' => '1', 'exceptions_and_actions' => '',
+            'laundry_reviewed' => '1', 'hygiene_checked' => '1', 'hygiene_evidence' => 'Kitchen and dining hall inspected; washrooms cleaned and supplies replenished.', 'exceptions_and_actions' => '',
         ];
         $this->actingAs($owner)->post(route('tagore.hostel.daily-close.store'), $payload)
             ->assertRedirect()->assertSessionHas('success');
@@ -77,6 +77,7 @@ class TagoreHostelDailyCloseTest extends TestCase
             'institution_id' => $institution->id, 'close_date' => today()->toDateString(),
             'attendance_reviewed' => '1', 'outpasses_reviewed' => '1', 'incidents_reviewed' => '1',
             'laundry_reviewed' => '1', 'hygiene_checked' => '1',
+            'hygiene_evidence' => 'Kitchen and dining hall inspected; washrooms cleaned and supplies replenished.',
         ];
         $this->actingAs($owner)->from(route('tagore.hostel.daily-close.index'))->post(route('tagore.hostel.daily-close.store'), $payload)
             ->assertRedirect(route('tagore.hostel.daily-close.index', ['institution_id' => $institution->id, 'close_date' => today()->toDateString()]))
