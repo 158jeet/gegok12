@@ -403,6 +403,7 @@ Route::post('/cashier/refund-requests/{refundRequestId}/decision', [CashierContr
     Route::get('/hostel/daily-close', [\\App\\Http\\Controllers\\Tagore\\HostelDailyCloseController::class, 'index'])->name('tagore.hostel.daily-close.index');
     Route::post('/hostel/daily-close', [\\App\\Http\\Controllers\\Tagore\\HostelDailyCloseController::class, 'store'])->name('tagore.hostel.daily-close.store');
     Route::post('/hostel/laundry/{ticketId}/acknowledge', [\\App\\Http\\Controllers\\Tagore\\HostelDailyCloseController::class, 'acknowledgeLaundry'])->whereNumber('ticketId')->name('tagore.hostel.laundry.acknowledge');
+    Route::get('/my-hostel-laundry', [\\App\\Http\\Controllers\\Tagore\\HostelDailyCloseController::class, 'myLaundry'])->name('tagore.hostel.my-laundry');
     Route::post('/hostel/rooms', [HostelController::class, 'storeRoom'])->name('tagore.hostel.rooms.store');
     Route::post('/hostel/allocations', [HostelController::class, 'allocate'])->name('tagore.hostel.allocations.store');
     Route::post('/hostel/allocations/{allocationId}/checkout', [HostelController::class, 'checkout'])->whereNumber('allocationId')->name('tagore.hostel.allocations.checkout');
