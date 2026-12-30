@@ -73,6 +73,18 @@ class TagoreHostelDailyCloseTest extends TestCase
     public function test_daily_close_requires_exception_notes_when_operating_gaps_remain(): void
     {
         [$owner, $institution] = $this->fixture();
+        DB::table('tagore_hostel_incidents')->insert([
+            'institution_id' => $institution->id,
+            'student_id' => null,
+            'incident_at' => now(),
+            'category' => 'daily-close-qa',
+            'severity' => 'medium',
+            'description' => 'Open incident for daily close exception test.',
+            'status' => 'open',
+            'reported_by' => $owner->id,
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
         $payload = [
             'institution_id' => $institution->id, 'close_date' => today()->toDateString(),
             'attendance_reviewed' => '1', 'outpasses_reviewed' => '1', 'incidents_reviewed' => '1',
