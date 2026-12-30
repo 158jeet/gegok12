@@ -101,7 +101,7 @@ class TagoreHostelDailyCloseTest extends TestCase
             'recorded_by' => $owner->id, 'created_at' => now(), 'updated_at' => now(),
         ]);
         $this->actingAs($owner)->post(route('tagore.hostel.laundry.acknowledge', $ticket))->assertNotFound();
-        $this->actingAs($student)->get(route('tagore.hostel.my-laundry'))->assertOk()->assertSee($ticket ? 'My hostel laundry' : 'My hostel laundry');
+        $this->actingAs($student)->get(route('tagore.hostel.my-laundry'))->assertOk()->assertSee('My hostel laundry');
         $this->actingAs($student)->post(route('tagore.hostel.laundry.acknowledge', $ticket))->assertRedirect();
         $this->assertDatabaseHas('tagore_hostel_laundry_tickets', [
             'id' => $ticket, 'resident_acknowledged_by' => $student->id,
