@@ -29,7 +29,7 @@
   @if($errors->any())<div class="tg-alert danger">{{ $errors->first() }}</div>@endif
 
   <section class="tg-hero">
-    <div><span class="tg-eyebrow">Campus services · role-scoped</span><h1>Hostel & boarding command centre</h1><p>Resident allocation, roll call, outpass approvals, mess, laundry, incidents and room maintenance in one institution workspace.</p></div>
+    <div><span class="tg-eyebrow">Campus services · role-scoped</span><h1>Hostel & boarding command centre</h1><p>Resident allocation, roll call, outpass approvals, mess, laundry, incidents and room maintenance in one institution workspace.</p><a class="tg-btn primary" href="{{ route('tagore.hostel-mess.production.index', ['institution_id' => $institutionId]) }}">Open mess recipes & production</a></div>
   </section>
 
   <div class="tg-hostel-tools">

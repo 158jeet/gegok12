@@ -337,6 +337,9 @@ Route::post('/cashier/refund-requests/{refundRequestId}/decision', [CashierContr
     Route::post('/parity-workflows/library/reservations', [ParityWorkflowController::class, 'reserveBook'])->name('tagore.parity-workflows.library.reservations.store');
     Route::post('/parity-workflows/library/fines', [ParityWorkflowController::class, 'assessLibraryFine'])->name('tagore.parity-workflows.library.fines.store');
     Route::post('/parity-workflows/library/fines/{fineId}/payments', [LibraryCirculationController::class, 'settleFine'])->whereNumber('fineId')->name('tagore.parity-workflows.library.fines.pay');
+    Route::get('/hostel/mess-production', [\App\Http\Controllers\Tagore\HostelMessProductionController::class, 'index'])->name('tagore.hostel-mess.production.index');
+    Route::post('/hostel/mess-production/recipes', [\App\Http\Controllers\Tagore\HostelMessProductionController::class, 'storeRecipe'])->name('tagore.hostel-mess.recipes.store');
+    Route::post('/hostel/mess-production/runs', [\App\Http\Controllers\Tagore\HostelMessProductionController::class, 'produce'])->name('tagore.hostel-mess.production.store');
     Route::get('/device-integrations', [DeviceIntegrationController::class, 'index'])->name('tagore.device-integrations.index');
     Route::post('/device-integrations', [DeviceIntegrationController::class, 'store'])->name('tagore.device-integrations.store');
     Route::post('/device-integrations/{deviceId}/rotate-secret', [DeviceIntegrationController::class, 'rotateSecret'])->whereNumber('deviceId')->name('tagore.device-integrations.rotate-secret');
