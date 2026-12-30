@@ -79,7 +79,7 @@ class TagoreHostelDailyCloseTest extends TestCase
             'laundry_reviewed' => '1', 'hygiene_checked' => '1',
         ];
         $this->actingAs($owner)->from(route('tagore.hostel.daily-close.index'))->post(route('tagore.hostel.daily-close.store'), $payload)
-            ->assertRedirect(route('tagore.hostel.daily-close.index'))
+            ->assertRedirect(route('tagore.hostel.daily-close.index', ['institution_id' => $institution->id, 'close_date' => today()->toDateString()]))
             ->assertSessionHasErrors('exceptions_and_actions');
         $this->assertDatabaseMissing('tagore_hostel_daily_closes', [
             'institution_id' => $institution->id, 'close_date' => today()->toDateString(),
@@ -100,7 +100,12 @@ class TagoreHostelDailyCloseTest extends TestCase
             'collected_at' => now()->subDay(), 'returned_at' => now(),
             'recorded_by' => $owner->id, 'created_at' => now(), 'updated_at' => now(),
         ]);
-        $this->actingAs($owner)->post(route('tagore.hostel.laundry.acknowledge', $ticket))->assertNotFound();
+        $otherStudent = User::factory()->create([
+            'school_id' => $institution->school_id, 'usergroup_id' => 6,
+            'name' => 'Other Laundry QA Resident', 'email' => 'other-laundry-ack-' . bin2hex(random_bytes(5)) . '@example.invalid',
+        ]);
+        $this->actingAs($owner)->post(route('tagore.hostel.laundry.acknowledge', $ticket))->assertForbidden();
+        $this->actingAs($otherStudent)->post(route('tagore.hostel.laundry.acknowledge', $ticket))->assertNotFound();
         $this->actingAs($student)->get(route('tagore.hostel.my-laundry'))->assertOk()->assertSee('My hostel laundry');
         $this->actingAs($student)->post(route('tagore.hostel.laundry.acknowledge', $ticket))->assertRedirect();
         $this->assertDatabaseHas('tagore_hostel_laundry_tickets', [
