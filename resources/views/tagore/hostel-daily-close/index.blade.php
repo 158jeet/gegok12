@@ -12,7 +12,7 @@
   <section class="tg-card" style="padding:16px;margin-bottom:16px">
     <form method="GET" action="{{ route('tagore.hostel.daily-close.index') }}" class="tg-form" style="display:flex;gap:12px;align-items:end;flex-wrap:wrap">
       <label class="tg-field"><span>Institution</span><select name="institution_id">@foreach($institutions as $institution)<option value="{{ $institution->id }}" @selected((int)$institution->id===$institutionId)>{{ $institution->display_name }}</option>@endforeach</select></label>
-      <label class="tg-field"><span>Close date</span><input type="date" name="close_date" value="{{ $date }}" max="{{ today()->toDateString() }}"></label>
+      <div class="tg-field"><span>Operating date</span><strong>{{ $date }}</strong></div>
       <button class="tg-btn primary">Load day</button>
     </form>
   </section>
