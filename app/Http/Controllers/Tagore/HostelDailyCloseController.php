@@ -55,8 +55,7 @@ class HostelDailyCloseController extends Controller
         $institutionId = (int) $request->query('institution_id', $ids[0]);
         abort_unless(in_array($institutionId, $ids, true), 403);
         $institutions = DB::table('tagore_institutions')->whereIn('id', $ids)->where('status', 'active')->orderBy('display_name')->get(['id', 'display_name']);
-        $date = $request->query('close_date', today()->toDateString());
-        abort_unless(preg_match('/^\d{4}-\d{2}-\d{2}$/', $date) === 1, 422);
+        $date = today()->toDateString();
         $snapshot = $this->snapshot($institutionId, $date);
         $closes = DB::table('tagore_hostel_daily_closes as c')->join('users as u', 'u.id', '=', 'c.closed_by')
             ->where('c.institution_id', $institutionId)->orderByDesc('c.close_date')->limit(30)
