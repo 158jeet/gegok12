@@ -93,9 +93,12 @@ class TagoreParentOlympiadTest extends TestCase
         // The exam GET transitions a registered attempt to in_progress before autosave is accepted.
         $this->get($examUrl)->assertOk()->assertSee('What is 2 + 2?');
 
-        $this->post(route('tagore.parent.olympiad.answers.save', [
+        $saveUrl = route('tagore.parent.olympiad.answers.save', [
             'studentId' => $student->id, 'olympiadId' => $eventId, 'token' => $token,
-        ]), ['answers' => [$questionId => 'B']])->assertOk()->assertJsonPath('saved', true);
+        ]);
+        $this->post($saveUrl, ['answers' => [$questionId => 'B']])->assertOk()->assertJsonPath('saved', true);
+        // Re-saving an unchanged snapshot must remain idempotently successful.
+        $this->post($saveUrl, ['answers' => [$questionId => 'B']])->assertOk()->assertJsonPath('saved', true);
         $savedAnswers = json_decode((string) DB::table('tagore_olympiad_registrations')
             ->where('olympiad_id', $eventId)->where('student_user_id', $student->id)->value('answers'), true);
         $this->assertSame([(string) $questionId => 'B'], $savedAnswers);
