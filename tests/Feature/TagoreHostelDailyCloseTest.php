@@ -67,6 +67,14 @@ class TagoreHostelDailyCloseTest extends TestCase
             'institution_id' => $institution->id, 'actor_user_id' => $owner->id,
             'event_type' => 'HOSTEL_DAILY_CLOSE_RECORDED',
         ]);
+        $this->actingAs($owner)->get(route('tagore.hostel.daily-close.index', ['institution_id' => $institution->id]))
+            ->assertOk()
+            ->assertSee('Recent daily closes')
+            ->assertSee('View evidence')
+            ->assertSee('Kitchen and dining hall inspected; washrooms cleaned and supplies replenished.')
+            ->assertSee('No outstanding exceptions were recorded.')
+            ->assertSee('Attendance reviewed: Yes')
+            ->assertSee('Hygiene checked: Yes');
         $this->actingAs($owner)->post(route('tagore.hostel.daily-close.store'), $payload)->assertStatus(409);
     }
 
