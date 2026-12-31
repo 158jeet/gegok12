@@ -54,10 +54,33 @@
   <section class="tg-section">
     <div class="tg-section-head"><div><h2>Recent daily closes</h2><p>Historical close snapshots are retained for audit.</p></div></div>
     <div class="tg-card" style="padding:16px;overflow:auto">
-      <table class="tg-table" style="width:100%"><thead><tr><th>Date</th><th>Roll calls</th><th>Pending outpasses</th><th>Open incidents</th><th>Open maintenance</th><th>Laundry pending</th><th>Closed by</th><th>Closed at</th></tr></thead><tbody>
+      <table class="tg-table" style="width:100%"><thead><tr><th>Date</th><th>Roll calls</th><th>Pending outpasses</th><th>Open incidents</th><th>Open maintenance</th><th>Laundry pending</th><th>Closed by</th><th>Closed at</th><th>Audit evidence</th></tr></thead><tbody>
       @forelse($closes as $close)
-        <tr><td>{{ $close->close_date }}</td><td>{{ $close->roll_call_recorded }}/{{ $close->roll_call_expected }}</td><td>{{ $close->pending_outpasses }}</td><td>{{ $close->open_incidents }}</td><td>{{ $close->open_maintenance }}</td><td>{{ $close->laundry_not_acknowledged }}</td><td>{{ $close->closer_name }}</td><td>{{ $close->closed_at }}</td></tr>
-      @empty<tr><td colspan="8">No daily close has been recorded yet.</td></tr>@endforelse
+        <tr>
+          <td>{{ $close->close_date }}</td><td>{{ $close->roll_call_recorded }}/{{ $close->roll_call_expected }}</td>
+          <td>{{ $close->pending_outpasses }}</td><td>{{ $close->open_incidents }}</td><td>{{ $close->open_maintenance }}</td>
+          <td>{{ $close->laundry_not_acknowledged }}</td><td>{{ $close->closer_name }}</td><td>{{ $close->closed_at }}</td>
+          <td>
+            <details>
+              <summary class="tg-btn" style="cursor:pointer;white-space:nowrap">View evidence</summary>
+              <div style="min-width:260px;max-width:520px;padding:12px 4px;white-space:normal">
+                <strong>Hygiene inspection</strong>
+                <p style="white-space:pre-wrap">{{ $close->hygiene_evidence ?: 'No hygiene evidence was recorded.' }}</p>
+                <strong>Exceptions and corrective actions</strong>
+                <p style="white-space:pre-wrap">{{ $close->exceptions_and_actions ?: 'No outstanding exceptions were recorded.' }}</p>
+                <strong>Attestations</strong>
+                <ul>
+                  <li>Attendance reviewed: {{ $close->attendance_reviewed ? 'Yes' : 'No' }}</li>
+                  <li>Outpasses reviewed: {{ $close->outpasses_reviewed ? 'Yes' : 'No' }}</li>
+                  <li>Incidents reviewed: {{ $close->incidents_reviewed ? 'Yes' : 'No' }}</li>
+                  <li>Laundry reviewed: {{ $close->laundry_reviewed ? 'Yes' : 'No' }}</li>
+                  <li>Hygiene checked: {{ $close->hygiene_checked ? 'Yes' : 'No' }}</li>
+                </ul>
+              </div>
+            </details>
+          </td>
+        </tr>
+      @empty<tr><td colspan="9">No daily close has been recorded yet.</td></tr>@endforelse
       </tbody></table>
     </div>
   </section>
