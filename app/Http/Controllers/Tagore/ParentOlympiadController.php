@@ -166,9 +166,27 @@ class ParentOlympiadController extends Controller
             $options = json_decode($question->options, true) ?: [];
             if (array_key_exists($option, $options)) $cleanAnswers[(string) $question->id] = $option;
         }
-        $updated = DB::table('tagore_olympiad_registrations')->where('id', $registration->id)->where('status', 'in_progress')
-            ->update(['answers' => json_encode($cleanAnswers), 'updated_at' => now()]);
-        abort_unless($updated === 1, 409);
+        // Serialize autosaves with final submission. MySQL may report zero affected rows
+        // when an identical answer snapshot is saved again; that is still a successful save.
+        DB::transaction(function () use ($registration, $cleanAnswers, $event) {
+            $locked = DB::table('tagore_olympiad_registrations')
+                ->where('id', $registration->id)
+                ->lockForUpdate()
+                ->first();
+            abort_unless($locked && $locked->status === 'in_progress' && $locked->started_at, 409);
+
+            $deadline = min(
+                Carbon::parse($event->exam_ends_at, 'UTC')->timestamp,
+                Carbon::parse($locked->started_at)->timestamp + ((int) $event->duration_minutes * 60)
+            );
+            abort_unless(time() <= $deadline, 409);
+
+            DB::table('tagore_olympiad_registrations')->where('id', $locked->id)->update([
+                'answers' => json_encode($cleanAnswers),
+                'updated_at' => now(),
+            ]);
+        });
+
         return response()->json(['saved' => true, 'saved_at' => now()->toIso8601String()]);
     }
 
