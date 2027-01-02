@@ -66,4 +66,26 @@ class TagoreOlympiadTest extends TestCase
         $this->actingAs($owner)->patch(route('tagore.olympiad.publish', $eventId))->assertRedirect(route('tagore.olympiad.index'));
         $this->assertDatabaseHas('tagore_olympiads', ['id' => $eventId, 'status' => 'published']);
     }
+
+    public function test_multiple_choice_question_import_persists_multiple_answer_keys(): void
+    {
+        $owner = User::query()->where('email', 'demoschool@mailinator.com')->firstOrFail();
+        $institutionId = (int) DB::table('tagore_institutions')->value('id');
+        $eventId = $this->createDraft($institutionId, (int) $owner->id);
+        $payload = json_encode([[
+            'question' => 'Which are prime numbers?',
+            'options' => ['A' => '2', 'B' => '4', 'C' => '5', 'D' => '9'],
+            'answer' => 'A,C', 'marks' => 1,
+            'metadata' => ['answer_type' => 'multiple'],
+        ]]);
+
+        $this->actingAs($owner)->post(route('tagore.olympiad.questions.import', $eventId), ['questions_json' => $payload])
+            ->assertRedirect(route('tagore.olympiad.show', $eventId));
+
+        $question = DB::table('tagore_olympiad_questions')->where('olympiad_id', $eventId)->first();
+        $this->assertNotNull($question);
+        $this->assertSame('A,C', $question->correct_option);
+        $this->assertSame('multiple', json_decode($question->metadata, true)['answer_type']);
+    }
+
 }
