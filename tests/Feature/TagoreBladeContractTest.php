@@ -1,9 +1,9 @@
 <?php
 
-namespace Tests\Feature;
+namespace Tests\\Feature;
 
-use Illuminate\Support\Facades\File;
-use Tests\TestCase;
+use Illuminate\\Support\\Facades\\File;
+use Tests\\TestCase;
 
 class TagoreBladeContractTest extends TestCase
 {
@@ -44,13 +44,16 @@ class TagoreBladeContractTest extends TestCase
         $this->assertStringContainsString('async src="https://unpkg.com/sweetalert/dist/sweetalert.min.js"', $layout);
         $this->assertStringContainsString("@if(!request()->is('tagore/*') || request()->is('tagore/cbt*') || request()->is('tagore/fieldwork*'))", $layout);
     }
+
     public function test_tagore_workspace_uses_one_light_design_system_without_the_legacy_dark_override(): void
     {
         $layout = File::get(resource_path('views/layouts/app.blade.php'));
         $stylesheet = File::get(resource_path('assets/css/tagore-erp.css'));
         $dashboard = File::get(resource_path('views/tagore/dashboard.blade.php'));
 
-        $this->assertStringContainsString("request()->is('tagore/*') ? 'tagore-workspace' : ''", $layout);
+        $this->assertStringContainsString('$useTagoreWorkspaceShell = request()->is(\'tagore/*\');', $layout);
+        $this->assertStringContainsString("->where('ur.status', 'active')->where('r.status', 'active')", $layout);
+        $this->assertStringContainsString("@if($useTagoreWorkspaceShell)", $layout);
         $this->assertStringNotContainsString('tagore-inner-polish.css', $layout);
         $this->assertStringContainsString('--tg-bg:#f4f7fb', $stylesheet);
         $this->assertStringContainsString('html body.tg-app,html body.tagore-ui', $stylesheet);
