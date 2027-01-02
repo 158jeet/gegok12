@@ -70,6 +70,13 @@ class TagoreParentOlympiadTest extends TestCase
             'metadata' => null, 'approved_by' => $parent->id, 'approved_at' => $now,
             'created_at' => $now, 'updated_at' => $now,
         ]);
+        $multiQuestionId = DB::table('tagore_olympiad_questions')->insertGetId([
+            'olympiad_id' => $eventId, 'question_text' => 'Which are prime numbers?',
+            'options' => json_encode(['A' => '2', 'B' => '4', 'C' => '5', 'D' => '9']),
+            'correct_option' => 'A,C', 'marks' => 1, 'sort_order' => 2, 'source' => 'parent_runtime_acceptance',
+            'metadata' => json_encode(['answer_type' => 'multiple']), 'approved_by' => $parent->id, 'approved_at' => $now,
+            'created_at' => $now, 'updated_at' => $now,
+        ]);
 
         Carbon::setTestNow($now->copy()->subMinutes(10));
         $this->actingAs($parent)->get(route('tagore.parent.olympiad.index', ['studentId' => $student->id]))
@@ -96,20 +103,21 @@ class TagoreParentOlympiadTest extends TestCase
         $saveUrl = route('tagore.parent.olympiad.answers.save', [
             'studentId' => $student->id, 'olympiadId' => $eventId, 'token' => $token,
         ]);
-        $this->post($saveUrl, ['answers' => [$questionId => 'B']])->assertOk()->assertJsonPath('saved', true);
+        $answers = [$questionId => 'B', $multiQuestionId => ['A', 'C']];
+        $this->post($saveUrl, ['answers' => $answers])->assertOk()->assertJsonPath('saved', true);
         // Re-saving an unchanged snapshot must remain idempotently successful.
-        $this->post($saveUrl, ['answers' => [$questionId => 'B']])->assertOk()->assertJsonPath('saved', true);
+        $this->post($saveUrl, ['answers' => $answers])->assertOk()->assertJsonPath('saved', true);
         $savedAnswers = json_decode((string) DB::table('tagore_olympiad_registrations')
             ->where('olympiad_id', $eventId)->where('student_user_id', $student->id)->value('answers'), true);
-        $this->assertSame([(string) $questionId => 'B'], $savedAnswers);
+        $this->assertSame([(string) $questionId => 'B', (string) $multiQuestionId => ['A', 'C']], $savedAnswers);
 
-        $this->get($examUrl)->assertOk()->assertSee('What is 2 + 2?')->assertSee('Parent-supervised')->assertSee('value="B" checked', false);
+        $this->get($examUrl)->assertOk()->assertSee('What is 2 + 2?')->assertSee('Which are prime numbers?')->assertSee('Parent-supervised')->assertSee('value="B" checked', false)->assertSee('type="checkbox"', false)->assertSee('value="A" checked', false)->assertSee('value="C" checked', false);
         $this->post(route('tagore.parent.olympiad.submit', ['studentId' => $student->id, 'olympiadId' => $eventId, 'token' => $token]), [
-            'answers' => [$questionId => 'B'],
+            'answers' => [$questionId => 'B', $multiQuestionId => ['A', 'C']],
         ])->assertRedirect(route('tagore.parent.olympiad.result', ['studentId' => $student->id, 'olympiadId' => $eventId]));
 
         $this->get(route('tagore.parent.olympiad.result', ['studentId' => $student->id, 'olympiadId' => $eventId]))
-            ->assertOk()->assertSee('Parent Flow QA Olympiad')->assertSee('1.00 / 1.00');
+            ->assertOk()->assertSee('Parent Flow QA Olympiad')->assertSee('2.00 / 2.00');
     }
 
     public function test_student_can_autosave_and_resume_own_olympiad_answers(): void
@@ -160,6 +168,13 @@ class TagoreParentOlympiadTest extends TestCase
             'metadata' => null, 'approved_by' => $student->id, 'approved_at' => $now,
             'created_at' => $now, 'updated_at' => $now,
         ]);
+        $multiQuestionId = DB::table('tagore_olympiad_questions')->insertGetId([
+            'olympiad_id' => $eventId, 'question_text' => 'Select the even numbers.',
+            'options' => json_encode(['A' => '2', 'B' => '3', 'C' => '8', 'D' => '9']),
+            'correct_option' => 'A,C', 'marks' => 1, 'sort_order' => 2, 'source' => 'student_autosave_qa',
+            'metadata' => json_encode(['answer_type' => 'multiple']), 'approved_by' => $student->id, 'approved_at' => $now,
+            'created_at' => $now, 'updated_at' => $now,
+        ]);
         DB::table('tagore_olympiad_registrations')->insert([
             'olympiad_id' => $eventId, 'institution_id' => $institutionId, 'student_user_id' => $student->id,
             'registration_no' => 'STUDENTQA-' . strtoupper(substr(md5((string) microtime(true)), 0, 8)),
@@ -168,14 +183,14 @@ class TagoreParentOlympiadTest extends TestCase
         ]);
 
         $this->actingAs($student)->post(route('tagore.olympiad.answers.save', $eventId), [
-            'answers' => [$questionId => 'B'],
+            'answers' => [$questionId => 'B', $multiQuestionId => ['A', 'C']],
         ])->assertOk()->assertJsonPath('saved', true);
         $savedAnswers = json_decode((string) DB::table('tagore_olympiad_registrations')
             ->where('olympiad_id', $eventId)->where('student_user_id', $student->id)->value('answers'), true);
-        $this->assertSame([(string) $questionId => 'B'], $savedAnswers);
+        $this->assertSame([(string) $questionId => 'B', (string) $multiQuestionId => ['A', 'C']], $savedAnswers);
 
         $this->get(route('tagore.olympiad.exam', $eventId))
-            ->assertOk()->assertSee('What is 3 + 3?')->assertSee('value="B" checked', false);
+            ->assertOk()->assertSee('What is 3 + 3?')->assertSee('Select the even numbers.')->assertSee('value="B" checked', false)->assertSee('type="checkbox"', false)->assertSee('value="A" checked', false)->assertSee('value="C" checked', false);
     }
 
     public function test_parent_cannot_access_an_unlinked_students_olympiad(): void
