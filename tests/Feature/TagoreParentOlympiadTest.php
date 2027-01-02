@@ -168,6 +168,13 @@ class TagoreParentOlympiadTest extends TestCase
             'metadata' => null, 'approved_by' => $student->id, 'approved_at' => $now,
             'created_at' => $now, 'updated_at' => $now,
         ]);
+        $multiQuestionId = DB::table('tagore_olympiad_questions')->insertGetId([
+            'olympiad_id' => $eventId, 'question_text' => 'Select the even numbers.',
+            'options' => json_encode(['A' => '2', 'B' => '3', 'C' => '8', 'D' => '9']),
+            'correct_option' => 'A,C', 'marks' => 1, 'sort_order' => 2, 'source' => 'student_autosave_qa',
+            'metadata' => json_encode(['answer_type' => 'multiple']), 'approved_by' => $student->id, 'approved_at' => $now,
+            'created_at' => $now, 'updated_at' => $now,
+        ]);
         DB::table('tagore_olympiad_registrations')->insert([
             'olympiad_id' => $eventId, 'institution_id' => $institutionId, 'student_user_id' => $student->id,
             'registration_no' => 'STUDENTQA-' . strtoupper(substr(md5((string) microtime(true)), 0, 8)),
@@ -176,14 +183,14 @@ class TagoreParentOlympiadTest extends TestCase
         ]);
 
         $this->actingAs($student)->post(route('tagore.olympiad.answers.save', $eventId), [
-            'answers' => [$questionId => 'B'],
+            'answers' => [$questionId => 'B', $multiQuestionId => ['A', 'C']],
         ])->assertOk()->assertJsonPath('saved', true);
         $savedAnswers = json_decode((string) DB::table('tagore_olympiad_registrations')
             ->where('olympiad_id', $eventId)->where('student_user_id', $student->id)->value('answers'), true);
-        $this->assertSame([(string) $questionId => 'B'], $savedAnswers);
+        $this->assertSame([(string) $questionId => 'B', (string) $multiQuestionId => ['A', 'C']], $savedAnswers);
 
         $this->get(route('tagore.olympiad.exam', $eventId))
-            ->assertOk()->assertSee('What is 3 + 3?')->assertSee('value="B" checked', false);
+            ->assertOk()->assertSee('What is 3 + 3?')->assertSee('Select the even numbers.')->assertSee('value="B" checked', false)->assertSee('type="checkbox"', false)->assertSee('value="A" checked', false)->assertSee('value="C" checked', false);
     }
 
     public function test_parent_cannot_access_an_unlinked_students_olympiad(): void
