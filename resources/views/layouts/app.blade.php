@@ -1,4 +1,21 @@
 <!DOCTYPE html>
+@php
+    // Authenticated legacy route families use the same Tagore shell when the
+    // account has an active, date-effective workspace role. Unprovisioned
+    // legacy accounts retain their existing navigation as a safe fallback.
+    $useTagoreWorkspaceShell = request()->is('tagore/*');
+    if (!$useTagoreWorkspaceShell && auth()->check()) {
+        $legacyUser = auth()->user();
+        $useTagoreWorkspaceShell = in_array((int) $legacyUser->usergroup_id, [6, 7], true)
+            || \\Illuminate\\Support\\Facades\\DB::table('tagore_user_roles as ur')
+                ->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
+                ->where('ur.user_id', $legacyUser->id)
+                ->where('ur.status', 'active')->where('r.status', 'active')
+                ->where(fn ($query) => $query->whereNull('ur.start_date')->orWhereDate('ur.start_date', '<=', today()))
+                ->where(fn ($query) => $query->whereNull('ur.end_date')->orWhereDate('ur.end_date', '>=', today()))
+                ->exists();
+    }
+@endphp
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
         <meta charset="utf-8">
@@ -16,7 +33,7 @@
         @if(request()->is('olympiad/*'))
         <link rel="stylesheet" href="{{ asset('css/olympiad-registration.css') . '?v=20261026-2' }}">
         @endif
-        @if(request()->is('tagore/*') || request()->is('admin/attendance*') || request()->is('teacher/attendance*') || request()->is('admin/feedback*'))
+        @if($useTagoreWorkspaceShell || request()->is('admin/attendance*') || request()->is('teacher/attendance*') || request()->is('admin/feedback*'))
         <link rel="stylesheet" href="{{ asset('tagore-erp.css') . '?v=20261214-visual-system1' }}">
         @endif
         <style>
@@ -68,16 +85,16 @@
         @endif
 
     </head>
-    <body class="font-primary antialiased min-h-screen overflow-x-hidden {{ (request()->is('tagore/*') || request()->is('admin/attendance*') || request()->is('teacher/attendance*') || request()->is('admin/feedback*')) ? 'tagore-ui' : '' }} {{ request()->is('tagore/*') ? 'tagore-workspace' : '' }} {{ request()->is('tagore/dashboard') ? 'tagore-dashboard' : ((request()->is('tagore/*') || request()->is('admin/attendance*') || request()->is('teacher/attendance*') || request()->is('admin/feedback*')) ? 'tagore-inner' : '') }}">
+    <body class="font-primary antialiased min-h-screen overflow-x-hidden {{ ($useTagoreWorkspaceShell || request()->is('admin/attendance*') || request()->is('teacher/attendance*') || request()->is('admin/feedback*')) ? 'tagore-ui' : '' }} {{ $useTagoreWorkspaceShell ? 'tagore-workspace' : '' }} {{ request()->is('tagore/dashboard') ? 'tagore-dashboard' : (($useTagoreWorkspaceShell || request()->is('admin/attendance*') || request()->is('teacher/attendance*') || request()->is('admin/feedback*')) ? 'tagore-inner' : '') }}">
         <div id="app">
-            @if(request()->is('tagore/*'))
+            @if($useTagoreWorkspaceShell)
                 @include('tagore.partials.workspace-navigation')
             @else
                 @yield('base-navigation')
             @endif
             <main class="flex w-full h-full min-h-screen">
                 <div class="sidebar min-h-full">
-                    @if(request()->is('tagore/*'))
+                    @if($useTagoreWorkspaceShell)
                         @include('tagore.partials.workspace-sidebar')
                     @else
                         @yield('base-sidebar')
