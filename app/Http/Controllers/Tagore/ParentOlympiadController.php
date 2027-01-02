@@ -135,10 +135,11 @@ class ParentOlympiadController extends Controller
         }
         abort_unless($registration->status === 'in_progress' && $registration->started_at, 409);
         $questions = DB::table('tagore_olympiad_questions')->where('olympiad_id', $event->id)->whereNotNull('approved_at')
-            ->orderBy('sort_order')->orderBy('id')->get(['id', 'question_text', 'options', 'marks']);
+            ->orderBy('sort_order')->orderBy('id')->get(['id', 'question_text', 'options', 'marks', 'metadata']);
         abort_unless($questions->isNotEmpty(), 409);
         $questions = $questions->map(function ($question) {
             $question->options = json_decode($question->options, true) ?: [];
+            $question->metadata = json_decode($question->metadata ?? '{}', true) ?: [];
             return $question;
         });
         $deadline = min(Carbon::parse($event->exam_ends_at, 'UTC')->timestamp, Carbon::parse($registration->started_at)->timestamp + ((int) $event->duration_minutes * 60));
