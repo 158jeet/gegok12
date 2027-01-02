@@ -7,7 +7,7 @@
     if (!$useTagoreWorkspaceShell && auth()->check()) {
         $legacyUser = auth()->user();
         $useTagoreWorkspaceShell = in_array((int) $legacyUser->usergroup_id, [6, 7], true)
-            || \\Illuminate\\Support\\Facades\\DB::table('tagore_user_roles as ur')
+            || \Illuminate\Support\Facades\DB::table('tagore_user_roles as ur')
                 ->join('tagore_roles as r', 'r.id', '=', 'ur.role_id')
                 ->where('ur.user_id', $legacyUser->id)
                 ->where('ur.status', 'active')->where('r.status', 'active')
