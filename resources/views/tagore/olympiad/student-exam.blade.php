@@ -27,7 +27,7 @@
   </div>
 </header>
 <div class="tg-card" style="margin:14px 0">
-  <p>@if(isset($parentExamToken))<b>Parent-supervised assessment for {{ $child->name }}.</b> @endif<b>Instructions:</b> choose one answer per question. Scores are calculated on the server from approved questions. Your answers are saved automatically while you work.</p>
+  <p>@if(isset($parentExamToken))<b>Parent-supervised assessment for {{ $child->name }}.</b> @endif<b>Instructions:</b> follow the instruction shown for each question. Scores are calculated on the server from approved questions. Your answers are saved automatically while you work.</p>
 </div>
 <form id="exam-form" method="post"
   action="{{ isset($parentExamToken) ? route('tagore.parent.olympiad.submit',['studentId'=>$studentId,'olympiadId'=>$event->id,'token'=>$parentExamToken]) : route('tagore.olympiad.submit',$event->id) }}"
@@ -36,10 +36,11 @@
   @foreach($questions as $question)
     <section class="tg-question-card">
       <h2 style="font-size:16px">Question {{ $loop->iteration }} <span class="tg-kpi-meta">({{ $question->marks }} mark(s))</span></h2>
+      @if(($question->metadata['answer_type'] ?? 'single') === 'multiple')<p class="tg-kpi-meta">Select all correct options.</p>@endif
       <p>{{ $question->question_text }}</p>
       @foreach($question->options as $key=>$option)
         <label class="tg-answer">
-          <input type="radio" name="answers[{{ $question->id }}]" value="{{ $key }}" @checked(($savedAnswers[(string) $question->id] ?? null) === $key)>
+          <input type="{{ ($question->metadata['answer_type'] ?? 'single') === 'multiple' ? 'checkbox' : 'radio' }}" name="answers[{{ $question->id }}]{{ ($question->metadata['answer_type'] ?? 'single') === 'multiple' ? '[]' : '' }}" value="{{ $key }}" @checked(($question->metadata['answer_type'] ?? 'single') === 'multiple' ? in_array($key, (array) ($savedAnswers[(string) $question->id] ?? []), true) : (($savedAnswers[(string) $question->id] ?? null) === $key))>
           <span><b>{{ $key }}.</b> {{ $option }}</span>
         </label>
       @endforeach
@@ -68,7 +69,13 @@
     const answers = {};
     for (const [name, value] of new FormData(form).entries()) {
       const match = name.match(/^answers\[(\d+)\]$/);
-      if (match) answers[match[1]] = value;
+      if (match) {
+        const control = form.querySelector('input[name="' + name + '"]');
+        if (control && control.type === 'checkbox') {
+          answers[match[1]] = answers[match[1]] || [];
+          answers[match[1]].push(value);
+        } else answers[match[1]] = value;
+      }
     }
     return answers;
   };
