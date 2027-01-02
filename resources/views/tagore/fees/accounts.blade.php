@@ -52,6 +52,9 @@
   <section class="tg-hero">
     <h1>Accounts & fee collection</h1>
     @if($roles->intersect(['OWNER','ACCOUNTS'])->isNotEmpty())
+      <p><a class="tg-btn" href="{{ route('tagore.fees.receipt-history') }}">View receipt reprint history</a></p>
+    @endif
+    @if($roles->intersect(['OWNER','ACCOUNTS'])->isNotEmpty())
       <p>Fee balances, family-level dues, receipts and online settlement reconciliation for your permitted institutions.</p>
     @elseif($roles->intersect(['TEACHER','COORDINATOR'])->isNotEmpty() && $roles->intersect(['OWNER','PRINCIPAL','ACCOUNTS','CASHIER'])->isEmpty())
       <p>Read-only fee balances and payment status for your currently assigned classes and grades.</p>

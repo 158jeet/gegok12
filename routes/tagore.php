@@ -267,6 +267,7 @@ Route::post('/cashier/refund-requests/{refundRequestId}/decision', [CashierContr
     Route::post('/fees/discount-requests', [\App\Http\Controllers\Tagore\FeeDiscountRequestController::class, 'store'])->name('tagore.fees.discount-requests.store');
     Route::patch('/fees/discount-requests/{requestId}/decision', [\App\Http\Controllers\Tagore\FeeDiscountRequestController::class, 'decide'])->whereNumber('requestId')->name('tagore.fees.discount-requests.decision');
     Route::get('/accounts/fees', [FeeController::class, 'accounts'])->name('tagore.fees.accounts');
+    Route::get('/accounts/fees/receipt-history', [\App\Http\Controllers\Tagore\ReceiptHistoryController::class, 'index'])->name('tagore.fees.receipt-history');
     Route::post('/accounts/fees/student/{studentId}/payment', [FeeController::class, 'recordOfflinePayment'])->whereNumber('studentId')->name('tagore.fees.payment');
     Route::post('/accounts/fees/payment/{paymentId}/reconcile', [FeeController::class, 'reconcile'])->whereNumber('paymentId')->name('tagore.fees.reconcile');
     Route::post('/accounts/fees/payment/{paymentId}/refund', [FeeController::class, 'recordVerifiedRefund'])->whereNumber('paymentId')->name('tagore.fees.refund');
