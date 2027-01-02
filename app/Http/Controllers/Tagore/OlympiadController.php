@@ -162,8 +162,9 @@ class OlympiadController extends Controller
                     $questionText = trim((string) ($row['B'] ?? ''));
                     if ($questionText === '') continue;
                     $type = trim((string) ($row['A'] ?? ''));
-                    if ($type !== '' && stripos($type, 'single choice') === false) {
-                        throw ValidationException::withMessages(['question_bank_file' => 'Only Single Choice questions are supported in this import. Convert other question types before importing.']);
+                    $multiple = stripos($type, 'multiple') !== false || stripos($type, 'multi select') !== false;
+                    if ($type !== '' && !$multiple && stripos($type, 'single choice') === false) {
+                        throw ValidationException::withMessages(['question_bank_file' => 'Supported question types are Single Choice and Multiple Choice.']);
                     }
                     $options = [];
                     foreach (['A','B','C','D','E','F','G','H'] as $index => $optionKey) {
@@ -176,6 +177,7 @@ class OlympiadController extends Controller
                         'subject' => trim((string) ($row['M'] ?? '')),
                         'chapter' => trim((string) ($row['N'] ?? '')),
                         'difficulty' => trim((string) ($row['O'] ?? '')),
+                        'answer_type' => $multiple ? 'multiple' : 'single',
                     ], fn ($value) => $value !== '');
                     $items[] = [
                         'question' => $questionText, 'options' => $options,
@@ -197,14 +199,18 @@ class OlympiadController extends Controller
         $validator = Validator::make(['questions' => $items], [
             'questions' => ['required', 'array'], 'questions.*.question' => ['required', 'string', 'max:10000'],
             'questions.*.options' => ['required', 'array', 'min:2', 'max:8'], 'questions.*.options.*' => ['required', 'string', 'max:1000'],
-            'questions.*.answer' => ['required', 'string', 'max:20'], 'questions.*.marks' => ['nullable', 'numeric', 'min:0.25', 'max:100'],
+            'questions.*.answer' => ['required'], 'questions.*.marks' => ['nullable', 'numeric', 'min:0.25', 'max:100'],
             'questions.*.metadata' => ['nullable', 'array'],
         ]);
         if ($validator->fails()) throw new ValidationException($validator);
         foreach ($items as $item) {
-            if (!array_key_exists(strtoupper($item['answer']), $item['options'])) {
-                throw ValidationException::withMessages(['questions_json' => 'Each answer must match an option key (for example A, B, C, or D).']);
+            $multiple = strtolower((string) (($item['metadata']['answer_type'] ?? 'single'))) === 'multiple';
+            $answers = is_array($item['answer']) ? $item['answer'] : preg_split('/\\s*[,;|]\\s*/', strtoupper(trim((string) $item['answer'])), -1, PREG_SPLIT_NO_EMPTY);
+            $answers = array_values(array_unique(array_map(fn ($value) => strtoupper(trim((string) $value)), $answers ?: [])));
+            if ($multiple ? (count($answers) < 2 || count(array_filter($answers, fn ($key) => !array_key_exists($key, $item['options']))) > 0) : (count($answers) !== 1 || !array_key_exists($answers[0], $item['options']))) {
+                throw ValidationException::withMessages(['questions_json' => 'Single Choice needs one valid option key; Multiple Choice needs at least two valid option keys (for example A,C).']);
             }
+            $item['answer'] = $multiple ? implode(',', $answers) : $answers[0];
         }
         DB::transaction(function () use ($items, $event, $source) {
             $order = (int) DB::table('tagore_olympiad_questions')->where('olympiad_id', $event->id)->max('sort_order');
