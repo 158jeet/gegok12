@@ -304,14 +304,24 @@ class OlympiadController extends Controller
 
         $data = $request->validate(['answers' => ['nullable', 'array', 'max:200']]);
         $questions = DB::table('tagore_olympiad_questions')->where('olympiad_id', $event->id)->whereNotNull('approved_at')
-            ->get(['id', 'options'])->keyBy('id');
+            ->get(['id', 'options', 'metadata'])->keyBy('id');
         $cleanAnswers = [];
         foreach (($data['answers'] ?? []) as $questionId => $answer) {
             $question = $questions->get((int) $questionId);
-            if (!$question || !is_scalar($answer)) continue;
-            $option = strtoupper(trim((string) $answer));
+            if (!$question) continue;
             $options = json_decode($question->options, true) ?: [];
-            if (array_key_exists($option, $options)) $cleanAnswers[(string) $question->id] = $option;
+            $metadata = json_decode($question->metadata ?? '{}', true) ?: [];
+            if (($metadata['answer_type'] ?? 'single') === 'multiple') {
+                if (!is_array($answer)) continue;
+                $chosen = array_values(array_unique(array_map(fn ($key) => strtoupper(trim((string) $key)), $answer)));
+                if (count($chosen) >= 2 && count(array_filter($chosen, fn ($key) => array_key_exists($key, $options))) === count($chosen)) {
+                    sort($chosen);
+                    $cleanAnswers[(string) $question->id] = $chosen;
+                }
+            } elseif (is_scalar($answer)) {
+                $chosen = strtoupper(trim((string) $answer));
+                if (array_key_exists($chosen, $options)) $cleanAnswers[(string) $question->id] = $chosen;
+            }
         }
         $updated = DB::table('tagore_olympiad_registrations')->where('id', $registration->id)->where('status', 'in_progress')
             ->update(['answers' => json_encode($cleanAnswers), 'updated_at' => now()]);
@@ -330,15 +340,28 @@ class OlympiadController extends Controller
         if (in_array($registration->status, ['submitted', 'submitted_late'], true)) return redirect()->route('tagore.olympiad.result', $event->id);
         abort_unless($registration->status === 'in_progress' && $registration->started_at, 409);
         $submittedAnswers = (array) $request->input('answers', []);
-        $questions = DB::table('tagore_olympiad_questions')->where('olympiad_id', $event->id)->whereNotNull('approved_at')->orderBy('sort_order')->get(['id', 'options', 'correct_option', 'marks']);
+        $questions = DB::table('tagore_olympiad_questions')->where('olympiad_id', $event->id)->whereNotNull('approved_at')->orderBy('sort_order')->get(['id', 'options', 'correct_option', 'marks', 'metadata']);
         $score = 0.0; $totalMarks = 0.0; $cleanAnswers = [];
         foreach ($questions as $question) {
             $totalMarks += (float) $question->marks;
             $options = json_decode($question->options, true) ?: [];
-            $chosen = strtoupper(trim((string) ($submittedAnswers[$question->id] ?? '')));
-            if ($chosen !== '' && array_key_exists($chosen, $options)) {
+            $metadata = json_decode($question->metadata ?? '{}', true) ?: [];
+            $answer = $submittedAnswers[$question->id] ?? null;
+            if (($metadata['answer_type'] ?? 'single') === 'multiple') {
+                if (!is_array($answer)) continue;
+                $chosen = array_values(array_unique(array_map(fn ($key) => strtoupper(trim((string) $key)), $answer)));
+                if (count($chosen) < 2 || count(array_filter($chosen, fn ($key) => array_key_exists($key, $options))) !== count($chosen)) continue;
+                sort($chosen);
                 $cleanAnswers[(string) $question->id] = $chosen;
-                if ($chosen === strtoupper($question->correct_option)) $score += (float) $question->marks;
+                $correct = array_values(array_unique(array_map('trim', explode(',', strtoupper($question->correct_option)))));
+                sort($correct);
+                if ($chosen === $correct) $score += (float) $question->marks;
+            } elseif (is_scalar($answer)) {
+                $chosen = strtoupper(trim((string) $answer));
+                if ($chosen !== '' && array_key_exists($chosen, $options)) {
+                    $cleanAnswers[(string) $question->id] = $chosen;
+                    if ($chosen === strtoupper($question->correct_option)) $score += (float) $question->marks;
+                }
             }
         }
         $deadline = min(Carbon::parse($event->exam_ends_at, 'UTC')->timestamp, Carbon::parse($registration->started_at)->timestamp + ((int) $event->duration_minutes * 60));
