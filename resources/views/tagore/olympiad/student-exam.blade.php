@@ -68,7 +68,7 @@
   const collectAnswers = () => {
     const answers = {};
     for (const [name, value] of new FormData(form).entries()) {
-      const match = name.match(/^answers\[(\d+)\]$/);
+      const match = name.match(/^answers\\[(\\d+)\\](?:\\[\\])?$/);
       if (match) {
         const control = form.querySelector('input[name="' + name + '"]');
         if (control && control.type === 'checkbox') {
