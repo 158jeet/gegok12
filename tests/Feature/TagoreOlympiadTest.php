@@ -86,6 +86,18 @@ class TagoreOlympiadTest extends TestCase
         $this->assertNotNull($question);
         $this->assertSame('A,C', $question->correct_option);
         $this->assertSame('multiple', json_decode($question->metadata, true)['answer_type']);
+
+        $invalidPayload = json_encode([[
+            'question' => 'Invalid multi-select example',
+            'options' => ['A' => 'One', 'B' => 'Two'],
+            'answer' => 'A', 'marks' => 1,
+            'metadata' => ['answer_type' => 'multiple'],
+        ]]);
+        $this->from(route('tagore.olympiad.show', $eventId))
+            ->actingAs($owner)
+            ->post(route('tagore.olympiad.questions.import', $eventId), ['questions_json' => $invalidPayload])
+            ->assertSessionHasErrors('questions_json');
+
     }
 
 }
