@@ -282,9 +282,9 @@ class OlympiadController extends Controller
             DB::table('tagore_olympiad_registrations')->where('id', $registration->id)->where('status', 'registered')->update(['status' => 'in_progress', 'started_at' => now(), 'updated_at' => now()]);
             $registration = DB::table('tagore_olympiad_registrations')->where('id', $registration->id)->first();
         }
-        $questions = DB::table('tagore_olympiad_questions')->where('olympiad_id', $event->id)->whereNotNull('approved_at')->orderBy('sort_order')->orderBy('id')->get(['id', 'question_text', 'options', 'marks']);
+        $questions = DB::table('tagore_olympiad_questions')->where('olympiad_id', $event->id)->whereNotNull('approved_at')->orderBy('sort_order')->orderBy('id')->get(['id', 'question_text', 'options', 'marks', 'metadata']);
         abort_unless($questions->isNotEmpty(), 409);
-        $questions = $questions->map(function ($q) { $q->options = json_decode($q->options, true) ?: []; return $q; });
+        $questions = $questions->map(function ($q) { $q->options = json_decode($q->options, true) ?: []; $q->metadata = json_decode($q->metadata ?? '{}', true) ?: []; return $q; });
         $deadline = min(Carbon::parse($event->exam_ends_at, 'UTC')->timestamp, Carbon::parse($registration->started_at)->timestamp + ((int) $event->duration_minutes * 60));
         $remainingSeconds = max(0, $deadline - time());
         $savedAnswers = json_decode($registration->answers ?? '{}', true) ?: [];
